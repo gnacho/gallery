@@ -1,5 +1,7 @@
 package app.galeria.ui
 
+import java.time.format.FormatStyle
+import androidx.compose.ui.platform.LocalConfiguration
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.ImageDecoder
@@ -124,10 +126,11 @@ internal fun MediaViewer(
     var comparing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val item = items.getOrElse(pager.currentPage) { initialItem }
-    val date = remember(item) {
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(item, locale) {
         item.dateTakenMillis?.let {
             Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.forLanguageTag("es-ES")))
+                .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale))
         }
     }
     LaunchedEffect(playing, pager.currentPage) {
