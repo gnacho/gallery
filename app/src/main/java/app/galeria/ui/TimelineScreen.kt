@@ -1,5 +1,7 @@
 package app.galeria.ui
 
+import java.time.format.FormatStyle
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -94,7 +96,9 @@ internal fun TimelineScreen(
     val sections = remember(filtered) { TimelineGrouper.group(filtered, zone) }
     val selectedItems = items.filter { selection.contains(it.id) }
     val gridState = rememberLazyGridState()
-    val formatter = remember { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-ES")) }
+    // The app's language, not a fixed one: "Dec 25, 2026" in English, "25 dic 2026" in Spanish.
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
 
     if (items.isEmpty()) {
         EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_message), onRetry)
