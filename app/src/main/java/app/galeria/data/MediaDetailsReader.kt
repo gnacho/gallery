@@ -25,7 +25,8 @@ object MediaDetailsReader {
         var latitude: Double? = null
         var longitude: Double? = null
         if (item.mimeType.startsWith("image/")) {
-            resolver.openInputStream(Uri.parse(item.uri))?.use { input ->
+            val uri = OriginalMedia.uri(Uri.parse(item.uri), OriginalMedia.canReadLocation(context))
+            resolver.openInputStream(uri)?.use { input ->
                 val exif = ExifInterface(input)
                 val tags = listOf(
                     context.getString(R.string.exif_date_original) to ExifInterface.TAG_DATETIME_ORIGINAL,

@@ -40,6 +40,7 @@ import app.galeria.R
 import app.galeria.data.LocationCluster
 import app.galeria.data.LocationGrouper
 import app.galeria.data.MediaItem
+import app.galeria.data.OriginalMedia
 import app.galeria.data.MediaLocationReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -76,7 +77,7 @@ internal fun MapScreen(
     LaunchedEffect(items) {
         loading = true
         clusters = withContext(Dispatchers.IO) {
-            LocationGrouper.group(MediaLocationReader(context.contentResolver).read(items))
+            LocationGrouper.group(MediaLocationReader(context.contentResolver, OriginalMedia.canReadLocation(context)).read(items))
         }
         selected = clusters.firstOrNull()
         loading = false

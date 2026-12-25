@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import app.galeria.data.OriginalMedia
 import app.galeria.data.ExternalMediaReader
 import app.galeria.data.GallerySettingsStore
 import app.galeria.data.MediaItem
@@ -43,13 +44,18 @@ class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
-        if (grants.any { it.value }) {
+        if (hasMediaAccess()) {
             loadMedia()
         } else {
             isLoading = false
             galleryState = GalleryNavigation.permissionDenied(galleryState)
         }
     }
+
+    // The map reads locations when it opens, so the answer needs no handling here.
+    private val locationLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -136,14 +142,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestMedia() {
-        if (hasMediaAccess()) {
+        if (hasMediaAccess() && OriginalMedia.canReadLocation(this)) {
             loadMedia()
+        } else if (hasMediaAccess()) {
+            // Installs from before the map could read locations: ask only for that.
+            loadMedia()
+            locationLauncher.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
         } else {
             permissionLauncher.launch(
                 arrayOf(
                     Manifest.permission.READ_MEDIA_IMAGES,
                     Manifest.permission.READ_MEDIA_VIDEO,
                     Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                    Manifest.permission.ACCESS_MEDIA_LOCATION,
                 ),
             )
         }
