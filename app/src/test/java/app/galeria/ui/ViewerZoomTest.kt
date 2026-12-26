@@ -406,6 +406,79 @@ class ViewerZoomTest {
     }
 
     @Test
+    fun compareIsNotOfferedForASingleItem() {
+        show(first)
+        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithText("Duplicar").assertExists()
+        composeRule.onNodeWithText("Comparar con la siguiente").assertDoesNotExist()
+    }
+
+    @Test
+    fun compareIsOfferedOnlyWhileThereIsANextItem() {
+        show(first, second)
+        startComparing()
+        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithText("Duplicar").assertExists()
+        composeRule.onNodeWithText("Comparar con la siguiente").assertDoesNotExist()
+        composeRule.onNodeWithText("Duplicar").performClick()
+
+        composeRule.onNodeWithContentDescription("Terminar comparación").performClick()
+        page(first).performTouchInput { swipeLeft() }
+        assertShowing(second)
+        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithText("Duplicar").assertExists()
+        composeRule.onNodeWithText("Comparar con la siguiente").assertDoesNotExist()
+    }
+
+    @Test
+    fun compareModeEndsWhenOnlyOneItemIsLeft() {
+        var items by mutableStateOf(listOf(first, second))
+        composeRule.setContent { Viewer(items, initialItem = first) }
+        startComparing()
+
+        composeRule.runOnIdle { items = listOf(second) }
+        assertNotComparing()
+        assertShowing(second)
+
+        // Dropped, not hidden: a list that grows again does not bring it back.
+        composeRule.runOnIdle { items = listOf(second, media(7, "image/jpeg")) }
+        assertNotComparing()
+    }
+
+    @Test
+    fun compareModeEndsWhenTheCurrentPageBecomesTheLast() {
+        val third = media(7, "image/jpeg")
+        var items by mutableStateOf(listOf(first, second, third))
+        composeRule.setContent { Viewer(items, initialItem = first) }
+        page(first).performTouchInput { swipeLeft() }
+        startComparing()
+
+        composeRule.runOnIdle { items = listOf(first, third) }
+        assertNotComparing()
+        assertShowing(third)
+        composeRule.onNodeWithText(first.displayName).assertDoesNotExist()
+    }
+
+    @Test
+    fun compareModeEndsWhenTheCurrentPageFallsOffTheList() {
+        val third = media(7, "image/jpeg")
+        val fourth = media(8, "image/jpeg")
+        var items by mutableStateOf(listOf(first, second, third, fourth))
+        composeRule.setContent { Viewer(items, initialItem = first) }
+        page(first).performTouchInput { swipeLeft() }
+        page(second).performTouchInput { swipeLeft() }
+        startComparing()
+
+        // Page 2 of a list that now has pages 0 and 1, and the initial item is not the last one.
+        composeRule.runOnIdle { items = listOf(first, fourth) }
+        assertNotComparing()
+        assertShowing(fourth)
+        // The pager is inside the list: one swipe back reaches the previous item.
+        page(fourth).performTouchInput { swipeRight() }
+        assertShowing(first)
+    }
+
+    @Test
     fun stoppingPausesTheVideo() {
         show(media(4, "video/mp4"), second)
         val player = players().single()
@@ -478,7 +551,7 @@ class ViewerZoomTest {
 
     @Test
     fun speedControlIsReachableInBothComparePanes() {
-        show(media(4, "video/mp4"), first)
+        show(media(4, "video/mp4"), first, media(6, "video/mp4"))
         startComparing()
         assertPlayerAndSpeedControlAboveTheActionBar()
         composeRule.onNodeWithText("Velocidad 1.0x").performTouchInput { click() }
@@ -895,15 +968,20 @@ class ViewerZoomTest {
         composeRule.waitForIdle()
     }
 
+    private fun assertNotComparing() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Terminar comparación").assertDoesNotExist()
+    }
+
     @Composable
-    private fun Viewer(items: List<MediaItem>) {
+    private fun Viewer(items: List<MediaItem>, initialItem: MediaItem = items.first()) {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             GalleryTheme(dynamicColor = false, darkTheme = true) {
                 Box(modifier = Modifier.requiredSize(viewerSize).testTag(VIEWER_TAG)) {
                     MediaViewer(
                         items = items,
-                        initialItem = items.first(),
+                        initialItem = initialItem,
                         onClose = {},
                         onShare = {},
                         onFavorite = {},

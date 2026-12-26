@@ -162,6 +162,11 @@ internal fun MediaViewer(
     val actionBarHeight = with(LocalDensity.current) { actionBarHeightPx.toDp() }
     val scope = rememberCoroutineScope()
     val item = items.getOrElse(pager.currentPage) { initialItem }
+    // The pager does not wrap. Out of the composition it is not clamped either, so it can be past the end.
+    val hasNext = pager.currentPage < items.lastIndex
+    val showComparison = comparing && hasNext
+    // Dropped, not only hidden: a list that grows again must not bring compare mode back.
+    LaunchedEffect(hasNext) { if (!hasNext) comparing = false }
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(item, locale) {
         item.dateTakenMillis?.let {
@@ -199,11 +204,11 @@ internal fun MediaViewer(
     val enterAlpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enterAlpha.animateTo(1f, tween(220)) }
     Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = enterAlpha.value }.background(Color.Black)) {
-        if (comparing) {
+        if (showComparison) {
             Row(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ComparePane(item, actionBarHeight) }
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    ComparePane(items[(pager.currentPage + 1) % items.size], actionBarHeight)
+                    ComparePane(items[pager.currentPage + 1], actionBarHeight)
                 }
             }
         } else {
@@ -234,7 +239,7 @@ internal fun MediaViewer(
                 Text(item.displayName, color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleMedium)
                 date?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (comparing) {
+            if (showComparison) {
                 IconButton(onClick = { comparing = false }) { Icon(GalleryIcons.Compare, stringResource(R.string.end_compare)) }
             } else {
                 TextButton(
@@ -272,15 +277,17 @@ internal fun MediaViewer(
                             moreVisible = false
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.compare_next)) },
-                        leadingIcon = { Icon(GalleryIcons.Compare, null) },
-                        onClick = {
-                            comparing = true
-                            playing = false
-                            moreVisible = false
-                        },
-                    )
+                    if (hasNext && !comparing) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.compare_next)) },
+                            leadingIcon = { Icon(GalleryIcons.Compare, null) },
+                            onClick = {
+                                comparing = true
+                                playing = false
+                                moreVisible = false
+                            },
+                        )
+                    }
                     if (item.mimeType.startsWith("image/")) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.set_wallpaper)) },
