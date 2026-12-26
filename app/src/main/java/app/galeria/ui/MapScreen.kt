@@ -1,6 +1,5 @@
 package app.galeria.ui
 
-import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -50,7 +51,6 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 
-@SuppressLint("LocalContextGetResourceValueCall")
 @Composable
 internal fun MapScreen(
     items: List<MediaItem>,
@@ -58,6 +58,7 @@ internal fun MapScreen(
     onOpen: (MediaItem) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var clusters by remember { mutableStateOf<List<LocationCluster>>(emptyList()) }
     var selected by remember { mutableStateOf<LocationCluster?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -87,7 +88,7 @@ internal fun MapScreen(
         clusters.forEach { cluster ->
             val marker = Marker(map).apply {
                 position = GeoPoint(cluster.latitude, cluster.longitude)
-                title = context.getString(R.string.album_items, cluster.items.size)
+                title = resources.getQuantityString(R.plurals.album_items, cluster.items.size, cluster.items.size)
                 snippet = cluster.items.take(4).joinToString { it.displayName }
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 setOnMarkerClickListener { clicked, _ ->
@@ -116,7 +117,7 @@ internal fun MapScreen(
         ) {
             IconButton(onClick = onClose) { Icon(GalleryIcons.Back, stringResource(R.string.back)) }
             Text(stringResource(R.string.map), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            Text(stringResource(R.string.located_count, clusters.sumOf { it.items.size }), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(pluralStringResource(R.plurals.located_count, clusters.sumOf { it.items.size }, clusters.sumOf { it.items.size }), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(factory = { map }, modifier = Modifier.fillMaxSize())
@@ -132,7 +133,7 @@ internal fun MapScreen(
         selected?.let { cluster ->
             Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                 Text(
-                    stringResource(R.string.cluster_near, cluster.items.size, cluster.latitude, cluster.longitude),
+                    pluralStringResource(R.plurals.cluster_near, cluster.items.size, cluster.items.size, cluster.latitude, cluster.longitude),
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )

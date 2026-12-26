@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -461,7 +462,7 @@ private fun MediaDetailsPanel(item: MediaItem) {
             retention?.let {
                 DetailRow(
                     stringResource(R.string.trash_retention),
-                    if (it.expired) stringResource(R.string.expired_mediastore) else stringResource(R.string.days_remaining, it.remainingDays),
+                    if (it.expired) stringResource(R.string.expired_mediastore) else pluralStringResource(R.plurals.days_remaining, it.remainingDays, it.remainingDays),
                 )
             }
         }

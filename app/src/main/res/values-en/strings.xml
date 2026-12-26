@@ -10,7 +10,10 @@
     <string name="loading">Loading your gallery</string>
     <string name="media_load_error">Could not read content. Check permissions and try again.</string>
     <string name="undated">No date</string>
-    <string name="album_items">%1$d items</string>
+    <plurals name="album_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="photo_thumbnail">Thumbnail of %1$s</string>
     <string name="video_duration">Video duration</string>
     <string name="photos">Photos</string>
@@ -59,13 +62,22 @@
 
     <!-- Map -->
     <string name="map">Map</string>
-    <string name="located_count">%1$d located</string>
+    <plurals name="located_count">
+        <item quantity="one">%1$d located</item>
+        <item quantity="other">%1$d located</item>
+    </plurals>
     <string name="no_location_photos">No photos with EXIF coordinates</string>
-    <string name="cluster_near">%1$d items near %2$.4f, %3$.4f</string>
+    <plurals name="cluster_near">
+        <item quantity="one">%1$d item near %2$.4f, %3$.4f</item>
+        <item quantity="other">%1$d items near %2$.4f, %3$.4f</item>
+    </plurals>
 
     <!-- People -->
     <string name="people">People</string>
-    <string name="faces_count">%1$d faces</string>
+    <plurals name="faces_count">
+        <item quantity="one">%1$d face</item>
+        <item quantity="other">%1$d faces</item>
+    </plurals>
     <string name="people_help">On-device face detection. Assign a name to create each album.</string>
     <string name="no_faces">No faces detected in your photos</string>
     <string name="faces_group">%1$s · %2$d</string>
@@ -79,7 +91,10 @@
     <string name="show_videos">Show videos in Photos</string>
     <string name="show_videos_subtitle">Videos stay available in their albums even when hidden here.</string>
     <string name="slideshow_interval">Slideshow interval</string>
-    <string name="slideshow_seconds">%1$d seconds per image</string>
+    <plurals name="slideshow_seconds">
+        <item quantity="one">%1$d second per image</item>
+        <item quantity="other">%1$d seconds per image</item>
+    </plurals>
     <string name="hidden_albums">Hidden albums</string>
     <string name="no_hidden_albums">No hidden albums.</string>
     <string name="hidden_album_item">Album %1$d</string>
@@ -94,10 +109,22 @@
     <string name="back_to_memories">Back to Memories</string>
     <string name="no_dates_title">No dates available</string>
     <string name="no_dates_message">No dated items to build a year in review.</string>
-    <string name="images_count">%1$d images</string>
-    <string name="videos_count">%1$d videos</string>
-    <string name="favorites_count">%1$d favorites</string>
-    <string name="months_count">%1$d months</string>
+    <plurals name="images_count">
+        <item quantity="one">%1$d image</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <plurals name="videos_count">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
+    <plurals name="favorites_count">
+        <item quantity="one">%1$d favorite</item>
+        <item quantity="other">%1$d favorites</item>
+    </plurals>
+    <plurals name="months_count">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
 
     <!-- Video editor -->
     <string name="close_video_editor">Close video editor</string>
@@ -137,7 +164,10 @@
     <string name="file_location">File location</string>
     <string name="trash_retention">Trash retention</string>
     <string name="expired_mediastore">Expired per MediaStore</string>
-    <string name="days_remaining">%1$d days remaining</string>
+    <plurals name="days_remaining">
+        <item quantity="one">%1$d day remaining</item>
+        <item quantity="other">%1$d days remaining</item>
+    </plurals>
     <string name="coordinates">Coordinates</string>
     <string name="histogram">Luminance histogram</string>
 
@@ -246,7 +276,10 @@
 
     <!-- Operation messages (GalleryApp) -->
     <string name="rename_failed">Could not rename</string>
-    <string name="moved_to_album">%1$d items moved to %2$s</string>
+    <plurals name="moved_to_album">
+        <item quantity="one">%1$d item moved to %2$s</item>
+        <item quantity="other">%1$d items moved to %2$s</item>
+    </plurals>
     <string name="move_failed">Could not move the items</string>
     <string name="operation_confirmed">Operation confirmed</string>
     <string name="moved_to_private">Moved to private vault</string>

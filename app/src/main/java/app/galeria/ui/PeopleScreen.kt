@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -89,7 +90,7 @@ internal fun PeopleScreen(
         ) {
             IconButton(onClick = onClose) { Icon(GalleryIcons.Back, stringResource(R.string.back)) }
             Text(stringResource(R.string.people), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            Text(stringResource(R.string.faces_count, detected.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(pluralStringResource(R.plurals.faces_count, detected.size, detected.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
             stringResource(R.string.people_help),
