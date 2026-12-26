@@ -10,7 +10,10 @@
     <string name="loading">Cargando tu galería</string>
     <string name="media_load_error">No se pudo leer el contenido. Comprueba los permisos y vuelve a intentarlo.</string>
     <string name="undated">Sin fecha</string>
-    <string name="album_items">%1$d elementos</string>
+    <plurals name="album_items">
+        <item quantity="one">%1$d elemento</item>
+        <item quantity="other">%1$d elementos</item>
+    </plurals>
     <string name="photo_thumbnail">Miniatura de %1$s</string>
     <string name="video_duration">Duración del vídeo</string>
     <string name="photos">Fotos</string>
@@ -59,13 +62,22 @@
 
     <!-- Mapa -->
     <string name="map">Mapa</string>
-    <string name="located_count">%1$d ubicados</string>
+    <plurals name="located_count">
+        <item quantity="one">%1$d ubicado</item>
+        <item quantity="other">%1$d ubicados</item>
+    </plurals>
     <string name="no_location_photos">No hay fotografías con coordenadas EXIF</string>
-    <string name="cluster_near">%1$d elementos cerca de %2$.4f, %3$.4f</string>
+    <plurals name="cluster_near">
+        <item quantity="one">%1$d elemento cerca de %2$.4f, %3$.4f</item>
+        <item quantity="other">%1$d elementos cerca de %2$.4f, %3$.4f</item>
+    </plurals>
 
     <!-- Personas -->
     <string name="people">Personas</string>
-    <string name="faces_count">%1$d rostros</string>
+    <plurals name="faces_count">
+        <item quantity="one">%1$d rostro</item>
+        <item quantity="other">%1$d rostros</item>
+    </plurals>
     <string name="people_help">Detección local de rostros. Asigna un nombre para crear cada álbum.</string>
     <string name="no_faces">No se han detectado rostros en las fotografías</string>
     <string name="faces_group">%1$s · %2$d</string>
@@ -79,7 +91,10 @@
     <string name="show_videos">Mostrar vídeos en Fotos</string>
     <string name="show_videos_subtitle">Los vídeos seguirán disponibles en sus álbumes aunque se oculten aquí.</string>
     <string name="slideshow_interval">Intervalo de presentación</string>
-    <string name="slideshow_seconds">%1$d segundos por imagen</string>
+    <plurals name="slideshow_seconds">
+        <item quantity="one">%1$d segundo por imagen</item>
+        <item quantity="other">%1$d segundos por imagen</item>
+    </plurals>
     <string name="hidden_albums">Álbumes ocultos</string>
     <string name="no_hidden_albums">No hay álbumes ocultos.</string>
     <string name="hidden_album_item">Álbum %1$d</string>
@@ -94,10 +109,22 @@
     <string name="back_to_memories">Volver a Recuerdos</string>
     <string name="no_dates_title">Sin fechas disponibles</string>
     <string name="no_dates_message">No hay elementos con fecha para crear un resumen anual.</string>
-    <string name="images_count">%1$d imágenes</string>
-    <string name="videos_count">%1$d vídeos</string>
-    <string name="favorites_count">%1$d favoritos</string>
-    <string name="months_count">%1$d meses</string>
+    <plurals name="images_count">
+        <item quantity="one">%1$d imagen</item>
+        <item quantity="other">%1$d imágenes</item>
+    </plurals>
+    <plurals name="videos_count">
+        <item quantity="one">%1$d vídeo</item>
+        <item quantity="other">%1$d vídeos</item>
+    </plurals>
+    <plurals name="favorites_count">
+        <item quantity="one">%1$d favorito</item>
+        <item quantity="other">%1$d favoritos</item>
+    </plurals>
+    <plurals name="months_count">
+        <item quantity="one">%1$d mes</item>
+        <item quantity="other">%1$d meses</item>
+    </plurals>
 
     <!-- Editor de vídeo -->
     <string name="close_video_editor">Cerrar editor de vídeo</string>
@@ -137,7 +164,10 @@
     <string name="file_location">Ubicación del archivo</string>
     <string name="trash_retention">Retención en papelera</string>
     <string name="expired_mediastore">Expirado según MediaStore</string>
-    <string name="days_remaining">%1$d días restantes</string>
+    <plurals name="days_remaining">
+        <item quantity="one">%1$d día restante</item>
+        <item quantity="other">%1$d días restantes</item>
+    </plurals>
     <string name="coordinates">Coordenadas</string>
     <string name="histogram">Histograma de luminancia</string>
 
@@ -246,7 +276,10 @@
 
     <!-- Mensajes de operaciones (GalleryApp) -->
     <string name="rename_failed">No se pudo renombrar</string>
-    <string name="moved_to_album">%1$d elementos movidos a %2$s</string>
+    <plurals name="moved_to_album">
+        <item quantity="one">%1$d elemento movido a %2$s</item>
+        <item quantity="other">%1$d elementos movidos a %2$s</item>
+    </plurals>
     <string name="move_failed">No se pudieron mover los elementos</string>
     <string name="operation_confirmed">Operación confirmada</string>
     <string name="moved_to_private">Movido al cofre privado</string>

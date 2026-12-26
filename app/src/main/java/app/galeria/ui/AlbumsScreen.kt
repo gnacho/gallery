@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -175,7 +176,7 @@ internal fun AlbumsScreen(
                             .padding(10.dp),
                     ) {
                         Text(album.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(stringResource(R.string.album_items, album.count), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(pluralStringResource(R.plurals.album_items, album.count, album.count), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -209,7 +210,7 @@ private fun SpecialAlbumCard(
                     .padding(10.dp),
             ) {
                 Text(title, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.album_items, items.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(pluralStringResource(R.plurals.album_items, items.size, items.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

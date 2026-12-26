@@ -134,7 +134,7 @@ function rel(p) {
 // existir en cada locale extra (values-en/, ...) y con los mismos argumentos
 // posicionales. Evita introducir una clave ES sin su traducción.
 function localeKeys(xmlPath) {
-  const txt = readFileSync(xmlPath, "utf8");
+  const txt = readFileSync(xmlPath, "utf8").replace(/<!--[\s\S]*?-->/g, "");
   const out = {};
   const re = /<string name="([^"]+)"[^>]*>([^<]*)<\/string>/g;
   let m;
@@ -144,11 +144,82 @@ function localeKeys(xmlPath) {
   return out;
 }
 
+// <plurals> are compared like strings, plus their quantity items. The names of
+// both kinds are also checked as one sequence, so the locales stay in order.
+function localeResources(xmlPath) {
+  const txt = readFileSync(xmlPath, "utf8").replace(/<!--[\s\S]*?-->/g, "");
+  const order = [];
+  const plurals = {};
+  const selfClosing = [];
+  const re = /<(string|plurals)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g;
+  let m;
+  while ((m = re.exec(txt)) !== null) {
+    const [, kind, attributes, body] = m;
+    const name = attributes.match(/(?:^|\s)name\s*=\s*(["'])(.*?)\1/)?.[2];
+    order.push(name);
+    if (kind !== "plurals") continue;
+    if (body === undefined) {
+      selfClosing.push(name);
+      continue;
+    }
+    const items = {};
+    for (const [, quantity, text] of body.matchAll(/<item quantity="([^"]+)"[^>]*>([\s\S]*?)<\/item>/g)) {
+      items[quantity] = (text.match(/%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]/g) || []).sort().join(",");
+    }
+    plurals[name] = items;
+  }
+  return { order, plurals, selfClosing };
+}
+
+// Every quantity of a plural must take the same arguments, in every locale.
+// Both shipped languages need "one" and "other".
+function pluralProblems(locale, { plurals, selfClosing }) {
+  const problems = selfClosing.map((name) => `${locale}: plural vacio (autocerrado) ${name}`);
+  for (const [name, quantities] of Object.entries(plurals)) {
+    for (const quantity of ["one", "other"]) {
+      if (!(quantity in quantities)) problems.push(`${locale}: falta quantity="${quantity}" en ${name}`);
+    }
+    if (new Set(Object.values(quantities)).size > 1) {
+      problems.push(`${locale}: args distintos entre cantidades en ${name} (${JSON.stringify(quantities)})`);
+    }
+  }
+  return problems;
+}
+
+function resourceProblems(locale, base, other) {
+  const problems = pluralProblems(locale, other);
+  for (const name of Object.keys(base.plurals)) {
+    if (!(name in other.plurals)) {
+      problems.push(`${locale}: falta el plural ${name}`);
+      continue;
+    }
+    const expected = base.plurals[name];
+    const actual = other.plurals[name];
+    const quantities = Object.keys(expected).sort().join(",");
+    if (Object.keys(actual).sort().join(",") !== quantities) {
+      problems.push(`${locale}: cantidades distintas en ${name} (${Object.keys(actual).sort().join(",")} vs ${quantities})`);
+    }
+    if ([...new Set(Object.values(actual))].join("|") !== [...new Set(Object.values(expected))].join("|")) {
+      problems.push(`${locale}: args desalineados en ${name}`);
+    }
+  }
+  for (const name of Object.keys(other.plurals)) {
+    if (!(name in base.plurals)) problems.push(`${locale}: plural extra ${name}`);
+  }
+  // Missing or extra names are reported above; here only the relative order matters.
+  const shared = base.order.filter((name) => other.order.includes(name));
+  const otherShared = other.order.filter((name) => base.order.includes(name));
+  const at = shared.findIndex((name, i) => name !== otherShared[i]);
+  if (at >= 0) problems.push(`${locale}: orden distinto, se esperaba ${shared[at]} y aparece ${otherShared[at]}`);
+  return problems;
+}
+
 function missingLocales() {
   const base = join(ROOT, "app", "src", "main", "res");
   const valuesDir = join(base, "values");
   const defaultKeys = localeKeys(join(valuesDir, "strings.xml"));
-  const problems = [];
+  const defaultResources = localeResources(join(valuesDir, "strings.xml"));
+  const problems = pluralProblems("values", defaultResources);
   for (const e of readdirSync(base)) {
     if (!e.startsWith("values-") || !statSync(join(base, e)).isDirectory()) continue;
     const f = join(base, e, "strings.xml");
@@ -157,6 +228,7 @@ function missingLocales() {
       continue;
     }
     const keys = localeKeys(f);
+    problems.push(...resourceProblems(e, defaultResources, localeResources(f)));
     for (const k of Object.keys(defaultKeys)) {
       if (!(k in keys)) problems.push(`${e}: falta la clave ${k}`);
       else if (keys[k] !== defaultKeys[k]) problems.push(`${e}: args desalineados en ${k} (${keys[k]} vs ${defaultKeys[k]})`);

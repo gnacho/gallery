@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -96,6 +97,7 @@ fun GalleryApp(
     onReload: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val resolver = context.contentResolver
     val organizerStore = remember { LibraryOrganizerStore(context) }
     val notesStore = remember { MediaNotesStore(context) }
@@ -158,7 +160,7 @@ fun GalleryApp(
                         }
                     }.onSuccess { changed ->
                         selection = selection.clear()
-                        message = context.getString(R.string.moved_to_album, changed, moveBatch.second.albumName.trim())
+                        message = resources.getQuantityString(R.plurals.moved_to_album, changed, changed, moveBatch.second.albumName.trim())
                         onReload()
                     }.onFailure { message = context.getString(R.string.move_failed) }
                 }
