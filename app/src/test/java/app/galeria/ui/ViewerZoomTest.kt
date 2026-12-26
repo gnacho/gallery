@@ -1,18 +1,28 @@
 package app.galeria.ui
 
+import android.app.Activity
+import android.app.Application
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -22,7 +32,10 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -32,8 +45,11 @@ import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.children
+import androidx.media3.ui.PlayerView
 import app.galeria.data.MediaItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,6 +61,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.FileNotFoundException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -64,6 +81,7 @@ class ViewerZoomTest {
     private val first = media(1, "image/jpeg")
     private val second = media(2, "image/jpeg")
     private var viewerSize by mutableStateOf(DpSize(724.dp, 784.dp))
+    private var fontScale by mutableStateOf(1f)
 
     @Test
     fun pinchZoomsImage() {
@@ -218,11 +236,83 @@ class ViewerZoomTest {
     fun videoPageIsNotZoomable() {
         show(media(4, "video/mp4"), second)
         composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(ViewerTransformKey)).assertCountEquals(0)
-        // The action bar covers the speed button, so it is invoked through semantics.
-        composeRule.onNodeWithText("Velocidad 1.0x").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("Velocidad 1.0x").performTouchInput { click() }
         composeRule.onNodeWithText("Velocidad 1.5x").assertExists()
         composeRule.onRoot().performTouchInput { swipeLeft() }
         assertShowing(second)
+    }
+
+    @Test
+    fun speedControlTakesARealTapInPortrait() = assertSpeedControlTakesARealTap(DpSize(411.dp, 784.dp))
+
+    @Test
+    fun speedControlTakesARealTapInLandscape() = assertSpeedControlTakesARealTap(DpSize(724.dp, 360.dp))
+
+    @Test
+    fun playerAndSpeedControlStayAboveTheActionBar() {
+        show(media(4, "video/mp4"), second)
+        assertPlayerAndSpeedControlAboveTheActionBar()
+
+        composeRule.runOnIdle { viewerSize = DpSize(724.dp, 360.dp) }
+        assertPlayerAndSpeedControlAboveTheActionBar()
+
+        val before = actionBarTop()
+        composeRule.runOnIdle { fontScale = 2f }
+        composeRule.waitForIdle()
+        assertTrue("the bar did not grow", actionBarTop() < before)
+        assertPlayerAndSpeedControlAboveTheActionBar()
+    }
+
+    @Test
+    fun playerAndSpeedControlStayAboveTheActionBarAfterRecreation() {
+        val video = media(4, "video/mp4")
+        val content: @Composable () -> Unit = { Viewer(listOf(first, video)) }
+        composeRule.activityRule.scenario.onActivity { it.setContent(content = content) }
+        composeRule.waitForIdle()
+        page(first).performTouchInput { swipeLeft() }
+        assertPlayerAndSpeedControlAboveTheActionBar()
+
+        // The new activity sets its content while it is created, as MainActivity does, so saved state is restored.
+        val rotated = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                viewerSize = DpSize(724.dp, 360.dp)
+                (activity as ComponentActivity).setContent(content = content)
+            }
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        }
+        val application = RuntimeEnvironment.getApplication()
+        application.registerActivityLifecycleCallbacks(rotated)
+        try {
+            composeRule.activityRule.scenario.recreate()
+        } finally {
+            application.unregisterActivityLifecycleCallbacks(rotated)
+        }
+
+        // Still on the video, which is not the first page: the state survived.
+        composeRule.onNodeWithText(video.displayName).assertExists()
+        assertPlayerAndSpeedControlAboveTheActionBar()
+    }
+
+    @Test
+    fun speedControlIsReachableInBothComparePanes() {
+        show(media(4, "video/mp4"), first)
+        startComparing()
+        assertPlayerAndSpeedControlAboveTheActionBar()
+        composeRule.onNodeWithText("Velocidad 1.0x").performTouchInput { click() }
+        composeRule.onNodeWithText("Velocidad 1.5x").assertExists()
+
+        composeRule.onNodeWithContentDescription("Terminar comparación").performClick()
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        assertShowing(first)
+        startComparing()
+        assertPlayerAndSpeedControlAboveTheActionBar()
+        composeRule.onNodeWithText("Velocidad 1.0x").performTouchInput { click() }
+        composeRule.onNodeWithText("Velocidad 1.5x").assertExists()
     }
 
     @Test
@@ -393,6 +483,54 @@ class ViewerZoomTest {
         assertEquals(size.height * -0.2f * 1.5f, zoomed.offsetY, 2f)
     }
 
+    private fun assertSpeedControlTakesARealTap(size: DpSize) {
+        viewerSize = size
+        show(media(4, "video/mp4"), second)
+        composeRule.onNodeWithText("Velocidad 1.0x").performTouchInput { click() }
+        composeRule.onNodeWithText("Velocidad 1.5x").assertExists()
+    }
+
+    private fun startComparing() {
+        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithText("Comparar con la siguiente").performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun assertPlayerAndSpeedControlAboveTheActionBar() {
+        composeRule.waitForIdle()
+        val node = composeRule.onNodeWithText("Velocidad 1.0x").fetchSemanticsNode()
+        // The touch target, taller than the button that is drawn.
+        val speed = node.touchBoundsInRoot.translate(node.positionInWindow - node.positionInRoot)
+        var playerBottom = 0
+        composeRule.activityRule.scenario.onActivity { activity ->
+            val player = playerView(activity.window.decorView)
+            val location = IntArray(2).also(player::getLocationInWindow)
+            assertTrue("the player has no height", player.height > 0)
+            playerBottom = location[1] + player.height
+        }
+        assertTrue("player ends at $playerBottom, speed starts at ${speed.top}", playerBottom <= speed.top + 1f)
+        assertTrue("speed ends at ${speed.bottom}, bar at ${actionBarTop()}", speed.bottom <= actionBarTop() + 1f)
+    }
+
+    /** The bar ends where the viewer does and has the same padding above its actions as below them. */
+    private fun actionBarTop(): Float {
+        val actions = listOf("Compartir", "Recortar", "Editar", "Más")
+            .flatMap { composeRule.onAllNodes(hasText(it)).fetchSemanticsNodes() }
+            .map { it.boundsInWindow }
+        val viewerBottom = composeRule.onNodeWithTag(VIEWER_TAG).fetchSemanticsNode().boundsInWindow.bottom
+        return actions.minOf { it.top } - (viewerBottom - actions.maxOf { it.bottom })
+    }
+
+    private fun playerView(root: View): PlayerView {
+        val views = ArrayDeque(listOf(root))
+        while (views.isNotEmpty()) {
+            val view = views.removeFirst()
+            if (view is PlayerView) return view
+            if (view is ViewGroup) views += view.children
+        }
+        error("No PlayerView on screen")
+    }
+
     private fun startSlideshow() {
         composeRule.onNodeWithText("Más").performClick()
         composeRule.onNodeWithText("Presentación").performClick()
@@ -490,11 +628,18 @@ class ViewerZoomTest {
     )
 
     private fun show(vararg items: MediaItem) {
-        composeRule.setContent {
+        composeRule.setContent { Viewer(items.toList()) }
+        composeRule.waitForIdle()
+    }
+
+    @Composable
+    private fun Viewer(items: List<MediaItem>) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             GalleryTheme(dynamicColor = false, darkTheme = true) {
-                Box(modifier = Modifier.requiredSize(viewerSize)) {
+                Box(modifier = Modifier.requiredSize(viewerSize).testTag(VIEWER_TAG)) {
                     MediaViewer(
-                        items = items.toList(),
+                        items = items,
                         initialItem = items.first(),
                         onClose = {},
                         onShare = {},
@@ -512,7 +657,6 @@ class ViewerZoomTest {
                 }
             }
         }
-        composeRule.waitForIdle()
     }
 
     private fun page(item: MediaItem): SemanticsNodeInteraction = composeRule.onNode(
@@ -545,5 +689,9 @@ class ViewerZoomTest {
         composeRule.onNodeWithText(item.displayName).assertExists()
         val left = page(item).fetchSemanticsNode().positionInRoot.x
         assertEquals("page of ${item.displayName} is not settled", 0f, left, 1f)
+    }
+
+    private companion object {
+        const val VIEWER_TAG = "viewer"
     }
 }

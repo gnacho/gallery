@@ -50,6 +50,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -71,10 +72,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.viewinterop.AndroidView
@@ -146,6 +149,9 @@ internal fun MediaViewer(
     var renameValue by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
     var comparing by remember { mutableStateOf(false) }
+    // Measured, because it follows the font scale and the labels.
+    var actionBarHeightPx by remember { mutableIntStateOf(0) }
+    val actionBarHeight = with(LocalDensity.current) { actionBarHeightPx.toDp() }
     val scope = rememberCoroutineScope()
     val item = items.getOrElse(pager.currentPage) { initialItem }
     val locale = LocalConfiguration.current.locales[0]
@@ -187,9 +193,9 @@ internal fun MediaViewer(
     Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = enterAlpha.value }.background(Color.Black)) {
         if (comparing) {
             Row(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ComparePane(item) }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ComparePane(item, actionBarHeight) }
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    ComparePane(items[(pager.currentPage + 1) % items.size])
+                    ComparePane(items[(pager.currentPage + 1) % items.size], actionBarHeight)
                 }
             }
         } else {
@@ -201,6 +207,7 @@ internal fun MediaViewer(
                 val uri = items[page].uri
                 ViewerPage(
                     item = items[page],
+                    actionBarHeight = actionBarHeight,
                     transform = { zoom.value?.takeIf { it.first == uri }?.second ?: ViewerTransform() },
                     onTransform = {
                         if (it.isZoomed) zoom.value = uri to it else if (zoom.value?.first == uri) zoom.value = null
@@ -229,6 +236,7 @@ internal fun MediaViewer(
         }
         Row(
             modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+                .onSizeChanged { actionBarHeightPx = it.height }
                 .background(Color(0x99000000)).padding(8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
@@ -410,19 +418,20 @@ internal fun MediaViewer(
 internal val ViewerTransformKey = SemanticsPropertyKey<ViewerTransform>("ViewerTransform")
 
 @Composable
-private fun ComparePane(item: MediaItem) {
+private fun ComparePane(item: MediaItem, actionBarHeight: Dp) {
     val transform = remember(item.uri) { mutableStateOf(ViewerTransform()) }
-    ViewerPage(item, transform = { transform.value }, onTransform = { transform.value = it })
+    ViewerPage(item, actionBarHeight, transform = { transform.value }, onTransform = { transform.value = it })
 }
 
 @Composable
 private fun ViewerPage(
     item: MediaItem,
+    actionBarHeight: Dp,
     transform: () -> ViewerTransform,
     onTransform: (ViewerTransform) -> Unit,
 ) {
     if (item.mimeType.startsWith("video/")) {
-        VideoPlayer(item)
+        VideoPlayer(item, actionBarHeight)
     } else {
         ZoomableBox(item, transform, onTransform) { onDecoded ->
             if (item.mimeType == "image/gif" || item.mimeType == "image/webp") {
@@ -548,7 +557,7 @@ private suspend fun PointerInputScope.detectZoomGestures(
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun VideoPlayer(item: MediaItem) {
+private fun VideoPlayer(item: MediaItem, actionBarHeight: Dp) {
     val context = LocalContext.current
     var speed by remember(item.uri) { mutableStateOf(1f) }
     val player = remember(item.uri) {
@@ -559,7 +568,8 @@ private fun VideoPlayer(item: MediaItem) {
     }
     LaunchedEffect(player, speed) { player.setPlaybackSpeed(speed) }
     DisposableEffect(player) { onDispose { player.release() } }
-    Column(modifier = Modifier.fillMaxSize()) {
+    // Unlike a photo, a video has controls at the bottom, and the action bar would cover them.
+    Column(modifier = Modifier.fillMaxSize().padding(bottom = actionBarHeight)) {
         AndroidView(
             factory = { viewContext -> PlayerView(viewContext).apply { this.player = player } },
             update = { it.player = player },
