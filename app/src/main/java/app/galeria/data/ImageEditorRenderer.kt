@@ -6,17 +6,32 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.net.Uri
-import android.util.Size
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 object ImageEditorRenderer {
-    fun render(source: Bitmap, state: ImageEditState): Bitmap {
+    /**
+     * Bounds the memory of an export: 32 MP is about 128 MB per ARGB_8888 bitmap.
+     * The sample size is an integer, so a 48-50 MP photo is halved on each side and exports at about 12 MP.
+     */
+    internal const val MAX_DECODED_PIXELS = 32_000_000L
+
+    /** Never recycles [source]: it belongs to the caller. */
+    fun render(source: Bitmap, state: ImageEditState): Bitmap = render(source, state, recycleSource = false)
+
+    private fun render(source: Bitmap, state: ImageEditState, recycleSource: Boolean): Bitmap {
+        // Bitmap.createBitmap may return its input, so a stage is only recycled once the next one is a copy.
+        fun release(stage: Bitmap, next: Bitmap) {
+            if (stage !== next && (stage !== source || recycleSource)) stage.recycle()
+        }
         val matrix = Matrix().apply {
             postRotate(state.rotationDegrees.toFloat())
             if (state.flipHorizontal) postScale(-1f, 1f)
@@ -26,6 +41,7 @@ object ImageEditorRenderer {
         } else {
             Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
         }
+        release(source, next = transformed)
         val cropped = state.crop?.let { crop ->
             val left = (crop.left * transformed.width).toInt()
             val top = (crop.top * transformed.height).toInt()
@@ -33,47 +49,25 @@ object ImageEditorRenderer {
             val bottom = (crop.bottom * transformed.height).toInt().coerceAtMost(transformed.height)
             Bitmap.createBitmap(transformed, left, top, right - left, bottom - top)
         } ?: transformed
+        release(transformed, next = cropped)
         val output = Bitmap.createBitmap(cropped.width, cropped.height, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { colorFilter = ColorMatrixColorFilter(colorMatrix(state)) }
         val canvas = Canvas(output)
         canvas.drawBitmap(cropped, 0f, 0f, paint)
+        release(cropped, next = output)
         state.mosaics.forEach { mosaic ->
             val left = (mosaic.region.left * output.width).toInt()
             val top = (mosaic.region.top * output.height).toInt()
             val right = (mosaic.region.right * output.width).toInt().coerceAtMost(output.width)
             val bottom = (mosaic.region.bottom * output.height).toInt().coerceAtMost(output.height)
-            var blockTop = top
-            while (blockTop < bottom) {
-                val blockBottom = (blockTop + mosaic.blockSize).coerceAtMost(bottom)
-                var blockLeft = left
-                while (blockLeft < right) {
-                    val blockRight = (blockLeft + mosaic.blockSize).coerceAtMost(right)
-                    var red = 0L
-                    var green = 0L
-                    var blue = 0L
-                    var alpha = 0L
-                    for (y in blockTop until blockBottom) {
-                        for (x in blockLeft until blockRight) {
-                            val color = output.getPixel(x, y)
-                            red += Color.red(color)
-                            green += Color.green(color)
-                            blue += Color.blue(color)
-                            alpha += Color.alpha(color)
-                        }
-                    }
-                    val count = ((blockRight - blockLeft) * (blockBottom - blockTop)).toLong()
-                    val average = Color.argb(
-                        (alpha / count).toInt(),
-                        (red / count).toInt(),
-                        (green / count).toInt(),
-                        (blue / count).toInt(),
-                    )
-                    for (y in blockTop until blockBottom) {
-                        for (x in blockLeft until blockRight) output.setPixel(x, y, average)
-                    }
-                    blockLeft = blockRight
+            val blockSize = (mosaic.blockFraction * maxOf(output.width, output.height)).coerceAtLeast(2f)
+            // Edges come from the exact block size, so rounding does not shift the grid between resolutions.
+            val columns = blockEdges(left, right, blockSize)
+            val rows = blockEdges(top, bottom, blockSize)
+            for ((blockTop, blockBottom) in rows.zipWithNext()) {
+                for ((blockLeft, blockRight) in columns.zipWithNext()) {
+                    pixelate(output, blockLeft, blockTop, blockRight - blockLeft, blockBottom - blockTop)
                 }
-                blockTop = blockBottom
             }
         }
         state.texts.forEach { overlay ->
@@ -119,7 +113,7 @@ object ImageEditorRenderer {
                 color = Color.WHITE
                 textSize = output.height * 0.06f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setShadowLayer(2f, 1f, 1f, Color.BLACK)
+                setShadowLayer(output.height / 768f, output.height / 1536f, output.height / 1536f, Color.BLACK)
             }
             if (watermark.lunar) {
                 val radius = output.height * 0.06f
@@ -143,11 +137,70 @@ object ImageEditorRenderer {
         return output
     }
 
-    fun save(resolver: ContentResolver, item: MediaItem, state: ImageEditState): Uri {
+    fun save(resolver: ContentResolver, item: MediaItem, state: ImageEditState, withLocation: Boolean = false): Uri =
+        save(resolver, item, state, withLocation, ImageDecoder.createSource(resolver, Uri.parse(item.uri)))
+
+    /** Takes the pixel source apart because JVM tests cannot decode through a content URI. */
+    internal fun save(
+        resolver: ContentResolver,
+        item: MediaItem,
+        state: ImageEditState,
+        withLocation: Boolean,
+        original: ImageDecoder.Source,
+        maxDecodedPixels: Long = MAX_DECODED_PIXELS,
+    ): Uri {
         require(item.mimeType.startsWith("image/")) { "Only still images can be edited" }
-        val source = resolver.loadThumbnail(Uri.parse(item.uri), Size(2048, 2048), null)
-        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
-        return MediaStoreSaver.saveBitmap(resolver, render(source, state), "Edicion_$timestamp.jpg")
+        val source = decode(original, maxDecodedPixels)
+        val edited = try {
+            render(source, state, recycleSource = true)
+        } finally {
+            source.recycle()
+        }
+        try {
+            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
+            return MediaStoreSaver.saveBitmap(resolver, edited, "Edicion_$timestamp.jpg") { file ->
+                OriginalExif.copy(resolver, Uri.parse(item.uri), file, withLocation)
+            }
+        } finally {
+            edited.recycle()
+        }
+    }
+
+    internal fun sampleSizeFor(width: Int, height: Int, maxPixels: Long = MAX_DECODED_PIXELS): Int {
+        var sample = 1
+        while ((width.toLong() / sample) * (height / sample) > maxPixels) sample++
+        return sample
+    }
+
+    private fun decode(original: ImageDecoder.Source, maxPixels: Long): Bitmap =
+        ImageDecoder.decodeBitmap(original) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetSampleSize(sampleSizeFor(info.size.width, info.size.height, maxPixels))
+        }
+
+    private fun blockEdges(start: Int, end: Int, blockSize: Float): List<Int> {
+        val blocks = ceil((end - start) / blockSize).toInt()
+        return List(blocks + 1) { index -> (start + (index * blockSize).roundToInt()).coerceAtMost(end) }.distinct()
+    }
+
+    private fun pixelate(bitmap: Bitmap, left: Int, top: Int, width: Int, height: Int) {
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, left, top, width, height)
+        var red = 0L
+        var green = 0L
+        var blue = 0L
+        var alpha = 0L
+        for (color in pixels) {
+            red += Color.red(color)
+            green += Color.green(color)
+            blue += Color.blue(color)
+            alpha += Color.alpha(color)
+        }
+        val count = pixels.size
+        pixels.fill(
+            Color.argb((alpha / count).toInt(), (red / count).toInt(), (green / count).toInt(), (blue / count).toInt()),
+        )
+        bitmap.setPixels(pixels, 0, width, left, top, width, height)
     }
 
     private fun colorMatrix(state: ImageEditState): ColorMatrix {
