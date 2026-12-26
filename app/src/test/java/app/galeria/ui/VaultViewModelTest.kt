@@ -19,8 +19,10 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.ProviderException
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -29,8 +31,10 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -122,12 +126,17 @@ class VaultViewModelTest {
     fun lateThumbnailIsNotCachedAfterLock() {
         val entry = stored("a.jpg", bytes = jpeg())
         val opening = CountDownLatch(1)
+        var listed = false
         val model = viewModel {
+            // The list fails first, so that only the thumbnail can be the one waiting here.
+            if (!listed) throw ProviderException("Keystore busy")
             opening.countDown()
             gate.await()
             openVault()
         }
         model.unlock()
+        waitUntil("the list") { model.content == VaultContent.Failed }
+        listed = true
         val late = CoroutineScope(Dispatchers.Main.immediate).async { model.thumbnail(entry) }
         opening.await()
 
@@ -142,6 +151,36 @@ class VaultViewModelTest {
         val again = CoroutineScope(Dispatchers.Main.immediate).async { model.thumbnail(entry) }
         waitUntil("the second thumbnail") { again.isCompleted }
         assertIs<VaultPicture.Failed>(again.getCompleted())
+    }
+
+    @Test
+    fun queuedThumbnailDoesNotOpenTheVaultAfterLock() {
+        val entry = stored("a.jpg", bytes = jpeg())
+        val queue = ConcurrentLinkedQueue<Runnable>()
+        val held = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                queue += block
+            }
+        }
+        val runQueue = { while (true) (queue.poll() ?: break).run() }
+        var opened = 0
+        // It never opens, so every reader has to try again.
+        val model = VaultViewModel(application, held) {
+            opened++
+            throw ProviderException("Keystore busy")
+        }
+        model.unlock()
+        runQueue()
+        assertEquals(1, opened)
+        val queued = CoroutineScope(Dispatchers.Main.immediate).async { model.thumbnail(entry) }
+        assertFalse(queue.isEmpty())
+
+        model.lock()
+        runQueue()
+        waitUntil("the queued thumbnail") { queued.isCompleted }
+
+        assertEquals(1, opened)
+        assertNull(queued.getCompleted())
     }
 
     @Test

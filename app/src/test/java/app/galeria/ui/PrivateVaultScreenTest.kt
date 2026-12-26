@@ -76,9 +76,11 @@ class PrivateVaultScreenTest {
 
     /** The request codes launched so far. Nothing is answered until a test does it. */
     private val requests = mutableListOf<Int>()
+    private var launchError: RuntimeException? = null
     private val registry = object : ActivityResultRegistry() {
         override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
             requests += requestCode
+            launchError?.let { throw it }
         }
     }
     private val registryOwner = object : ActivityResultRegistryOwner {
@@ -144,6 +146,17 @@ class PrivateVaultScreenTest {
     }
 
     @Test
+    fun recreationDoesNotRelease() {
+        var releases = 0
+        composeRule.setContent { ReleaseOnStop(Unit) { releases++ } }
+        composeRule.waitForIdle()
+
+        composeRule.activityRule.scenario.recreate()
+
+        assertEquals(0, releases)
+    }
+
+    @Test
     fun droppingTheMediaEmptiesThePlayer() {
         composeRule.runOnUiThread {
             val player = ExoPlayer.Builder(composeRule.activity).build()
@@ -181,6 +194,18 @@ class PrivateVaultScreenTest {
         waitForText("Operación cancelada. No se movió ningún elemento")
         assertTrue(files().isEmpty())
         assertEquals(0, viewerCloses)
+        assertAccepts(model)
+    }
+
+    @Test
+    fun deleteRequestThatCannotBeLaunchedRollsBack() {
+        launchError = IllegalStateException("cannot launch")
+        val model = moveFromTheViewer()
+
+        waitForText("No se pudo solicitar el borrado de los originales")
+
+        assertEquals(1, requests.size)
+        assertTrue(files().isEmpty())
         assertAccepts(model)
     }
 
@@ -306,12 +331,17 @@ class PrivateVaultScreenTest {
 
     /** Moves the viewed item to the vault and waits until the system is asked about its original. */
     private fun importFromTheViewer(): VaultViewModel {
+        val model = moveFromTheViewer()
+        assertEquals(1, files().size)
+        return model
+    }
+
+    private fun moveFromTheViewer(): VaultViewModel {
         Robolectric.setupContentProvider(ConsentProvider::class.java, MediaStore.AUTHORITY)
         shadowOf(VaultTestSupport.application).grantPermissions(Manifest.permission.ACCESS_MEDIA_LOCATION)
         val model = show(viewing = item("b.jpg") { byteArrayOf(1, 2, 3).inputStream() })
         moveToPrivate()
         waitUntilIdleAnd { requests.isNotEmpty() }
-        assertEquals(1, files().size)
         return model
     }
 

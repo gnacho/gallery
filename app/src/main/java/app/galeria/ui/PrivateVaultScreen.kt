@@ -220,7 +220,7 @@ private fun VaultThumbnail(entry: VaultEntry, vault: VaultViewModel, modifier: M
  * stopped, so whatever is decrypted has to be dropped here and not when the content leaves.
  */
 @Composable
-private fun ReleaseOnStop(key: Any, release: () -> Unit) {
+internal fun ReleaseOnStop(key: Any, release: () -> Unit) {
     val activity = LocalActivity.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(key, activity, lifecycle) {

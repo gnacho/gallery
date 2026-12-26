@@ -135,14 +135,15 @@ internal class VaultViewModel(
         event = null
     }
 
-    /** Null if the entry has none: a frame of a legacy video would decrypt the whole video into memory. */
+    /** Null if the vault is locked, or if the entry has none: a frame of a legacy video would decrypt the whole video into memory. */
     suspend fun thumbnail(entry: VaultEntry): VaultPicture? {
         val isVideo = entry.item.mimeType.startsWith("video/")
         if (isVideo && entry.format == VaultFormat.Legacy) return null
         thumbnails.get(entry.fileName)?.let { return VaultPicture.Ready(it) }
         val picture = withContext(thumbnailIo) {
-            vaultThumbnail(isVideo) { vault.openReader(entry) }
-        }.releasedIfLocked()
+            // It may have waited for its turn, and nothing is decrypted after a lock.
+            if (unlocked) vaultThumbnail(isVideo) { vault.openReader(entry) } else null
+        }?.releasedIfLocked()
         (picture as? VaultPicture.Ready)?.bitmap?.let { thumbnails.put(entry.fileName, it) }
         return picture
     }
