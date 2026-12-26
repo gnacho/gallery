@@ -10,14 +10,19 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.provider.MediaStore
+import android.view.ViewGroup
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.core.view.children
 import androidx.lifecycle.ViewModelProvider
+import androidx.media3.common.Player
+import androidx.media3.ui.PlayerView
 import app.galeria.data.FakeMediaProvider
 import app.galeria.ui.VaultTestSupport.waitUntil
 import app.galeria.ui.VaultViewModel
@@ -91,6 +96,22 @@ class MainActivityProcessDeathTest {
         waitUntil("the permission state") { modelOf(restored).state.permissionDenied }
         assertNull(modelOf(restored).state.viewerItem)
         assertNull(shadowOf(restored.get()).lastRequestedPermission)
+    }
+
+    @Test
+    fun processDeathAfterEditDoesNotReopenTheEditor() {
+        grantAccess()
+        FakeMediaProvider.install(receivedFile())
+        val edit = Intent(Intent.ACTION_EDIT).setDataAndType(received, "image/jpeg")
+        val first = start(edit)
+        waitUntil("the editor") { modelOf(first).requestedEditor != null }
+        composeRule.onNodeWithContentDescription(text(R.string.close_editor)).assertExists()
+
+        val restored = afterProcessDeath(first, edit)
+
+        awaitLibrary(restored)
+        assertNull(modelOf(restored).requestedEditor)
+        composeRule.onNodeWithContentDescription(text(R.string.close_editor)).assertDoesNotExist()
     }
 
     @Test
@@ -181,6 +202,57 @@ class MainActivityProcessDeathTest {
     }
 
     @Test
+    fun videoStartsFromTheBeginningAndPausedAfterProcessDeath() {
+        val first = startWithLibrary()
+        open(first, "video.mp4")
+        val before = player(first)
+        composeRule.runOnUiThread {
+            before.seekTo(7_000)
+            before.setPlaybackSpeed(2f)
+            before.play()
+            assertEquals(7_000, before.currentPosition)
+            assertTrue(before.playWhenReady)
+        }
+
+        val restored = afterProcessDeath(first, launcher)
+        awaitLibrary(restored)
+        open(restored, "video.mp4")
+
+        val after = player(restored)
+        composeRule.runOnUiThread {
+            assertEquals(0, after.currentPosition)
+            assertFalse(after.playWhenReady)
+            assertEquals(1f, after.playbackParameters.speed)
+        }
+    }
+
+    @Test
+    fun compareModeIsOffAfterProcessDeath() {
+        val first = startWithLibrary()
+        open(first, "photo-1.jpg")
+        startComparing()
+
+        val restored = afterProcessDeath(first, launcher)
+        awaitLibrary(restored)
+        open(restored, "photo-1.jpg")
+
+        composeRule.onNodeWithText("photo-1.jpg").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.end_compare)).assertDoesNotExist()
+    }
+
+    @Test
+    fun rotationKeepsCompareMode() {
+        val controller = startWithLibrary()
+        open(controller, "photo-1.jpg")
+        startComparing()
+
+        controller.recreate()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(text(R.string.end_compare)).assertExists()
+    }
+
+    @Test
     fun rotationKeepsTheViewerOnTheSwipedPage() {
         val controller = startWithLibrary()
         open(controller, "photo-1.jpg")
@@ -227,6 +299,27 @@ class MainActivityProcessDeathTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText(name).assertIsDisplayed()
     }
+
+    private fun startComparing() {
+        composeRule.onNodeWithText(text(R.string.more)).performClick()
+        composeRule.onNodeWithText(text(R.string.compare_next)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(text(R.string.end_compare)).assertExists()
+    }
+
+    /** The player of the only video on screen. */
+    private fun player(controller: ActivityController<MainActivity>): Player {
+        composeRule.waitForIdle()
+        val views = ArrayDeque(listOf(controller.get().window.decorView))
+        while (views.isNotEmpty()) {
+            val view = views.removeFirst()
+            if (view is PlayerView) return checkNotNull(view.player) { "PlayerView without a player" }
+            if (view is ViewGroup) views += view.children
+        }
+        error("No PlayerView on screen")
+    }
+
+    private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
     private fun speedLabel(speed: Float) = RuntimeEnvironment.getApplication().getString(R.string.speed_x, speed)
 
