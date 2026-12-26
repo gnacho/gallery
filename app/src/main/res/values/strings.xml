@@ -318,7 +318,7 @@
 
     <!-- MainActivity -->
     <string name="import_shared_failed">No se pudieron importar los elementos compartidos</string>
-    <string name="open_shared_failed">No se pudieron abrir los elementos compartidos</string>
+    <string name="open_shared_failed">El elemento ya no está disponible o no se puede abrir</string>
 
     <!-- Widget -->
     <string name="widget_no_photos">No hay fotos disponibles</string>

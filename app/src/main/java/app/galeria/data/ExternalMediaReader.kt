@@ -40,6 +40,7 @@ object ExternalMediaReader {
         // when the provider has nothing to say.
         val mimeType = runCatching { resolver.getType(source) }.getOrNull() ?: mimeTypeHint ?: return null
         val kind = mimeType.toMediaKind() ?: return null
+        if (!resolver.canOpen(source)) return null
         val id = source.hashCode().toLong()
         return MediaItemFactory.from(
             MediaRecord(
@@ -50,6 +51,16 @@ object ExternalMediaReader {
             ),
         ).copy(uri = source.toString())
     }
+}
+
+/**
+ * Whether there is content behind [source]. A provider without columns looks the same as an item
+ * that is gone until it is opened. The provider belongs to another app and may throw anything.
+ */
+private fun ContentResolver.canOpen(source: Uri): Boolean = try {
+    openAssetFileDescriptor(source, "r")?.use { true } ?: false
+} catch (_: Exception) {
+    false
 }
 
 private fun String.toMediaKind(): MediaKind? = when {
