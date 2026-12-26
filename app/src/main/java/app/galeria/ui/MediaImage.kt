@@ -3,17 +3,18 @@ package app.galeria.ui
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
-import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -34,7 +35,7 @@ fun MediaImage(
     val bitmap by produceState<Bitmap?>(initialValue = null, item.uri, targetSize) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                resolver.loadThumbnail(Uri.parse(item.uri), Size(targetSize, targetSize), null)
+                resolver.loadThumbnail(Uri.parse(item.uri), android.util.Size(targetSize, targetSize), null)
             }.getOrNull()
         }
     }
@@ -64,11 +65,14 @@ fun MediaImage(
  * Decodes a full-resolution image (via [ImageDecoder], subsampled only above
  * 4096px) for the viewer. Unlike [MediaImage], this does not go through the
  * MediaStore thumbnail cache, so photos render at their real resolution.
+ *
+ * [onDecoded] receives the size of the decoded image, with its EXIF orientation applied.
  */
 @Composable
 fun FullResImage(
     item: MediaItem,
     modifier: Modifier = Modifier,
+    onDecoded: (Size) -> Unit = {},
 ) {
     val resolver = LocalContext.current.contentResolver
     val bitmap by produceState<Bitmap?>(initialValue = null, item.uri) {
@@ -86,6 +90,9 @@ fun FullResImage(
         }
     }
     val current = bitmap
+    LaunchedEffect(current) {
+        if (current != null) onDecoded(Size(current.width.toFloat(), current.height.toFloat()))
+    }
     if (current != null) {
         Image(
             bitmap = current.asImageBitmap(),
