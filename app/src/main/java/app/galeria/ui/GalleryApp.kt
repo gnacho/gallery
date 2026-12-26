@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,6 +84,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun GalleryApp(
     state: GalleryUiState,
+    viewerStateKey: String = "",
     requestedEditor: MediaItem? = null,
     onRequestedEditorClosed: () -> Unit = {},
     notice: String? = null,
@@ -379,35 +381,39 @@ fun GalleryApp(
                     onReload()
                 },
             )
-            state.viewerItem != null -> MediaViewer(
-                items = when (val opened = requireNotNull(state.viewerItem)) {
-                    in state.externalItems -> state.externalItems
-                    in trashItems -> trashItems
-                    in favoriteItems -> favoriteItems
-                    else -> (if (state.destination == GalleryDestination.Gallery || state.destination == GalleryDestination.Photos) timelineItems else items)
-                        .ifEmpty { listOf(opened) }
-                },
-                initialItem = requireNotNull(state.viewerItem),
-                onClose = onCloseViewer,
-                onShare = share,
-                onFavorite = favorite,
-                onPrivate = movePrivate,
-                onTrash = trash,
-                onDelete = delete,
-                onEdit = { editingItem = it },
-                onEditVideo = { videoEditingItem = it },
-                onDuplicate = duplicate,
-                onExportHdr = exportHdr,
-                onRename = rename,
-                onMessage = { message = it },
-                slideshowSeconds = settings.slideshowSeconds,
-                notes = notes,
-                onSaveNote = { item, note ->
-                    notesStore.set(item.uri, note)
-                    notes = notesStore.all()
-                    message = if (note.isBlank()) context.getString(R.string.note_deleted) else context.getString(R.string.note_saved)
-                },
-            )
+            // A viewer that was open when the process died is not reopened, so its saved page and video speed
+            // must not reach the next one. The key changes with the process and survives a rotation.
+            state.viewerItem != null -> key(viewerStateKey) {
+                MediaViewer(
+                    items = when (val opened = requireNotNull(state.viewerItem)) {
+                        in state.externalItems -> state.externalItems
+                        in trashItems -> trashItems
+                        in favoriteItems -> favoriteItems
+                        else -> (if (state.destination == GalleryDestination.Gallery || state.destination == GalleryDestination.Photos) timelineItems else items)
+                            .ifEmpty { listOf(opened) }
+                    },
+                    initialItem = requireNotNull(state.viewerItem),
+                    onClose = onCloseViewer,
+                    onShare = share,
+                    onFavorite = favorite,
+                    onPrivate = movePrivate,
+                    onTrash = trash,
+                    onDelete = delete,
+                    onEdit = { editingItem = it },
+                    onEditVideo = { videoEditingItem = it },
+                    onDuplicate = duplicate,
+                    onExportHdr = exportHdr,
+                    onRename = rename,
+                    onMessage = { message = it },
+                    slideshowSeconds = settings.slideshowSeconds,
+                    notes = notes,
+                    onSaveNote = { item, note ->
+                        notesStore.set(item.uri, note)
+                        notes = notesStore.all()
+                        message = if (note.isBlank()) context.getString(R.string.note_deleted) else context.getString(R.string.note_saved)
+                    },
+                )
+            }
             else -> Row(modifier = Modifier.fillMaxSize()) {
                 GalleryRail(
                     selected = state.destination,

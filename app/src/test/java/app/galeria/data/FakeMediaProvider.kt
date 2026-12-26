@@ -25,6 +25,10 @@ internal class FakeMediaProvider : ContentProvider() {
     /** What the provider was asked to do, in order. */
     val events = mutableListOf<String>()
     val rows = mutableSetOf<Long>()
+    /** How many times the provider was queried, by the loads on the IO threads. */
+    @Volatile
+    var queries = 0
+        private set
     private var lastId = 0L
 
     override fun onCreate(): Boolean = true
@@ -53,7 +57,10 @@ internal class FakeMediaProvider : ContentProvider() {
 
     override fun getType(uri: Uri): String? = null
 
-    override fun query(uri: Uri, columns: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor? = null
+    override fun query(uri: Uri, columns: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor? {
+        synchronized(this) { queries++ }
+        return null
+    }
 
     companion object {
         /** Every write fails with "No space left on device". */
