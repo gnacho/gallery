@@ -180,9 +180,20 @@
     <string name="vault_private_video">Private video</string>
     <string name="vault_delete_confirm">The only encrypted copy of %1$s will be deleted.</string>
     <string name="vault_item_restored">Item restored</string>
-    <string name="vault_restore_failed">Could not restore</string>
+    <string name="vault_restore_failed">Could not complete the restore. The item is still in the vault, and there may also be a copy in the gallery.</string>
     <string name="vault_delete">Delete</string>
     <string name="vault_item_deleted">Private item deleted</string>
+    <string name="vault_open_failed">The vault cannot be opened right now. Nothing was deleted.</string>
+    <string name="vault_item_damaged">The file is damaged and cannot be opened</string>
+    <string name="vault_item_unreadable">Cannot be opened right now. Try again later</string>
+    <string name="vault_item_unsupported">This format cannot be displayed</string>
+    <string name="vault_importing">Moving to the private vault (%1$d of %2$d)…</string>
+    <string name="vault_restoring">Restoring…</string>
+    <string name="vault_deleting">Deleting…</string>
+    <string name="vault_busy">Wait for the vault operation to finish</string>
+    <string name="vault_delete_failed">Could not delete. The item is still in the vault</string>
+    <string name="vault_restored_kept">Restored to the gallery, but could not be removed from the vault</string>
+    <string name="vault_location_warning">The app is not allowed to read locations. If you move these items to the vault, they will lose their location data for good.</string>
 
     <!-- Timeline / search -->
     <string name="search">Search</string>

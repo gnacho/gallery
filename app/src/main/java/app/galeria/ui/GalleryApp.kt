@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.os.CancellationSignal
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.Crossfade
@@ -55,6 +56,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import app.galeria.R
 import app.galeria.data.AlbumTransferPlan
 import app.galeria.data.GalleryContentFilter
@@ -66,8 +70,7 @@ import app.galeria.data.MediaNotesStore
 import app.galeria.data.MediaSelection
 import app.galeria.data.MediaStoreOperations
 import app.galeria.data.MediaStoreRequests
-import app.galeria.data.PrivateVault
-import app.galeria.data.VaultEntry
+import app.galeria.data.OriginalMedia
 import app.galeria.data.SearchHistory
 import app.galeria.data.ShareIntents
 import app.galeria.data.UltraHdrExport
@@ -133,18 +136,15 @@ fun GalleryApp(
     var transferAlbumName by remember { mutableStateOf("") }
     var pendingMove by remember { mutableStateOf<Pair<List<MediaItem>, AlbumTransferPlan>?>(null) }
     var settingsVisible by remember { mutableStateOf(false) }
-    var vaultVisible by remember { mutableStateOf(false) }
     var mapVisible by remember { mutableStateOf(false) }
     var peopleVisible by remember { mutableStateOf(false) }
-    var pendingVaultImports by remember { mutableStateOf<List<VaultEntry>>(emptyList()) }
-    val vault = remember { lazy { PrivateVault(context) } }
+    val vault = remember { ViewModelProvider(context as ComponentActivity)[VaultViewModel::class.java] }
+    var confirmingPrivate by remember { mutableStateOf<List<MediaItem>?>(null) }
     val scope = rememberCoroutineScope()
     val requestLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
-        val vaultBatch = pendingVaultImports
         val moveBatch = pendingMove
-        pendingVaultImports = emptyList()
         pendingMove = null
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             pendingRename?.let { (item, newName) ->
@@ -166,20 +166,12 @@ fun GalleryApp(
                 }
             } else {
                 selection = selection.clear()
-                message = if (vaultBatch.isEmpty()) context.getString(R.string.operation_confirmed) else context.getString(R.string.moved_to_private)
-                if (vaultBatch.isNotEmpty()) onCloseViewer()
+                message = context.getString(R.string.operation_confirmed)
                 onReload()
             }
         } else {
             pendingRename = null
-            if (vaultBatch.isNotEmpty()) {
-                scope.launch {
-                    withContext(Dispatchers.IO) { vaultBatch.forEach { vault.value.rollback(it) } }
-                    message = context.getString(R.string.operation_cancelled_no_move)
-                }
-            } else {
-                message = context.getString(R.string.operation_cancelled)
-            }
+            message = context.getString(R.string.operation_cancelled)
         }
     }
     val launchRequest: (PendingIntent) -> Unit = { pendingIntent ->
@@ -265,28 +257,41 @@ fun GalleryApp(
     }
     val movePrivate: (List<MediaItem>) -> Unit = { selected ->
         if (selected.isNotEmpty()) {
-            scope.launch {
-                val imported = mutableListOf<VaultEntry>()
-                val pendingIntent = runCatching {
-                    selected.forEach { item ->
-                        imported += withContext(Dispatchers.IO) { vault.value.importItem(item) }
-                    }
-                    MediaStoreRequests.delete(resolver, selected)
-                }.getOrElse {
-                    withContext(Dispatchers.IO) { imported.forEach { vault.value.rollback(it) } }
-                    message = context.getString(R.string.import_vault_failed)
-                    return@launch
-                }
-                pendingVaultImports = imported
-                try {
-                    launchRequest(pendingIntent)
-                } catch (_: RuntimeException) {
-                    pendingVaultImports = emptyList()
-                    withContext(Dispatchers.IO) { imported.forEach { vault.value.rollback(it) } }
-                    message = context.getString(R.string.delete_originals_failed)
-                }
+            if (OriginalMedia.canReadLocation(context)) vault.import(selected) else confirmingPrivate = selected
+        }
+    }
+    // Its own launcher: the result of any other request must not decide what happens to the vault copies.
+    val vaultRequestLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val confirmed = result.resultCode == Activity.RESULT_OK
+        vault.deleteRequestFinished(confirmed)
+        // The vault reports a cancellation itself, once rolled back.
+        if (confirmed) {
+            selection = selection.clear()
+            message = context.getString(R.string.moved_to_private)
+            onCloseViewer()
+            onReload()
+        }
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vault.pendingImport, lifecycle) {
+        if (vault.pendingImport == null) return@LaunchedEffect
+        lifecycle.withResumed {
+            val import = vault.takePendingImport() ?: return@withResumed
+            try {
+                val request = MediaStoreRequests.delete(resolver, import.items)
+                vaultRequestLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            } catch (_: RuntimeException) {
+                vault.deleteRequestFailed()
             }
         }
+    }
+    LaunchedEffect(vault.event) {
+        val event = vault.event ?: return@LaunchedEffect
+        message = context.getString(event.message)
+        if (event.reload) onReload()
+        vault.eventShown()
     }
 
     val keyguard = remember { context.getSystemService(android.app.KeyguardManager::class.java) }
@@ -304,7 +309,7 @@ fun GalleryApp(
         } else {
             vaultAuthentication?.cancel()
             vaultAuthentication = VaultAuthenticator(activity).authenticate(
-                onSuccess = { vaultVisible = true },
+                onSuccess = { vault.unlock() },
                 onError = { message = context.getString(R.string.vault_unlock_failed, it) },
             )
         }
@@ -315,6 +320,8 @@ fun GalleryApp(
         organizerStore.save(it)
     }
 
+    // Before the content, so that the window is already secure when the vault is first drawn.
+    SecureWindow(vault.unlocked)
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -324,12 +331,7 @@ fun GalleryApp(
         val expanded = maxWidth >= 600.dp
         val selectedItems = items.filter { selection.contains(it.id) }
         when {
-            vaultVisible -> PrivateVaultScreen(
-                vault = vault.value,
-                onChanged = onReload,
-                onMessage = { message = it },
-                onClose = { vaultVisible = false },
-            )
+            vault.unlocked -> PrivateVaultScreen(vault)
             peopleVisible -> PeopleScreen(
                 items = items,
                 onClose = { peopleVisible = false },
@@ -558,6 +560,21 @@ fun GalleryApp(
                 dismissButton = { TextButton(onClick = { albumPendingDeletion = null }) { Text(stringResource(R.string.cancel)) } },
             )
         }
+        confirmingPrivate?.let { selected ->
+            AlertDialog(
+                onDismissRequest = { confirmingPrivate = null },
+                title = { Text(stringResource(R.string.move_to_private)) },
+                text = { Text(stringResource(R.string.vault_location_warning)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmingPrivate = null
+                        vault.import(selected)
+                    }) { Text(stringResource(R.string.move)) }
+                },
+                dismissButton = { TextButton(onClick = { confirmingPrivate = null }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
+        VaultImportDialog(vault)
         message?.let {
             Snackbar(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(20.dp),

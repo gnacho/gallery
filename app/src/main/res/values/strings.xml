@@ -180,9 +180,20 @@
     <string name="vault_private_video">Vídeo privado</string>
     <string name="vault_delete_confirm">Se eliminará la única copia cifrada de %1$s.</string>
     <string name="vault_item_restored">Elemento restaurado</string>
-    <string name="vault_restore_failed">No se pudo restaurar</string>
+    <string name="vault_restore_failed">No se pudo completar la restauración. El elemento sigue en el cofre y puede que también haya una copia en la galería.</string>
     <string name="vault_delete">Borrar</string>
     <string name="vault_item_deleted">Elemento privado eliminado</string>
+    <string name="vault_open_failed">El cofre no se puede abrir ahora. No se ha borrado nada.</string>
+    <string name="vault_item_damaged">El archivo está dañado y no se puede abrir</string>
+    <string name="vault_item_unreadable">No se puede abrir ahora. Inténtalo más tarde</string>
+    <string name="vault_item_unsupported">No se puede mostrar este formato</string>
+    <string name="vault_importing">Moviendo al cofre privado (%1$d de %2$d)…</string>
+    <string name="vault_restoring">Restaurando…</string>
+    <string name="vault_deleting">Borrando…</string>
+    <string name="vault_busy">Espera a que termine la operación del cofre</string>
+    <string name="vault_delete_failed">No se pudo borrar. El elemento sigue en el cofre</string>
+    <string name="vault_restored_kept">Restaurado en la galería, pero no se pudo quitar del cofre</string>
+    <string name="vault_location_warning">La app no tiene permiso para leer la ubicación. Si mueves estos elementos al cofre, perderán sus datos de ubicación para siempre.</string>
 
     <!-- Timeline / búsqueda -->
     <string name="search">Buscar</string>
