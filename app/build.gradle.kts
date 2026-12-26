@@ -72,6 +72,12 @@ android {
 }
 
 dependencies {
+    // Security floor (issue #39): media3 pulls a vulnerable Guava. Remove it once
+    // media3 brings a fixed one itself.
+    constraints {
+        implementation(libs.guava.android)
+    }
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui)
@@ -98,4 +104,16 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+}
+
+// Security floors for the lint tool's own classpath (issue #39), remove once AGP brings fixed versions.
+// Matched by name: if AGP renames the configuration this stops applying, and only the dependency graph shows it.
+configurations.matching { it.name == "androidLintTool" }.configureEach {
+    listOf(
+        libs.guava.jre,
+        libs.bouncycastle.bcprov,
+        libs.bouncycastle.bcpkix,
+        libs.commons.lang3,
+        libs.httpclient,
+    ).forEach { dependencyConstraints.add(project.dependencies.constraints.create(it.get())) }
 }
