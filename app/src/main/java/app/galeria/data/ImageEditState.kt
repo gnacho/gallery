@@ -26,9 +26,9 @@ data class DrawingStroke(
     }
 }
 
-data class MosaicRegion(val region: CropSpec, val blockSize: Int = 16) {
+data class MosaicRegion(val region: CropSpec, val blockFraction: Float = 1f / 64f) {
     init {
-        require(blockSize >= 2)
+        require(blockFraction > 0f && blockFraction <= 1f)
     }
 }
 

@@ -61,6 +61,7 @@ import app.galeria.data.ImageFilter
 import app.galeria.data.MediaItem
 import app.galeria.data.MosaicRegion
 import app.galeria.data.NormalizedPoint
+import app.galeria.data.OriginalMedia
 import app.galeria.data.TextOverlay
 import app.galeria.data.WatermarkSpec
 import kotlinx.coroutines.Dispatchers
@@ -120,7 +121,7 @@ internal fun EditorScreen(item: MediaItem, onClose: () -> Unit, onSaved: () -> U
                     saving = true
                     error = null
                     scope.launch(Dispatchers.IO) {
-                        runCatching { ImageEditorRenderer.save(resolver, item, state) }
+                        runCatching { ImageEditorRenderer.save(resolver, item, state, OriginalMedia.canReadLocation(context)) }
                             .onSuccess { withContext(Dispatchers.Main) { onSaved() } }
                             .onFailure {
                                 withContext(Dispatchers.Main) {
