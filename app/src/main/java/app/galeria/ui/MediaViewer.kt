@@ -3,6 +3,7 @@ package app.galeria.ui
 import java.time.format.FormatStyle
 import androidx.compose.ui.platform.LocalConfiguration
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
@@ -51,12 +52,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -83,6 +86,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -150,7 +155,8 @@ internal fun MediaViewer(
     var noteValue by remember { mutableStateOf("") }
     var renameValue by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
-    var comparing by remember { mutableStateOf(false) }
+    // By item: a value that outlives the process must not open another item in compare mode.
+    var comparing by key(initialItem.uri) { rememberSaveable { mutableStateOf(false) } }
     // Measured, because it follows the font scale and the labels.
     var actionBarHeightPx by remember { mutableIntStateOf(0) }
     val actionBarHeight = with(LocalDensity.current) { actionBarHeightPx.toDp() }
@@ -209,6 +215,7 @@ internal fun MediaViewer(
                 val uri = items[page].uri
                 ViewerPage(
                     item = items[page],
+                    isCurrent = page == pager.currentPage,
                     actionBarHeight = actionBarHeight,
                     transform = { zoom.value?.takeIf { it.first == uri }?.second ?: ViewerTransform() },
                     onTransform = {
@@ -422,18 +429,25 @@ internal val ViewerTransformKey = SemanticsPropertyKey<ViewerTransform>("ViewerT
 @Composable
 private fun ComparePane(item: MediaItem, actionBarHeight: Dp) {
     val transform = remember(item.uri) { mutableStateOf(ViewerTransform()) }
-    ViewerPage(item, actionBarHeight, transform = { transform.value }, onTransform = { transform.value = it })
+    ViewerPage(
+        item = item,
+        isCurrent = true,
+        actionBarHeight = actionBarHeight,
+        transform = { transform.value },
+        onTransform = { transform.value = it },
+    )
 }
 
 @Composable
 private fun ViewerPage(
     item: MediaItem,
+    isCurrent: Boolean,
     actionBarHeight: Dp,
     transform: () -> ViewerTransform,
     onTransform: (ViewerTransform) -> Unit,
 ) {
     if (item.mimeType.startsWith("video/")) {
-        VideoPlayer(item, actionBarHeight)
+        VideoPlayer(item, isCurrent, actionBarHeight)
     } else {
         ZoomableBox(item, transform, onTransform) { onDecoded ->
             if (item.mimeType == "image/gif" || item.mimeType == "image/webp") {
@@ -557,21 +571,49 @@ private suspend fun PointerInputScope.detectZoomGestures(
     }
 }
 
+private fun videoPlayer(
+    context: Context,
+    uri: String,
+    positionMillis: Long = 0,
+    playWhenReady: Boolean = false,
+    speed: Float = 1f,
+): ExoPlayer = ExoPlayer.Builder(context).build().apply {
+    // Before it can play, or a restored video would start at normal speed.
+    setPlaybackSpeed(speed)
+    setMediaItem(androidx.media3.common.MediaItem.fromUri(Uri.parse(uri)), positionMillis)
+    this.playWhenReady = playWhenReady
+    prepare()
+}
+
+/** Reads the player when the state is saved, because nothing reports the position while it advances. */
+private fun videoPlayerSaver(context: Context, uri: String) = listSaver<ExoPlayer, Any>(
+    save = { listOf(it.currentPosition, it.playWhenReady, it.playbackParameters.speed) },
+    restore = { (position, playWhenReady, speed) ->
+        videoPlayer(context, uri, position as Long, playWhenReady as Boolean, speed as Float)
+    },
+)
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun VideoPlayer(item: MediaItem, actionBarHeight: Dp) {
+private fun VideoPlayer(item: MediaItem, isCurrent: Boolean, actionBarHeight: Dp) {
     val context = LocalContext.current
     // key() and not an input of rememberSaveable: a restored value is not checked against inputs, and the pager
-    // saves page state by index, so another video at this index would inherit the speed.
-    var speed by key(item.uri) { rememberSaveable { mutableStateOf(1f) } }
-    val player = remember(item.uri) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(androidx.media3.common.MediaItem.fromUri(Uri.parse(item.uri)))
-            prepare()
-        }
+    // saves page state by index, so another video at this index would inherit the playback.
+    val player = key(item.uri) {
+        rememberSaveable(saver = videoPlayerSaver(context, item.uri)) { videoPlayer(context, item.uri) }
     }
-    LaunchedEffect(player, speed) { player.setPlaybackSpeed(speed) }
-    DisposableEffect(player) { onDispose { player.release() } }
+    var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
+    DisposableEffect(player) {
+        // The player has its own speed menu.
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                speed = playbackParameters.speed
+            }
+        })
+        onDispose { player.release() }
+    }
+    ReleaseOnStop(player) { player.pause() }
+    LaunchedEffect(player, isCurrent) { if (!isCurrent) player.pause() }
     // Unlike a photo, a video has controls at the bottom, and the action bar would cover them.
     Column(modifier = Modifier.fillMaxSize().padding(bottom = actionBarHeight)) {
         AndroidView(
@@ -580,7 +622,7 @@ private fun VideoPlayer(item: MediaItem, actionBarHeight: Dp) {
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
         TextButton(
-            onClick = { speed = PlaybackSpeed.next(speed) },
+            onClick = { player.setPlaybackSpeed(PlaybackSpeed.next(speed)) },
             colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) { Text(stringResource(R.string.speed_x, speed)) }
