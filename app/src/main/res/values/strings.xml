@@ -197,6 +197,7 @@
 
     <!-- Timeline / búsqueda -->
     <string name="search">Buscar</string>
+    <string name="close_search">Cerrar búsqueda</string>
     <string name="search_placeholder">Nombre, álbum, tipo, año o nota</string>
     <string name="cancel_selection">Cancelar selección</string>
     <string name="select_all">Seleccionar todo</string>

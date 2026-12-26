@@ -197,6 +197,7 @@
 
     <!-- Timeline / search -->
     <string name="search">Search</string>
+    <string name="close_search">Close search</string>
     <string name="search_placeholder">Name, album, type, year or note</string>
     <string name="cancel_selection">Cancel selection</string>
     <string name="select_all">Select all</string>
