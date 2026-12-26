@@ -101,15 +101,41 @@ class MediaStoreRepositoryTest {
 
         assertEquals(4, provider.queryBundles.size)
         assert(provider.queryBundles.take(2).all {
-            it.getInt(MediaStore.QUERY_ARG_MATCH_FAVORITE) == MediaStore.MATCH_INCLUDE
+            it.getInt(MediaStore.QUERY_ARG_MATCH_FAVORITE) == MediaStore.MATCH_ONLY
         })
         assert(provider.queryBundles.drop(2).all {
-            it.getInt(MediaStore.QUERY_ARG_MATCH_TRASHED) == MediaStore.MATCH_INCLUDE
+            it.getInt(MediaStore.QUERY_ARG_MATCH_TRASHED) == MediaStore.MATCH_ONLY
         })
+    }
+
+    // MATCH_INCLUDE means "these too", so a provider answering it returns the
+    // whole library. Whatever comes back, only flagged rows may reach the
+    // Favorites and Trash albums: "Empty trash" deletes what Trash lists.
+    @Test
+    fun favoritesAndTrashNeverContainUnflaggedRows() {
+        val provider = RecordingMediaProvider(
+            rows = listOf(
+                MediaRow(id = 1, favorite = false, trashed = false),
+                MediaRow(id = 2, favorite = true, trashed = false),
+                MediaRow(id = 3, favorite = false, trashed = true),
+            ),
+        )
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        ShadowContentResolver.registerProviderInternal(MediaStore.AUTHORITY, provider)
+
+        val favorites = MediaStoreRepository(resolver).loadFavorites()
+        val trash = MediaStoreRepository(resolver).loadTrash()
+
+        assertEquals(listOf(2L), favorites.map { it.id }.distinct())
+        assertEquals(listOf(3L), trash.map { it.id }.distinct())
+        assert(favorites.all { it.isFavorite && !it.isTrashed })
+        assert(trash.all { it.isTrashed })
     }
 }
 
-private class RecordingMediaProvider : ContentProvider() {
+private class MediaRow(val id: Long, val favorite: Boolean, val trashed: Boolean)
+
+private class RecordingMediaProvider(private val rows: List<MediaRow> = emptyList()) : ContentProvider() {
     val queries = mutableListOf<Uri>()
     val queryBundles = mutableListOf<Bundle>()
 
@@ -133,7 +159,22 @@ private class RecordingMediaProvider : ContentProvider() {
         cancellationSignal: CancellationSignal?,
     ): Cursor {
         queryBundles += queryArgs ?: Bundle()
-        return MatrixCursor(projection ?: MediaStoreQuery.projection)
+        val columns = projection ?: MediaStoreQuery.projection
+        val isVideo = uri == MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        return MatrixCursor(columns).apply {
+            // Deliberately ignores the match arguments, like a provider that
+            // was asked to "include" rather than to filter.
+            rows.forEach { row ->
+                val values = mapOf<String, Any?>(
+                    "_id" to row.id,
+                    "_display_name" to "${row.id}",
+                    "mime_type" to if (isVideo) "video/mp4" else "image/jpeg",
+                    "is_favorite" to if (row.favorite) 1 else 0,
+                    "is_trashed" to if (row.trashed) 1 else 0,
+                )
+                addRow(columns.map { values[it] })
+            }
+        }
     }
 
     override fun getType(uri: Uri): String? = null

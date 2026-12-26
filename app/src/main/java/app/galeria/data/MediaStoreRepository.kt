@@ -41,7 +41,9 @@ class MediaStoreRepository(private val contentResolver: ContentResolver) {
                 } else {
                     MediaStore.QUERY_ARG_MATCH_TRASHED
                 }
-                putInt(key, MediaStore.MATCH_INCLUDE)
+                // MATCH_ONLY filters. MATCH_INCLUDE means "these too" and returns
+                // the whole library.
+                putInt(key, MediaStore.MATCH_ONLY)
                 putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, MediaStoreQuery.sortOrder)
             }
             contentResolver.query(uri, MediaStoreQuery.projection, arguments, null)
@@ -54,6 +56,13 @@ class MediaStoreRepository(private val contentResolver: ContentResolver) {
                         ?: if (kind == MediaKind.Image) "image/*" else "video/*"
                     val expectedPrefix = if (kind == MediaKind.Image) "image/" else "video/"
                     if (!mimeType.startsWith(expectedPrefix)) continue
+                    val isFavorite = it.longOrNull("is_favorite") == 1L
+                    val isTrashed = it.longOrNull("is_trashed") == 1L
+                    // The flags come from the row, never from the mode: "Empty
+                    // trash" deletes what this returns, so a row that is not
+                    // flagged must not get in whatever the provider answered.
+                    if (mode == MediaCollectionMode.Favorites && !isFavorite) continue
+                    if (mode == MediaCollectionMode.Trash && !isTrashed) continue
                     add(
                         MediaItemFactory.from(
                             MediaRecord(
@@ -69,8 +78,8 @@ class MediaStoreRepository(private val contentResolver: ContentResolver) {
                                 bucketId = it.longOrNull("bucket_id") ?: 0,
                                 bucketName = it.stringOrNull("bucket_display_name"),
                                 durationMillis = it.positiveLongOrNull("duration"),
-                                isFavorite = mode == MediaCollectionMode.Favorites || it.longOrNull("is_favorite") == 1L,
-                                isTrashed = mode == MediaCollectionMode.Trash || it.longOrNull("is_trashed") == 1L,
+                                isFavorite = isFavorite,
+                                isTrashed = isTrashed,
                             ),
                         ),
                     )
