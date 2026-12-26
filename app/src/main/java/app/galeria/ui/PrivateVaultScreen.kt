@@ -143,10 +143,10 @@ internal fun PrivateVaultScreen(
             text = { Text(stringResource(R.string.vault_delete_confirm, entry.item.displayName)) },
             confirmButton = {
                 TextButton(onClick = {
-                    vault.deletePermanent(entry)
+                    val deleted = vault.deletePermanent(entry)
                     refresh()
                     deleting = null
-                    onMessage(context.getString(R.string.vault_item_deleted))
+                    if (deleted) onMessage(context.getString(R.string.vault_item_deleted))
                 }) { Text(stringResource(R.string.vault_delete)) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
@@ -159,8 +159,7 @@ private fun VaultImage(entry: VaultEntry, vault: PrivateVault, modifier: Modifie
     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, entry.fileName) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val bytes = vault.read(entry)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                vault.openStream(entry).use { BitmapFactory.decodeStream(it) }
             }.getOrNull()
         }
     }
@@ -188,7 +187,7 @@ private fun VaultPreview(
         if (entry.item.mimeType.startsWith("video/")) {
             videoFile = withContext(Dispatchers.IO) {
                 File.createTempFile("vault-preview", ".mp4", context.cacheDir).apply {
-                    writeBytes(vault.read(entry))
+                    outputStream().use { output -> vault.openStream(entry).use { it.copyTo(output) } }
                 }
             }
         }
