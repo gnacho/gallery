@@ -80,6 +80,9 @@ import kotlinx.coroutines.withContext
 fun GalleryApp(
     state: GalleryUiState,
     requestedEditor: MediaItem? = null,
+    onRequestedEditorClosed: () -> Unit = {},
+    notice: String? = null,
+    onNoticeShown: () -> Unit = {},
     settings: GallerySettings,
     onSettings: (GallerySettings) -> Unit,
     favoriteItems: List<MediaItem>,
@@ -112,6 +115,12 @@ fun GalleryApp(
         if (requestedEditor != null) editingItem = requestedEditor
     }
     var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            message = notice
+            onNoticeShown()
+        }
+    }
     var pendingRename by remember { mutableStateOf<Pair<MediaItem, String>?>(null) }
     var albumDialogVisible by remember { mutableStateOf(false) }
     var albumName by remember { mutableStateOf("") }
@@ -354,9 +363,13 @@ fun GalleryApp(
             )
             editingItem != null -> EditorScreen(
                 item = requireNotNull(editingItem),
-                onClose = { editingItem = null },
+                onClose = {
+                    editingItem = null
+                    onRequestedEditorClosed()
+                },
                 onSaved = {
                     editingItem = null
+                    onRequestedEditorClosed()
                     selection = selection.clear()
                     message = context.getString(R.string.edit_copy_saved)
                     onReload()
@@ -364,6 +377,7 @@ fun GalleryApp(
             )
             state.viewerItem != null -> MediaViewer(
                 items = when (val opened = requireNotNull(state.viewerItem)) {
+                    in state.externalItems -> state.externalItems
                     in trashItems -> trashItems
                     in favoriteItems -> favoriteItems
                     else -> (if (state.destination == GalleryDestination.Gallery || state.destination == GalleryDestination.Photos) timelineItems else items)
