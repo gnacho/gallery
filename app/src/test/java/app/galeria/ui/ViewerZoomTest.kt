@@ -49,12 +49,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.children
+import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import app.galeria.data.MediaItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -272,30 +274,64 @@ class ViewerZoomTest {
         page(first).performTouchInput { swipeLeft() }
         assertPlayerAndSpeedControlAboveTheActionBar()
 
-        // The new activity sets its content while it is created, as MainActivity does, so saved state is restored.
-        val rotated = object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-                viewerSize = DpSize(724.dp, 360.dp)
-                (activity as ComponentActivity).setContent(content = content)
-            }
-            override fun onActivityStarted(activity: Activity) = Unit
-            override fun onActivityResumed(activity: Activity) = Unit
-            override fun onActivityPaused(activity: Activity) = Unit
-            override fun onActivityStopped(activity: Activity) = Unit
-            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-            override fun onActivityDestroyed(activity: Activity) = Unit
-        }
-        val application = RuntimeEnvironment.getApplication()
-        application.registerActivityLifecycleCallbacks(rotated)
-        try {
-            composeRule.activityRule.scenario.recreate()
-        } finally {
-            application.unregisterActivityLifecycleCallbacks(rotated)
-        }
+        recreate(content) { viewerSize = DpSize(724.dp, 360.dp) }
 
         // Still on the video, which is not the first page: the state survived.
         composeRule.onNodeWithText(video.displayName).assertExists()
         assertPlayerAndSpeedControlAboveTheActionBar()
+    }
+
+    @Test
+    fun videoSpeedSurvivesRecreation() {
+        val video = media(4, "video/mp4")
+        val content: @Composable () -> Unit = { Viewer(listOf(first, video)) }
+        composeRule.activityRule.scenario.onActivity { it.setContent(content = content) }
+        composeRule.waitForIdle()
+        page(first).performTouchInput { swipeLeft() }
+        setDoubleSpeed()
+        val before = players().single()
+        assertEquals(2f, speedOf(before), 0f)
+
+        recreate(content)
+
+        composeRule.onNodeWithText(video.displayName).assertExists()
+        composeRule.onNodeWithText("Velocidad 2.0x").assertExists()
+        val after = players().single()
+        assertNotSame("the player was not recreated", before, after)
+        assertEquals(2f, speedOf(after), 0f)
+    }
+
+    @Test
+    fun anotherVideoOnTheSamePageStartsAtNormalSpeed() {
+        val video = media(4, "video/mp4")
+        val other = media(6, "video/mp4")
+        var items by mutableStateOf(listOf(video, second))
+        composeRule.setContent { Viewer(items) }
+        composeRule.waitForIdle()
+        setDoubleSpeed()
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        assertShowing(second)
+
+        composeRule.runOnIdle { items = listOf(other, second) }
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(other.displayName).assertExists()
+        composeRule.onNodeWithText("Velocidad 1.0x").assertExists()
+        assertEquals(1f, speedOf(players().single()), 0f)
+    }
+
+    @Test
+    fun comparedVideosKeepTheirOwnSpeed() {
+        show(media(4, "video/mp4"), media(6, "video/mp4"))
+        startComparing()
+        composeRule.onAllNodes(hasText("Velocidad 1.0x"))[0].performTouchInput { click() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Velocidad 1.5x").assertExists()
+        composeRule.onNodeWithText("Velocidad 1.0x").assertExists()
+        // Left pane first.
+        assertEquals(listOf(1.5f, 1f), players().map(::speedOf))
     }
 
     @Test
@@ -490,6 +526,54 @@ class ViewerZoomTest {
         composeRule.onNodeWithText("Velocidad 1.5x").assertExists()
     }
 
+    private fun setDoubleSpeed() {
+        composeRule.onNodeWithText("Velocidad 1.0x").performTouchInput { click() }
+        composeRule.onNodeWithText("Velocidad 1.5x").performTouchInput { click() }
+        composeRule.onNodeWithText("Velocidad 2.0x").assertExists()
+    }
+
+    /** The new activity sets its content while it is created, as MainActivity does, so saved state is restored. */
+    private fun recreate(content: @Composable () -> Unit, onCreate: () -> Unit = {}) {
+        val rotated = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                onCreate()
+                (activity as ComponentActivity).setContent(content = content)
+            }
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        }
+        val application = RuntimeEnvironment.getApplication()
+        application.registerActivityLifecycleCallbacks(rotated)
+        try {
+            composeRule.activityRule.scenario.recreate()
+        } finally {
+            application.unregisterActivityLifecycleCallbacks(rotated)
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** The players on screen, from left to right. */
+    private fun players(): List<Player> {
+        composeRule.waitForIdle()
+        var players = emptyList<Player>()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            players = playerViews(activity.window.decorView)
+                .sortedBy { view -> IntArray(2).also(view::getLocationInWindow)[0] }
+                .map { checkNotNull(it.player) { "PlayerView without a player" } }
+        }
+        return players
+    }
+
+    private fun speedOf(player: Player): Float {
+        var speed = 0f
+        composeRule.runOnUiThread { speed = player.playbackParameters.speed }
+        return speed
+    }
+
     private fun startComparing() {
         composeRule.onNodeWithText("Más").performClick()
         composeRule.onNodeWithText("Comparar con la siguiente").performClick()
@@ -521,14 +605,18 @@ class ViewerZoomTest {
         return actions.minOf { it.top } - (viewerBottom - actions.maxOf { it.bottom })
     }
 
-    private fun playerView(root: View): PlayerView {
+    private fun playerView(root: View): PlayerView =
+        checkNotNull(playerViews(root).firstOrNull()) { "No PlayerView on screen" }
+
+    private fun playerViews(root: View): List<PlayerView> {
+        val found = mutableListOf<PlayerView>()
         val views = ArrayDeque(listOf(root))
         while (views.isNotEmpty()) {
             val view = views.removeFirst()
-            if (view is PlayerView) return view
+            if (view is PlayerView) found += view
             if (view is ViewGroup) views += view.children
         }
-        error("No PlayerView on screen")
+        return found
     }
 
     private fun startSlideshow() {
