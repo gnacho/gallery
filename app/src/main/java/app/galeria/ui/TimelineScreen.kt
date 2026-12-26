@@ -92,7 +92,9 @@ internal fun TimelineScreen(
     var moreVisible by remember { mutableStateOf(false) }
     var settingsMenuVisible by remember { mutableStateOf(false) }
     val zone = remember { ZoneId.systemDefault() }
-    val filtered = remember(items, query, notes) { MediaSearch.filter(items, query, zone, notes) }
+    // A bundle saved by an older version can hold a query with the bar closed: a filter nobody can see.
+    val activeQuery = if (searchVisible) query else ""
+    val filtered = remember(items, activeQuery, notes) { MediaSearch.filter(items, activeQuery, zone, notes) }
     val sections = remember(filtered) { TimelineGrouper.group(filtered, zone) }
     val selectedItems = items.filter { selection.contains(it.id) }
     val gridState = rememberLazyGridState()
@@ -124,8 +126,16 @@ internal fun TimelineScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.weight(1f)) { DestinationTitle(title) }
                     if (selection.count == 0) {
-                        IconButton(onClick = { searchVisible = !searchVisible }) {
-                            Icon(if (searchVisible) GalleryIcons.Close else GalleryIcons.Search, stringResource(R.string.search))
+                        IconButton(
+                            onClick = {
+                                query = ""
+                                searchVisible = !searchVisible
+                            },
+                        ) {
+                            Icon(
+                                if (searchVisible) GalleryIcons.Close else GalleryIcons.Search,
+                                stringResource(if (searchVisible) R.string.close_search else R.string.search),
+                            )
                         }
                         IconButton(onClick = onMap) { Icon(GalleryIcons.Map, stringResource(R.string.map)) }
                         IconButton(onClick = onPeople) { Icon(GalleryIcons.Person, stringResource(R.string.people)) }
@@ -147,20 +157,22 @@ internal fun TimelineScreen(
                     }
                 }
             }
-            if (searchVisible && selection.count == 0) {
+            if (searchVisible) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
                         TextField(
                             value = query,
                             onValueChange = { query = it },
                             modifier = Modifier.fillMaxWidth(),
+                            // Another query could hide items that are selected, and the actions would still take them.
+                            enabled = selection.count == 0,
                             singleLine = true,
                             placeholder = { Text(stringResource(R.string.search_placeholder)) },
                             leadingIcon = { Icon(GalleryIcons.Search, null) },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { onHistory(history.record(query)) }),
                         )
-                        if (query.isBlank() && history.entries.isNotEmpty()) {
+                        if (selection.count == 0 && query.isBlank() && history.entries.isNotEmpty()) {
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
