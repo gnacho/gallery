@@ -43,8 +43,8 @@ jobs:
       - id: robolectric
         run: |
           version=$(sed -n 's/^robolectric *= *"\([^"]*\)".*/\1/p' gradle/libs.versions.toml)
-          if [ -z "$version" ]; then
-            echo "::error::No robolectric version found in gradle/libs.versions.toml"
+          if [[ -z $version || $version == *$'\n'* ]]; then
+            echo "::error::Expected exactly one robolectric version in gradle/libs.versions.toml"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
