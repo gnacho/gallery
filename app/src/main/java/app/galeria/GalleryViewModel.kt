@@ -16,6 +16,7 @@ import app.galeria.data.MediaStoreRepository
 import app.galeria.ui.GalleryDestination
 import app.galeria.ui.GalleryNavigation
 import java.time.ZoneId
+import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,6 +33,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     private val repository = MediaStoreRepository(application)
     private val settingsStore = GallerySettingsStore(application)
     private var loadJob: Job? = null
+    private var started = false
+
+    /**
+     * Tells this instance apart from the one of a dead process. Never saved: it keys the UI state that
+     * only makes sense while what was on screen is still here.
+     */
+    val instanceKey = UUID.randomUUID().toString()
 
     var state by mutableStateOf(GalleryNavigation.initial())
         private set
@@ -51,6 +59,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     /** A one-off line for the user about media another app handed over. */
     var notice by mutableStateOf<String?>(null)
         private set
+
+    /**
+     * True only for the first Activity that asks. A recreation that keeps this ViewModel gets false, also
+     * while its first load or permission request is still pending.
+     */
+    fun claimStart(): Boolean = !started.also { started = true }
 
     fun select(destination: GalleryDestination) {
         state = GalleryNavigation.select(state, destination)

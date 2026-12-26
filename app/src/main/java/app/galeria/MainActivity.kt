@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
             GalleryTheme(dynamicColor = model.settings.dynamicColor) {
                 GalleryApp(
                     state = model.state,
+                    viewerStateKey = model.instanceKey,
                     requestedEditor = model.requestedEditor,
                     onRequestedEditorClosed = model::editorClosed,
                     notice = model.notice,
@@ -56,9 +57,16 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        val newModel = model.claimStart()
         // A recreated Activity still holds the intent that started it. Handling
         // it again would reopen what the user closed, and import a share twice.
-        if (savedInstanceState != null) return
+        if (savedInstanceState != null) {
+            // After process death the saved state comes back, but the library does not.
+            if (newModel) {
+                if (IncomingMedia.from(intent) == null) requestMedia() else loadLibraryQuietly()
+            }
+            return
+        }
         if (receive(intent)) loadLibraryQuietly() else requestMedia()
     }
 
