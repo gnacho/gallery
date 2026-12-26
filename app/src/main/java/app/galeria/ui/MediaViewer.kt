@@ -50,12 +50,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -559,7 +561,9 @@ private suspend fun PointerInputScope.detectZoomGestures(
 @Composable
 private fun VideoPlayer(item: MediaItem, actionBarHeight: Dp) {
     val context = LocalContext.current
-    var speed by remember(item.uri) { mutableStateOf(1f) }
+    // key() and not an input of rememberSaveable: a restored value is not checked against inputs, and the pager
+    // saves page state by index, so another video at this index would inherit the speed.
+    var speed by key(item.uri) { rememberSaveable { mutableStateOf(1f) } }
     val player = remember(item.uri) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(androidx.media3.common.MediaItem.fromUri(Uri.parse(item.uri)))
