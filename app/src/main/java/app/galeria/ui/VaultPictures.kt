@@ -1,0 +1,118 @@
+package app.galeria.ui
+
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.media.MediaDataSource
+import android.media.MediaMetadataRetriever
+import android.util.Size
+import androidx.annotation.StringRes
+import androidx.media3.common.PlaybackException
+import app.galeria.R
+import app.galeria.data.VaultDamagedException
+import app.galeria.data.VaultReader
+import java.io.IOException
+import kotlin.math.roundToInt
+
+/** Why something in the vault cannot be shown. Only [Damaged] is a statement about the file. */
+internal enum class VaultFailure(@param:StringRes val message: Int) {
+    Damaged(R.string.vault_item_damaged),
+
+    /** Possibly temporary, as when the Keystore fails: worth another try. */
+    Unreadable(R.string.vault_item_unreadable),
+    Unsupported(R.string.vault_item_unsupported),
+}
+
+internal sealed interface VaultPicture {
+    class Ready(val bitmap: Bitmap) : VaultPicture
+    class Failed(val failure: VaultFailure) : VaultPicture
+}
+
+private class UnsupportedVaultMediaException(cause: Throwable?) : IOException("Vault content cannot be decoded", cause)
+
+private const val ThumbnailShortSide = 512
+private const val ThumbnailLongSide = 2048
+private const val VideoFrameBox = 1024
+
+/** A thumbnail for the grid. Blocking. */
+internal fun vaultThumbnail(isVideo: Boolean, openReader: () -> VaultReader): VaultPicture = loadPicture(openReader) {
+    if (isVideo) videoFrame(it) else decodeImage(it, ThumbnailShortSide, ThumbnailLongSide)
+}
+
+/** The image, no larger than a screen whose longest side is [screenSide]. Blocking. */
+internal fun vaultImage(screenSide: Int, openReader: () -> VaultReader): VaultPicture =
+    loadPicture(openReader) { decodeImage(it, screenSide, screenSide) }
+
+private fun loadPicture(openReader: () -> VaultReader, decode: (VaultReader) -> Bitmap): VaultPicture =
+    try {
+        VaultPicture.Ready(openReader().use(decode))
+    } catch (error: Exception) {
+        VaultPicture.Failed(vaultFailure(error))
+    } catch (_: OutOfMemoryError) {
+        // The legacy format decrypts the whole file at once.
+        VaultPicture.Failed(VaultFailure.Unreadable)
+    }
+
+internal fun vaultFailure(error: Throwable): VaultFailure {
+    val causes = generateSequence(error) { it.cause }
+    return when {
+        causes.any { it is VaultDamagedException } -> VaultFailure.Damaged
+        error is ImageDecoder.DecodeException || error is UnsupportedVaultMediaException -> VaultFailure.Unsupported
+        error is PlaybackException && error.errorCode !in IoErrorCodes -> VaultFailure.Unsupported
+        else -> VaultFailure.Unreadable
+    }
+}
+
+/** The 2xxx block of media3, reserved for errors while reading the source. */
+private val IoErrorCodes = PlaybackException.ERROR_CODE_IO_UNSPECIFIED until PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+
+/** [width] x [height] reduced, never enlarged, until it fits both limits or its short side reaches [shortSide]. */
+internal fun boundedSize(width: Int, height: Int, shortSide: Int, longSide: Int): Size {
+    val scale = minOf(
+        1f,
+        shortSide.toFloat() / minOf(width, height),
+        longSide.toFloat() / maxOf(width, height),
+    )
+    return Size((width * scale).roundToInt().coerceAtLeast(1), (height * scale).roundToInt().coerceAtLeast(1))
+}
+
+private fun decodeImage(reader: VaultReader, shortSide: Int, longSide: Int): Bitmap {
+    val bytes = ByteArray(Math.toIntExact(reader.length))
+    reader.readAt(0, bytes, 0, bytes.size)
+    return ImageDecoder.decodeBitmap(ImageDecoder.createSource(bytes)) { decoder, info, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val target = boundedSize(info.size.width, info.size.height, shortSide, longSide)
+        decoder.setTargetSize(target.width, target.height)
+    }
+}
+
+private fun videoFrame(reader: VaultReader): Bitmap {
+    val source = VaultMediaDataSource(reader)
+    val frame = try {
+        MediaMetadataRetriever().use { retriever ->
+            retriever.setDataSource(source)
+            retriever.getScaledFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, VideoFrameBox, VideoFrameBox)
+        }
+    } catch (error: RuntimeException) {
+        throw source.failure ?: UnsupportedVaultMediaException(error)
+    }
+    return frame ?: throw source.failure ?: UnsupportedVaultMediaException(null)
+}
+
+/** The framework drops the exceptions of a source, so the first one is kept in [failure]. */
+internal class VaultMediaDataSource(private val reader: VaultReader) : MediaDataSource() {
+    @Volatile
+    var failure: IOException? = null
+        private set
+
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int =
+        try {
+            reader.readAt(position, buffer, offset, size)
+        } catch (error: IOException) {
+            if (failure == null) failure = error
+            throw error
+        }
+
+    override fun getSize(): Long = reader.length
+
+    override fun close() = reader.close()
+}
