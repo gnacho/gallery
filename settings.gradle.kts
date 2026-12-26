@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "galeria-honor-kotlin"
+rootProject.name = "gallery"
 include(":app")
