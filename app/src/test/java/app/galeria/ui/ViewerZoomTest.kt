@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.children
+import androidx.lifecycle.Lifecycle
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import app.galeria.data.MediaItem
@@ -57,6 +58,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -335,6 +337,146 @@ class ViewerZoomTest {
     }
 
     @Test
+    fun seekIsReadBackWithoutPlayableMedia() {
+        show(media(4, "video/mp4"), second)
+        val player = players().single()
+        start(player, positionMillis = 7_000)
+        assertPlayback(player, 7_000, playing = true)
+        waitForSourceError(player)
+        assertPlayback(player, 7_000, playing = true)
+    }
+
+    @Test
+    fun playingVideoSurvivesRecreation() {
+        val content = showForRecreation(media(4, "video/mp4"), second)
+        val before = players().single()
+        start(before, positionMillis = 7_000, speed = 2f)
+
+        recreate(content)
+
+        val after = players().single()
+        assertNotSame("the player was not recreated", before, after)
+        assertPlayback(after, 7_000, playing = true, speed = 2f)
+    }
+
+    @Test
+    fun pausedVideoKeepsItsPositionAcrossRecreation() {
+        val content = showForRecreation(media(4, "video/mp4"), second)
+        val before = players().single()
+        composeRule.runOnUiThread { before.seekTo(7_000) }
+
+        recreate(content)
+
+        assertPlayback(players().single(), 7_000, playing = false)
+    }
+
+    @Test
+    fun compareModeSurvivesRecreation() {
+        val left = media(4, "video/mp4")
+        val content = showForRecreation(first, left, media(6, "video/mp4"))
+        page(first).performTouchInput { swipeLeft() }
+        startComparing()
+        val before = players()
+        start(before[0], positionMillis = 7_000, speed = 2f)
+        composeRule.runOnUiThread { before[1].seekTo(3_000) }
+
+        recreate(content)
+
+        composeRule.onNodeWithContentDescription("Terminar comparación").assertExists()
+        composeRule.onNodeWithText(left.displayName).assertExists()
+        val after = players()
+        assertEquals(listOf("4", "6"), after.map(::mediaIdOf))
+        assertPlayback(after[0], 7_000, playing = true, speed = 2f)
+        assertPlayback(after[1], 3_000, playing = false)
+    }
+
+    @Test
+    fun compareModeIsNotRestoredForAnotherItem() {
+        var items = listOf(first, second)
+        // The same content both times: saved values are found by their place in the composition.
+        val content: @Composable () -> Unit = { Viewer(items) }
+        composeRule.activityRule.scenario.onActivity { it.setContent(content = content) }
+        startComparing()
+        composeRule.onNodeWithContentDescription("Terminar comparación").assertExists()
+
+        items = listOf(media(7, "image/jpeg"), second)
+        recreate(content)
+
+        composeRule.onNodeWithContentDescription("Terminar comparación").assertDoesNotExist()
+    }
+
+    @Test
+    fun stoppingPausesTheVideo() {
+        show(media(4, "video/mp4"), second)
+        val player = players().single()
+        start(player, positionMillis = 7_000)
+
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertPlayback(player, 7_000, playing = false)
+
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertSame(player, players().single())
+        assertPlayback(player, 7_000, playing = false)
+    }
+
+    @Test
+    fun videoStoppedBeforeRecreationComesBackPaused() {
+        val content = showForRecreation(media(4, "video/mp4"), second)
+        start(players().single(), positionMillis = 7_000)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        recreate(content)
+
+        assertPlayback(players().single(), 7_000, playing = false)
+    }
+
+    @Test
+    fun videoPausesWhenItIsNoLongerTheCurrentPage() {
+        show(media(4, "video/mp4"), second)
+        val player = players().single()
+        start(player, positionMillis = 7_000)
+        dragPastHalfAndBack()
+        assertSame(player, players().single())
+        assertPlayback(player, 7_000, playing = false)
+    }
+
+    @Test
+    fun anotherVideoOnTheSamePageStartsFromTheBeginning() {
+        val video = media(4, "video/mp4")
+        var items by mutableStateOf(listOf(video, second))
+        composeRule.setContent { Viewer(items) }
+        val before = players().single()
+        start(before, positionMillis = 7_000, speed = 2f)
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        assertShowing(second)
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        val back = players().single()
+        assertNotSame("the player was not released", before, back)
+        assertPlayback(back, 7_000, playing = false, speed = 2f)
+
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        assertShowing(second)
+        composeRule.runOnIdle { items = listOf(media(6, "video/mp4"), second) }
+        composeRule.onRoot().performTouchInput { swipeRight() }
+
+        val other = players().single()
+        assertEquals("6", mediaIdOf(other))
+        assertPlayback(other, 0, playing = false)
+    }
+
+    @Test
+    fun speedLabelFollowsThePlayer() {
+        show(media(4, "video/mp4"), second)
+        val player = players().single()
+        // What the speed menu of the player does.
+        composeRule.runOnUiThread { player.setPlaybackSpeed(1.25f) }
+        composeRule.onNodeWithText("Velocidad 1.25x").performTouchInput { click() }
+        composeRule.onNodeWithText("Velocidad 1.5x").assertExists()
+        assertEquals(1.5f, speedOf(player), 0f)
+    }
+
+    @Test
     fun speedControlIsReachableInBothComparePanes() {
         show(media(4, "video/mp4"), first)
         startComparing()
@@ -572,6 +714,39 @@ class ViewerZoomTest {
         var speed = 0f
         composeRule.runOnUiThread { speed = player.playbackParameters.speed }
         return speed
+    }
+
+    /** Seeks instead of playing up to there: without decodable media the position never advances. */
+    private fun start(player: Player, positionMillis: Long, speed: Float = 1f) = composeRule.runOnUiThread {
+        player.seekTo(positionMillis)
+        player.setPlaybackSpeed(speed)
+        player.play()
+    }
+
+    private fun assertPlayback(player: Player, positionMillis: Long, playing: Boolean, speed: Float = 1f) =
+        composeRule.runOnUiThread {
+            assertEquals("position", positionMillis, player.currentPosition)
+            assertEquals("playWhenReady", playing, player.playWhenReady)
+            assertEquals("speed", speed, player.playbackParameters.speed, 0f)
+        }
+
+    private fun mediaIdOf(player: Player): String? {
+        var id: String? = null
+        composeRule.runOnUiThread { id = player.currentMediaItem?.localConfiguration?.uri?.lastPathSegment }
+        return id
+    }
+
+    private fun waitForSourceError(player: Player) = composeRule.waitUntil(30_000) {
+        var failed = false
+        composeRule.runOnUiThread { failed = player.playerError != null }
+        failed
+    }
+
+    private fun showForRecreation(vararg items: MediaItem): @Composable () -> Unit {
+        val content: @Composable () -> Unit = { Viewer(items.toList()) }
+        composeRule.activityRule.scenario.onActivity { it.setContent(content = content) }
+        composeRule.waitForIdle()
+        return content
     }
 
     private fun startComparing() {

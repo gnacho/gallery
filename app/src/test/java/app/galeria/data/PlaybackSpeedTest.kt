@@ -12,4 +12,12 @@ class PlaybackSpeedTest {
         assertEquals(2f, PlaybackSpeed.next(1.5f))
         assertEquals(0.5f, PlaybackSpeed.next(2f))
     }
+
+    @Test
+    fun nextFromAnUnlistedSpeedIsTheNextHigherOne() {
+        assertEquals(0.5f, PlaybackSpeed.next(0.25f))
+        assertEquals(1f, PlaybackSpeed.next(0.75f))
+        assertEquals(1.5f, PlaybackSpeed.next(1.25f))
+        assertEquals(0.5f, PlaybackSpeed.next(3f))
+    }
 }
