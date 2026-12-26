@@ -14,9 +14,11 @@ import app.galeria.data.IncomingMedia
 import app.galeria.data.OriginalMedia
 import app.galeria.ui.GalleryApp
 import app.galeria.ui.GalleryTheme
+import app.galeria.ui.VaultViewModel
 
 class MainActivity : ComponentActivity() {
     private val model: GalleryViewModel by viewModels()
+    private val vault: VaultViewModel by viewModels()
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -58,6 +60,12 @@ class MainActivity : ComponentActivity() {
         // it again would reopen what the user closed, and import a share twice.
         if (savedInstanceState != null) return
         if (receive(intent)) loadLibraryQuietly() else requestMedia()
+    }
+
+    /** The one place where the vault locks by itself. Here, and not in the content, which may not exist yet. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) vault.lock()
     }
 
     override fun onNewIntent(intent: Intent) {

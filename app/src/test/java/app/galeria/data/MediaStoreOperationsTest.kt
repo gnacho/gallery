@@ -6,7 +6,9 @@ import android.provider.MediaStore
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -14,6 +16,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.SyncFailedException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -51,6 +56,110 @@ class MediaStoreOperationsTest {
             requireNotNull(it).moveToFirst()
             assertEquals("restored.jpg", it.getString(0))
         }
+    }
+
+    @Test
+    fun importStreamDeletesTheTargetWhenTheSourceFails() {
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val item = MediaItem(7, "content://old/7", "restored.jpg", "image/jpeg", 123L)
+        val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        var reads = 0
+        val source = object : InputStream() {
+            private var sent = false
+            override fun read(): Int = throw IOException("damaged")
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                reads++
+                if (sent) throw IOException("damaged")
+                sent = true
+                return 4
+            }
+        }
+
+        val error = assertFailsWith<IOException> { MediaStoreOperations.importStream(resolver, item, source) }
+
+        assertEquals("damaged", error.message)
+        assertEquals(2, reads)
+        resolver.query(images, null, null, null, null).use { assertEquals(0, requireNotNull(it).count) }
+    }
+
+    @Test
+    fun importStreamFailsWhenTheTargetCannotBeSynced() {
+        FakeMediaProvider.assumeFailingDevices()
+        val media = FakeMediaProvider.install(FakeMediaProvider.Unsyncable)
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val item = MediaItem(7, "content://old/7", "restored.jpg", "image/jpeg", 123L)
+
+        assertFailsWith<SyncFailedException> {
+            MediaStoreOperations.importStream(resolver, item, byteArrayOf(1, 2).inputStream())
+        }
+
+        // Never published: the sync comes first.
+        assertEquals(listOf("open w", "delete"), media.events)
+        assertTrue(media.rows.isEmpty())
+    }
+
+    @Test
+    fun importStreamSyncsAgainAfterPublishing() {
+        val target = File.createTempFile("target", ".jpg")
+        val media = FakeMediaProvider.install(target)
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val item = MediaItem(7, "content://old/7", "restored.jpg", "image/jpeg", 123L)
+
+        MediaStoreOperations.importStream(resolver, item, byteArrayOf(1, 2).inputStream())
+
+        assertEquals(listOf("open w", "update is_pending=0", "open r"), media.events)
+        assertContentEquals(byteArrayOf(1, 2), target.readBytes())
+        target.delete()
+    }
+
+    @Test
+    fun importStreamKeepsThePublishedItemWhenItsLastSyncFails() {
+        FakeMediaProvider.assumeFailingDevices()
+        val target = File.createTempFile("target", ".jpg")
+        val media = FakeMediaProvider.install(target).apply { readTarget = FakeMediaProvider.Unsyncable }
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val item = MediaItem(7, "content://old/7", "restored.jpg", "image/jpeg", 123L)
+
+        assertFailsWith<SyncFailedException> {
+            MediaStoreOperations.importStream(resolver, item, byteArrayOf(1, 2).inputStream())
+        }
+
+        assertEquals(1, media.rows.size)
+        assertContentEquals(byteArrayOf(1, 2), target.readBytes())
+        target.delete()
+    }
+
+    @Test
+    fun importStreamDeletesTheTargetWhenPublishingThrows() {
+        val target = File.createTempFile("target", ".jpg")
+        val media = FakeMediaProvider.install(target).apply { publishError = IllegalStateException("database locked") }
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val item = MediaItem(7, "content://old/7", "restored.jpg", "image/jpeg", 123L)
+
+        val error = assertFailsWith<IllegalStateException> {
+            MediaStoreOperations.importStream(resolver, item, byteArrayOf(1, 2).inputStream())
+        }
+
+        assertEquals("database locked", error.message)
+        assertTrue(media.rows.isEmpty())
+        target.delete()
+    }
+
+    @Test
+    fun importStreamFailsWhenTheTargetIsNotPublished() {
+        val target = File.createTempFile("target", ".jpg")
+        val media = FakeMediaProvider.install(target).apply { publishedRows = 0 }
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val item = MediaItem(7, "content://old/7", "restored.jpg", "image/jpeg", 123L)
+
+        val error = assertFailsWith<IllegalStateException> {
+            MediaStoreOperations.importStream(resolver, item, byteArrayOf(1, 2).inputStream())
+        }
+
+        assertEquals("MediaStore did not publish the restored item", error.message)
+        assertContentEquals(byteArrayOf(1, 2), target.readBytes())
+        assertTrue(media.rows.isEmpty())
+        target.delete()
     }
 
     @Test

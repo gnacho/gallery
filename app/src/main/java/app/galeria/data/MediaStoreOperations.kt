@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.net.Uri
 import android.provider.MediaStore
 import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 
 object MediaStoreOperations {
     fun duplicate(resolver: ContentResolver, item: MediaItem): Uri {
@@ -33,7 +35,14 @@ object MediaStoreOperations {
         }
     }
 
-    fun importBytes(resolver: ContentResolver, item: MediaItem, bytes: ByteArray): Uri {
+    fun importBytes(resolver: ContentResolver, item: MediaItem, bytes: ByteArray): Uri =
+        importStream(resolver, item, bytes.inputStream())
+
+    /**
+     * Copies [source] into a new MediaStore item that is on disk when this returns. A failure leaves no item,
+     * unless only the last sync failed. Does not close [source].
+     */
+    fun importStream(resolver: ContentResolver, item: MediaItem, source: InputStream): Uri {
         val isVideo = item.mimeType.startsWith("video/")
         val collection = if (isVideo) {
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -48,13 +57,24 @@ object MediaStoreOperations {
         }
         val target = requireNotNull(resolver.insert(collection, values)) { "MediaStore refused the restore" }
         try {
-            requireNotNull(resolver.openOutputStream(target, "w")).use { it.write(bytes) }
-            resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-            return target
-        } catch (error: Exception) {
+            requireNotNull(resolver.openFileDescriptor(target, "w")).use { descriptor ->
+                val output = FileOutputStream(descriptor.fileDescriptor)
+                source.copyTo(output)
+                output.flush()
+                // The caller may delete its own copy next, so this one must already be on disk.
+                output.fd.sync()
+            }
+            // For the same reason it must not stay pending.
+            val published = resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            check(published == 1) { "MediaStore did not publish the restored item" }
+        } catch (error: Throwable) {
             resolver.delete(target, null, null)
             throw error
         }
+        // Publishing renames the file, so sync it again. If this fails the item stays, as it is complete and
+        // visible, but the caller must not rely on it to delete its own copy.
+        requireNotNull(resolver.openFileDescriptor(target, "r")).use { it.fileDescriptor.sync() }
+        return target
     }
 
     fun importFile(resolver: ContentResolver, item: MediaItem, source: File, displayName: String): Uri =

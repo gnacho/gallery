@@ -1,10 +1,10 @@
 package app.galeria.ui
 
-import android.annotation.SuppressLint
-import android.graphics.BitmapFactory
-import android.widget.MediaController
-import android.widget.VideoView
+import android.view.SurfaceView
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,115 +22,144 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.PlayerView
 import app.galeria.R
-import app.galeria.data.PrivateVault
 import app.galeria.data.VaultEntry
-import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
-@SuppressLint("LocalContextGetResourceValueCall")
+/**
+ * Keeps the window out of screenshots and Recents while [secure]. The flag is set during composition, before
+ * the content below is drawn, and removed once the frames that replace that content have been drawn.
+ */
 @Composable
-internal fun PrivateVaultScreen(
-    vault: PrivateVault,
-    onClose: () -> Unit,
-    onChanged: () -> Unit,
-    onMessage: (String) -> Unit,
-) {
-    var entries by remember { mutableStateOf(vault.entries()) }
-    var preview by remember { mutableStateOf<VaultEntry?>(null) }
+internal fun SecureWindow(secure: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    LaunchedEffect(window, secure) {
+        if (!secure) {
+            repeat(2) { withFrameNanos { } }
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+}
+
+/** Covers the gallery from the first copy until the system asks about the originals. */
+@Composable
+internal fun VaultImportDialog(vault: VaultViewModel) {
+    val importing = vault.operation as? VaultOperation.Importing
+        ?: vault.pendingImport?.let { VaultOperation.Importing(it.items.size, it.items.size) }
+        ?: return
+    AlertDialog(
+        onDismissRequest = {},
+        confirmButton = {},
+        title = { Text(stringResource(R.string.move_to_private)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.vault_importing, importing.number, importing.total))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+        },
+    )
+}
+
+@Composable
+internal fun PrivateVaultScreen(vault: VaultViewModel) {
     var deleting by remember { mutableStateOf<VaultEntry?>(null) }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val refresh = { entries = vault.entries() }
-    if (preview != null) {
-        VaultPreview(
-            entry = requireNotNull(preview),
-            vault = vault,
-            onClose = { preview = null },
-            onRestore = {
-                scope.launch {
-                    runCatching { withContext(Dispatchers.IO) { vault.restore(requireNotNull(preview)) } }
-                        .onSuccess {
-                            preview = null
-                            refresh()
-                            onChanged()
-                            onMessage(context.getString(R.string.vault_item_restored))
-                        }
-                        .onFailure { onMessage(context.getString(R.string.vault_restore_failed)) }
-                }
-            },
-        )
+    val grid = rememberLazyGridState()
+    val idle = vault.operation == null
+    vault.preview?.let {
+        VaultPreviewScreen(it, vault)
         return
     }
-    BackHandler(onBack = onClose)
+    BackHandler(onBack = vault::lock)
     LazyVerticalGrid(
         columns = GridCells.Adaptive(180.dp),
+        state = grid,
         contentPadding = PaddingValues(18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(GalleryIcons.Back, stringResource(R.string.vault_exit)) }
-                DestinationTitle(stringResource(R.string.album_private))
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = vault::lock) { Icon(GalleryIcons.Back, stringResource(R.string.vault_exit)) }
+                    DestinationTitle(stringResource(R.string.album_private))
+                }
+                VaultProgress(vault.operation)
             }
         }
-        if (entries.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                MessageDestination(stringResource(R.string.vault_empty_title), stringResource(R.string.vault_empty_message))
+        when (val content = vault.content) {
+            VaultContent.Loading -> item(span = { GridItemSpan(maxLineSpan) }) {
+                Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
-        } else {
-            items(entries, key = { it.fileName }) { entry ->
-                Column {
-                    Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f).clickable { preview = entry }) {
-                        VaultImage(entry, vault)
-                        if (entry.item.mimeType.startsWith("video/")) {
-                            Icon(
-                                GalleryIcons.Video,
-                                stringResource(R.string.vault_private_video),
-                                modifier = Modifier.align(Alignment.Center).size(40.dp),
-                            )
-                        }
+            VaultContent.Failed -> item(span = { GridItemSpan(maxLineSpan) }) {
+                MessageDestination(
+                    stringResource(R.string.album_private),
+                    stringResource(R.string.vault_open_failed),
+                    stringResource(R.string.retry),
+                    vault::refresh,
+                )
+            }
+            is VaultContent.Loaded -> {
+                if (content.entries.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        MessageDestination(stringResource(R.string.vault_empty_title), stringResource(R.string.vault_empty_message))
                     }
-                    Text(entry.item.displayName, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
-                    Row {
-                        TextButton(onClick = {
-                            scope.launch {
-                                runCatching { withContext(Dispatchers.IO) { vault.restore(entry) } }
-                                    .onSuccess {
-                                        refresh()
-                                        onChanged()
-                                        onMessage(context.getString(R.string.vault_item_restored))
-                                    }
-                                    .onFailure { onMessage(context.getString(R.string.vault_restore_failed)) }
-                            }
-                        }) { Text(stringResource(R.string.restore)) }
-                        TextButton(onClick = { deleting = entry }) { Text(stringResource(R.string.vault_delete)) }
+                }
+                items(content.entries, key = { it.fileName }) { entry ->
+                    Column {
+                        VaultThumbnail(
+                            entry,
+                            vault,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clickable { vault.openPreview(entry) },
+                        )
+                        Text(entry.item.displayName, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                        Row {
+                            TextButton(enabled = idle, onClick = { vault.restore(entry) }) { Text(stringResource(R.string.restore)) }
+                            TextButton(enabled = idle, onClick = { deleting = entry }) { Text(stringResource(R.string.vault_delete)) }
+                        }
                     }
                 }
             }
@@ -143,10 +172,8 @@ internal fun PrivateVaultScreen(
             text = { Text(stringResource(R.string.vault_delete_confirm, entry.item.displayName)) },
             confirmButton = {
                 TextButton(onClick = {
-                    vault.deletePermanent(entry)
-                    refresh()
                     deleting = null
-                    onMessage(context.getString(R.string.vault_item_deleted))
+                    vault.delete(entry)
                 }) { Text(stringResource(R.string.vault_delete)) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
@@ -155,71 +182,178 @@ internal fun PrivateVaultScreen(
 }
 
 @Composable
-private fun VaultImage(entry: VaultEntry, vault: PrivateVault, modifier: Modifier = Modifier) {
-    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, entry.fileName) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val bytes = vault.read(entry)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            }.getOrNull()
-        }
+private fun VaultProgress(operation: VaultOperation?) {
+    val message = when (operation) {
+        VaultOperation.Restoring -> R.string.vault_restoring
+        VaultOperation.Deleting -> R.string.vault_deleting
+        // Importing has its own dialog.
+        else -> return
     }
-    bitmap?.let {
-        Image(
-            bitmap = it.asImageBitmap(),
-            contentDescription = entry.item.displayName,
-            modifier = modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-        )
-    } ?: Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(stringResource(message))
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+    }
 }
 
 @Composable
-private fun VaultPreview(
-    entry: VaultEntry,
-    vault: PrivateVault,
-    onClose: () -> Unit,
-    onRestore: () -> Unit,
-) {
-    BackHandler(onBack = onClose)
-    val context = LocalContext.current
-    var videoFile by remember(entry.fileName) { mutableStateOf<File?>(null) }
-    androidx.compose.runtime.LaunchedEffect(entry.fileName) {
-        if (entry.item.mimeType.startsWith("video/")) {
-            videoFile = withContext(Dispatchers.IO) {
-                File.createTempFile("vault-preview", ".mp4", context.cacheDir).apply {
-                    writeBytes(vault.read(entry))
+private fun VaultThumbnail(entry: VaultEntry, vault: VaultViewModel, modifier: Modifier) {
+    val picture by produceState<VaultPicture?>(initialValue = null, entry.fileName) { value = vault.thumbnail(entry) }
+    Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        when (val shown = picture) {
+            null -> Unit
+            is VaultPicture.Ready -> VaultBitmap(shown, entry, ContentScale.Crop)
+            is VaultPicture.Failed -> Text(
+                stringResource(shown.failure.message),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(12.dp),
+            )
+        }
+        if (entry.item.mimeType.startsWith("video/") && picture !is VaultPicture.Failed) {
+            Icon(GalleryIcons.Video, stringResource(R.string.vault_private_video), modifier = Modifier.size(40.dp))
+        }
+    }
+}
+
+/**
+ * Runs [release] when the activity stops for good, which is when the vault locks. Nothing recomposes while
+ * stopped, so whatever is decrypted has to be dropped here and not when the content leaves.
+ */
+@Composable
+internal fun ReleaseOnStop(key: Any, release: () -> Unit) {
+    val activity = LocalActivity.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(key, activity, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) release()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+}
+
+/** Draws the picture while it has a bitmap, without keeping the bitmap itself. */
+private class VaultPainter(private val picture: VaultPicture.Ready) : Painter() {
+    override val intrinsicSize =
+        picture.bitmap?.let { Size(it.width.toFloat(), it.height.toFloat()) } ?: Size.Unspecified
+
+    override fun DrawScope.onDraw() {
+        val image = picture.bitmap?.asImageBitmap() ?: return
+        drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+    }
+}
+
+@Composable
+private fun VaultBitmap(picture: VaultPicture.Ready, entry: VaultEntry, scale: ContentScale) {
+    ReleaseOnStop(picture, picture::release)
+    Image(
+        painter = remember(picture) { VaultPainter(picture) },
+        contentDescription = entry.item.displayName,
+        modifier = Modifier.fillMaxSize(),
+        contentScale = scale,
+    )
+}
+
+@Composable
+private fun VaultPreviewScreen(preview: VaultPreview, vault: VaultViewModel) {
+    val entry = preview.entry
+    BackHandler(onBack = vault::closePreview)
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (entry.item.mimeType.startsWith("video/")) VaultVideo(preview, vault) else VaultImage(entry, vault)
+        Column(modifier = Modifier.fillMaxWidth().background(Color(0x99000000)).padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = vault::closePreview) { Icon(GalleryIcons.Back, stringResource(R.string.close)) }
+                Text(entry.item.displayName, modifier = Modifier.weight(1f), maxLines = 1)
+                TextButton(enabled = vault.operation == null, onClick = { vault.restore(entry) }) {
+                    Text(stringResource(R.string.restore))
                 }
             }
+            VaultProgress(vault.operation)
         }
     }
-    DisposableEffect(entry.fileName) {
-        onDispose { videoFile?.delete() }
+}
+
+@Composable
+private fun VaultImage(entry: VaultEntry, vault: VaultViewModel) {
+    val screenSide = LocalResources.current.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
+    var attempt by remember(entry.fileName) { mutableIntStateOf(0) }
+    val picture by produceState<VaultPicture?>(initialValue = null, entry.fileName, attempt) {
+        value = null
+        value = vault.image(entry, screenSide)
     }
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (entry.item.mimeType.startsWith("video/")) {
-            videoFile?.let { file ->
-                AndroidView(
-                    factory = { viewContext ->
-                        VideoView(viewContext).apply {
-                            setMediaController(MediaController(viewContext))
-                            setVideoPath(file.absolutePath)
-                            setOnPreparedListener { it.isLooping = true; start() }
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when (val shown = picture) {
+            null -> CircularProgressIndicator()
+            is VaultPicture.Ready -> VaultBitmap(shown, entry, ContentScale.Fit)
+            is VaultPicture.Failed -> VaultFailureMessage(shown.failure) { attempt++ }
+        }
+    }
+}
+
+@Composable
+private fun VaultFailureMessage(failure: VaultFailure, onRetry: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
+        Text(stringResource(failure.message), textAlign = TextAlign.Center)
+        if (failure == VaultFailure.Unreadable) {
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+        }
+    }
+}
+
+/** Ends loading and frees what is buffered. The player itself is released when it leaves the composition. */
+internal fun Player.dropMedia() {
+    stop()
+    clearMediaItems()
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun VaultVideo(preview: VaultPreview, vault: VaultViewModel) {
+    val context = LocalContext.current
+    var failure by remember(preview) { mutableStateOf<VaultFailure?>(null) }
+    val playback = remember(preview) { VaultPlayback { vault.openReader(preview.entry) } }
+    val player = remember(preview) {
+        val media = androidx.media3.common.MediaItem.fromUri("vault:${preview.entry.fileName}")
+        ExoPlayer.Builder(context).build().apply {
+            setMediaSource(ProgressiveMediaSource.Factory(playback).createMediaSource(media), preview.positionMillis)
+            repeatMode = Player.REPEAT_MODE_ONE
+            playWhenReady = preview.playWhenReady
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    failure = vaultFailure(error)
+                }
+            })
+            prepare()
+        }
+    }
+    ReleaseOnStop(player) {
+        player.dropMedia()
+        vault.closeInBackground(playback)
+    }
+    DisposableEffect(player) {
+        onDispose {
+            preview.positionMillis = player.currentPosition
+            preview.playWhenReady = player.playWhenReady
+            player.release()
+            vault.closeInBackground(playback)
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when (val shown = failure) {
+            null -> AndroidView(
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        (videoSurfaceView as? SurfaceView)?.setSecure(true)
+                        this.player = player
+                    }
+                },
+                update = { it.player = player },
+                modifier = Modifier.fillMaxSize(),
+            )
+            else -> VaultFailureMessage(shown) {
+                failure = null
+                player.prepare()
             }
-        } else {
-            VaultImage(entry, vault, Modifier.fillMaxSize())
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().background(Color(0x99000000)).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onClose) { Icon(GalleryIcons.Back, stringResource(R.string.close)) }
-            Text(entry.item.displayName, modifier = Modifier.weight(1f), maxLines = 1)
-            TextButton(onClick = onRestore) { Text(stringResource(R.string.restore)) }
         }
     }
 }

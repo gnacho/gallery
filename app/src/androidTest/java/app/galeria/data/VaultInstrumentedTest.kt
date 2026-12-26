@@ -36,9 +36,9 @@ class VaultInstrumentedTest {
             entry = imported
             val encryptedFile = File(File(context.filesDir, "vault"), imported.fileName)
             val encrypted = encryptedFile.readBytes()
-            assertEquals(clear.size + 28, encrypted.size)
-            assertFalse(encrypted.copyOfRange(12, encrypted.size).contentEquals(clear))
-            assertContentEquals(clear, vault.read(imported))
+            assertEquals(clear.size + 56, encrypted.size)
+            assertFalse(encrypted.copyOfRange(40, 40 + clear.size).contentEquals(clear))
+            assertContentEquals(clear, vault.openStream(imported).use { it.readBytes() })
             assertEquals(imported.fileName, vault.entries().single().fileName)
 
             val restored = vault.restore(imported)
