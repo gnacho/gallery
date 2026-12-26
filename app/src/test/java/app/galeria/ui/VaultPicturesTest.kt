@@ -68,14 +68,26 @@ class VaultPicturesTest {
             VaultFailure.Unreadable,
             vaultFailure(error(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, IOException("Keystore busy"))),
         )
-        assertEquals(
-            VaultFailure.Unsupported,
-            vaultFailure(error(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, IOException("no extractor"))),
-        )
-        assertEquals(
-            VaultFailure.Unsupported,
-            vaultFailure(error(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, null)),
-        )
+        for (code in listOf(
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+        )) {
+            assertEquals(VaultFailure.Unsupported, vaultFailure(error(code, IOException("content"))), "code $code")
+            assertEquals(VaultFailure.Damaged, vaultFailure(error(code, VaultDamagedException("bad tag"))), "code $code")
+        }
+        for (code in listOf(
+            PlaybackException.ERROR_CODE_UNSPECIFIED,
+            PlaybackException.ERROR_CODE_TIMEOUT,
+            PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK,
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+        )) {
+            assertEquals(VaultFailure.Unreadable, vaultFailure(error(code, null)), "code $code")
+        }
     }
 
     @Test
@@ -96,7 +108,7 @@ class VaultPicturesTest {
         assertSame(first, source.failure)
     }
 
-    private fun sizeOf(picture: VaultPicture) = assertIs<VaultPicture.Ready>(picture).bitmap.let { it.width to it.height }
+    private fun sizeOf(picture: VaultPicture) = requireNotNull(assertIs<VaultPicture.Ready>(picture).bitmap).let { it.width to it.height }
 
     private fun failureOf(picture: VaultPicture) = assertIs<VaultPicture.Failed>(picture).failure
 

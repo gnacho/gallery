@@ -38,8 +38,9 @@ internal sealed interface VaultOperation {
 }
 
 internal class VaultPreview(val entry: VaultEntry) {
-    /** Where a video was when its player was last released. */
+    /** What a video was doing when its player was last released. */
     var positionMillis = 0L
+    var playWhenReady = true
 }
 
 internal class VaultImport(val items: List<MediaItem>, val entries: List<VaultEntry>)
@@ -84,7 +85,12 @@ internal class VaultViewModel(
     var event by mutableStateOf<VaultEvent?>(null)
         private set
 
-    // The import whose delete request is on screen.
+    /**
+     * The import whose delete request is with the user. Set only by [takePendingImport], just before the
+     * launch. Cleared only by the result of the vault's own launcher ([deleteRequestFinished]), or by
+     * [deleteRequestFailed] if that launch threw and no result will come. No other request may clear it, as
+     * a rollback after the originals are deleted would lose the items.
+     */
     private var requestedImport: VaultImport? = null
 
     init {
@@ -136,14 +142,16 @@ internal class VaultViewModel(
         thumbnails.get(entry.fileName)?.let { return VaultPicture.Ready(it) }
         val picture = withContext(thumbnailIo) {
             vaultThumbnail(isVideo) { vault.openReader(entry) }
-        }
-        // The vault may have been locked meanwhile, and nothing decrypted stays behind then.
-        if (unlocked && picture is VaultPicture.Ready) thumbnails.put(entry.fileName, picture.bitmap)
+        }.releasedIfLocked()
+        (picture as? VaultPicture.Ready)?.bitmap?.let { thumbnails.put(entry.fileName, it) }
         return picture
     }
 
     suspend fun image(entry: VaultEntry, screenSide: Int): VaultPicture =
-        withContext(io) { vaultImage(screenSide) { vault.openReader(entry) } }
+        withContext(io) { vaultImage(screenSide) { vault.openReader(entry) } }.releasedIfLocked()
+
+    /** The vault may have been locked during the work, and nothing decrypted stays behind then. */
+    private fun VaultPicture.releasedIfLocked() = also { if (!unlocked && it is VaultPicture.Ready) it.release() }
 
     /** Blocking. The caller closes the reader. */
     fun openReader(entry: VaultEntry): VaultReader = vault.openReader(entry)
@@ -218,12 +226,10 @@ internal class VaultViewModel(
         return taken
     }
 
-    /** Returns whether the finished request was the one of an import. */
-    fun deleteRequestFinished(confirmed: Boolean): Boolean {
-        val finished = requestedImport ?: return false
+    fun deleteRequestFinished(confirmed: Boolean) {
+        val finished = requestedImport ?: return
         requestedImport = null
         if (!confirmed) rollBack(finished, R.string.operation_cancelled_no_move)
-        return true
     }
 
     /** The request never reached the user. */
@@ -241,7 +247,7 @@ internal class VaultViewModel(
     }
 
     private fun start(started: VaultOperation, block: suspend () -> VaultEvent?) {
-        if (operation != null || pendingImport != null) {
+        if (operation != null || pendingImport != null || requestedImport != null) {
             event = VaultEvent(R.string.vault_busy)
             return
         }

@@ -43,13 +43,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -63,6 +67,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
 import app.galeria.R
 import app.galeria.data.VaultEntry
+import kotlin.math.roundToInt
 
 /**
  * Keeps the window out of screenshots and Recents while [secure]. The flag is set during composition, before
@@ -210,10 +215,39 @@ private fun VaultThumbnail(entry: VaultEntry, vault: VaultViewModel, modifier: M
     }
 }
 
+/**
+ * Runs [release] when the activity stops for good, which is when the vault locks. Nothing recomposes while
+ * stopped, so whatever is decrypted has to be dropped here and not when the content leaves.
+ */
+@Composable
+private fun ReleaseOnStop(key: Any, release: () -> Unit) {
+    val activity = LocalActivity.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(key, activity, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) release()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+}
+
+/** Draws the picture while it has a bitmap, without keeping the bitmap itself. */
+private class VaultPainter(private val picture: VaultPicture.Ready) : Painter() {
+    override val intrinsicSize =
+        picture.bitmap?.let { Size(it.width.toFloat(), it.height.toFloat()) } ?: Size.Unspecified
+
+    override fun DrawScope.onDraw() {
+        val image = picture.bitmap?.asImageBitmap() ?: return
+        drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+    }
+}
+
 @Composable
 private fun VaultBitmap(picture: VaultPicture.Ready, entry: VaultEntry, scale: ContentScale) {
+    ReleaseOnStop(picture, picture::release)
     Image(
-        bitmap = remember(picture) { picture.bitmap.asImageBitmap() },
+        painter = remember(picture) { VaultPainter(picture) },
         contentDescription = entry.item.displayName,
         modifier = Modifier.fillMaxSize(),
         contentScale = scale,
@@ -266,11 +300,16 @@ private fun VaultFailureMessage(failure: VaultFailure, onRetry: () -> Unit) {
     }
 }
 
+/** Ends loading and frees what is buffered. The player itself is released when it leaves the composition. */
+internal fun Player.dropMedia() {
+    stop()
+    clearMediaItems()
+}
+
 @OptIn(UnstableApi::class)
 @Composable
 private fun VaultVideo(preview: VaultPreview, vault: VaultViewModel) {
     val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var failure by remember(preview) { mutableStateOf<VaultFailure?>(null) }
     val playback = remember(preview) { VaultPlayback { vault.openReader(preview.entry) } }
     val player = remember(preview) {
@@ -278,7 +317,7 @@ private fun VaultVideo(preview: VaultPreview, vault: VaultViewModel) {
         ExoPlayer.Builder(context).build().apply {
             setMediaSource(ProgressiveMediaSource.Factory(playback).createMediaSource(media), preview.positionMillis)
             repeatMode = Player.REPEAT_MODE_ONE
-            playWhenReady = true
+            playWhenReady = preview.playWhenReady
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     failure = vaultFailure(error)
@@ -287,13 +326,14 @@ private fun VaultVideo(preview: VaultPreview, vault: VaultViewModel) {
             prepare()
         }
     }
-    DisposableEffect(player, lifecycle) {
-        // Nothing recomposes while stopped, so the player has to be told here.
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) player.pause() }
-        lifecycle.addObserver(observer)
+    ReleaseOnStop(player) {
+        player.dropMedia()
+        vault.closeInBackground(playback)
+    }
+    DisposableEffect(player) {
         onDispose {
-            lifecycle.removeObserver(observer)
             preview.positionMillis = player.currentPosition
+            preview.playWhenReady = player.playWhenReady
             player.release()
             vault.closeInBackground(playback)
         }

@@ -23,7 +23,16 @@ internal enum class VaultFailure(@param:StringRes val message: Int) {
 }
 
 internal sealed interface VaultPicture {
-    class Ready(val bitmap: Bitmap) : VaultPicture
+    /** The only reference to the bitmap that the screen keeps, so that it can be dropped without recomposing. */
+    class Ready(bitmap: Bitmap) : VaultPicture {
+        var bitmap: Bitmap? = bitmap
+            private set
+
+        fun release() {
+            bitmap = null
+        }
+    }
+
     class Failed(val failure: VaultFailure) : VaultPicture
 }
 
@@ -57,13 +66,18 @@ internal fun vaultFailure(error: Throwable): VaultFailure {
     return when {
         causes.any { it is VaultDamagedException } -> VaultFailure.Damaged
         error is ImageDecoder.DecodeException || error is UnsupportedVaultMediaException -> VaultFailure.Unsupported
-        error is PlaybackException && error.errorCode !in IoErrorCodes -> VaultFailure.Unsupported
+        error is PlaybackException && error.errorCode in UndecodableErrorCodes -> VaultFailure.Unsupported
         else -> VaultFailure.Unreadable
     }
 }
 
-/** The 2xxx block of media3, reserved for errors while reading the source. */
-private val IoErrorCodes = PlaybackException.ERROR_CODE_IO_UNSPECIFIED until PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+/** The errors that are about the content. A decoder that fails to start or stops working may just be busy. */
+private val UndecodableErrorCodes = setOf(
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+    PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+    PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+)
 
 /** [width] x [height] reduced, never enlarged, until it fits both limits or its short side reaches [shortSide]. */
 internal fun boundedSize(width: Int, height: Int, shortSide: Int, longSide: Int): Size {

@@ -56,8 +56,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
@@ -146,11 +144,9 @@ fun GalleryApp(
     val requestLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
-        val confirmed = result.resultCode == android.app.Activity.RESULT_OK
-        val wasVaultImport = vault.deleteRequestFinished(confirmed)
         val moveBatch = pendingMove
         pendingMove = null
-        if (confirmed) {
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
             pendingRename?.let { (item, newName) ->
                 runCatching { MediaStoreOperations.rename(resolver, item, newName) }
                     .onFailure { message = context.getString(R.string.rename_failed) }
@@ -170,14 +166,12 @@ fun GalleryApp(
                 }
             } else {
                 selection = selection.clear()
-                message = context.getString(if (wasVaultImport) R.string.moved_to_private else R.string.operation_confirmed)
-                if (wasVaultImport) onCloseViewer()
+                message = context.getString(R.string.operation_confirmed)
                 onReload()
             }
         } else {
             pendingRename = null
-            // The vault reports its own cancellation, once rolled back.
-            if (!wasVaultImport) message = context.getString(R.string.operation_cancelled)
+            message = context.getString(R.string.operation_cancelled)
         }
     }
     val launchRequest: (PendingIntent) -> Unit = { pendingIntent ->
@@ -266,13 +260,28 @@ fun GalleryApp(
             if (OriginalMedia.canReadLocation(context)) vault.import(selected) else confirmingPrivate = selected
         }
     }
+    // Its own launcher: the result of any other request must not decide what happens to the vault copies.
+    val vaultRequestLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val confirmed = result.resultCode == Activity.RESULT_OK
+        vault.deleteRequestFinished(confirmed)
+        // The vault reports a cancellation itself, once rolled back.
+        if (confirmed) {
+            selection = selection.clear()
+            message = context.getString(R.string.moved_to_private)
+            onCloseViewer()
+            onReload()
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vault.pendingImport, lifecycle) {
         if (vault.pendingImport == null) return@LaunchedEffect
         lifecycle.withResumed {
             val import = vault.takePendingImport() ?: return@withResumed
             try {
-                launchRequest(MediaStoreRequests.delete(resolver, import.items))
+                val request = MediaStoreRequests.delete(resolver, import.items)
+                vaultRequestLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
             } catch (_: RuntimeException) {
                 vault.deleteRequestFailed()
             }
@@ -283,13 +292,6 @@ fun GalleryApp(
         message = context.getString(event.message)
         if (event.reload) onReload()
         vault.eventShown()
-    }
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && (context as? Activity)?.isChangingConfigurations != true) vault.lock()
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
     }
 
     val keyguard = remember { context.getSystemService(android.app.KeyguardManager::class.java) }

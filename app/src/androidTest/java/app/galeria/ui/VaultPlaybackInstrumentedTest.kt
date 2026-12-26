@@ -140,7 +140,7 @@ class VaultPlaybackInstrumentedTest {
     fun thumbnailComesFromAFrame() {
         val picture = vaultThumbnail(isVideo = true) { vault.openReader(entry) }
 
-        val bitmap = assertIs<VaultPicture.Ready>(picture).bitmap
+        val bitmap = requireNotNull(assertIs<VaultPicture.Ready>(picture).bitmap)
         assertEquals(Width.toFloat() / Height, bitmap.width.toFloat() / bitmap.height, 0.05f)
     }
 

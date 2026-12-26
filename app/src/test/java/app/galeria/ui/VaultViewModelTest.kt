@@ -135,8 +135,13 @@ class VaultViewModelTest {
         gate.countDown()
         waitUntil("the late thumbnail") { late.isCompleted }
 
-        val picture = assertIs<VaultPicture.Ready>(late.getCompleted())
-        assertNotSame(picture.bitmap, thumbnail(model, entry))
+        assertNull(assertIs<VaultPicture.Ready>(late.getCompleted()).bitmap)
+        // With its file gone, only a cached thumbnail could still be shown.
+        assertTrue(fileOf(entry).delete())
+        model.unlock()
+        val again = CoroutineScope(Dispatchers.Main.immediate).async { model.thumbnail(entry) }
+        waitUntil("the second thumbnail") { again.isCompleted }
+        assertIs<VaultPicture.Failed>(again.getCompleted())
     }
 
     @Test
@@ -177,6 +182,26 @@ class VaultViewModelTest {
     }
 
     @Test
+    fun operationsAreRefusedWhileTheDeleteRequestIsOutstanding() {
+        val stored = stored("old.jpg")
+        val model = imported("a.jpg")
+        model.takePendingImport()
+        val before = files()
+
+        for (attempt in listOf<() -> Unit>({ model.import(listOf(good("b.jpg"))) }, { model.delete(stored) }, { model.restore(stored) })) {
+            attempt()
+            assertNull(model.operation)
+            assertEquals(R.string.vault_busy, model.event?.message)
+            model.eventShown()
+        }
+
+        assertEquals(before, files())
+        model.deleteRequestFinished(confirmed = true)
+        model.import(listOf(good("b.jpg")))
+        waitUntil("the import after the answer") { model.pendingImport != null }
+    }
+
+    @Test
     fun failedImportRollsBackEarlierItems() {
         val kept = stored("old.jpg")
         val model = viewModel()
@@ -209,7 +234,7 @@ class VaultViewModelTest {
         val model = imported("a.jpg")
 
         // The answer to some other request.
-        assertFalse(model.deleteRequestFinished(confirmed = false))
+        model.deleteRequestFinished(confirmed = false)
 
         assertNotNull(model.pendingImport)
         assertEquals(1, files().size)
@@ -220,7 +245,7 @@ class VaultViewModelTest {
         val model = imported("a.jpg", "b.jpg")
         model.takePendingImport()
 
-        assertTrue(model.deleteRequestFinished(confirmed = false))
+        model.deleteRequestFinished(confirmed = false)
 
         waitUntil("the rollback") { model.event != null }
         assertEquals(R.string.operation_cancelled_no_move, model.event?.message)
@@ -243,10 +268,10 @@ class VaultViewModelTest {
     fun confirmedImportIsKeptWhateverFailsNext() {
         val model = imported("a.jpg")
         val entry = requireNotNull(model.takePendingImport()).entries.single()
-        assertTrue(model.deleteRequestFinished(confirmed = true))
+        model.deleteRequestFinished(confirmed = true)
 
         model.deleteRequestFailed()
-        assertFalse(model.deleteRequestFinished(confirmed = false))
+        model.deleteRequestFinished(confirmed = false)
         model.import(listOf(good("b.jpg"), item("c.jpg") { throw IOException("source lost") }))
         waitUntil("the failed import") { model.event != null }
         // A rollback of the first import would have been queued before this one.
@@ -347,7 +372,7 @@ class VaultViewModelTest {
     private fun thumbnail(model: VaultViewModel, entry: VaultEntry): Bitmap {
         val result = CoroutineScope(Dispatchers.Main.immediate).async { model.thumbnail(entry) }
         waitUntil("the thumbnail") { result.isCompleted }
-        return assertIs<VaultPicture.Ready>(result.getCompleted()).bitmap
+        return assertNotNull(assertIs<VaultPicture.Ready>(result.getCompleted()).bitmap)
     }
 
     private fun jpeg(): ByteArray = ByteArrayOutputStream().also {
