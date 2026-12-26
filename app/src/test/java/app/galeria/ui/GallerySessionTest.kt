@@ -40,4 +40,39 @@ class GallerySessionTest {
 
         assertTrue(denied.permissionDenied)
     }
+
+    // Media that arrives from another app is shown on top of the library and
+    // must not take its place.
+    @Test
+    fun externalMediaOpensOverTheLibraryAndLeavesItUntouched() {
+        val zone = ZoneId.of("Europe/Madrid")
+        val own = MediaItem(1, "content://media/external/images/media/1", "a.jpg", "image/jpeg", 1_000L)
+        val shared = MediaItem(99, "content://com.example.files/doc/9", "b.jpg", "image/jpeg", null)
+        val library = GalleryNavigation.mediaLoaded(GalleryNavigation.initial(), listOf(own), zone)
+
+        val opened = GalleryNavigation.openExternal(library, listOf(shared))
+
+        assertEquals(shared, opened.viewerItem)
+        assertEquals(listOf(shared), opened.externalItems)
+        assertEquals(library.sections, opened.sections)
+
+        val reloaded = GalleryNavigation.mediaLoaded(opened, listOf(own), zone)
+        assertEquals(shared, reloaded.viewerItem)
+
+        val closed = GalleryNavigation.closeViewer(reloaded)
+        assertNull(closed.viewerItem)
+        assertTrue(closed.externalItems.isEmpty())
+        assertEquals(listOf(own), closed.sections.flatMap { it.items })
+    }
+
+    @Test
+    fun deniedPermissionKeepsExternalMediaOpen() {
+        val shared = MediaItem(99, "content://com.example.files/doc/9", "b.jpg", "image/jpeg", null)
+        val opened = GalleryNavigation.openExternal(GalleryNavigation.initial(), listOf(shared))
+
+        val denied = GalleryNavigation.permissionDenied(opened)
+
+        assertTrue(denied.permissionDenied)
+        assertEquals(shared, denied.viewerItem)
+    }
 }

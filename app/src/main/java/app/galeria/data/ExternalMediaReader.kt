@@ -36,7 +36,9 @@ object ExternalMediaReader {
             }
         }.getOrNull()
         if (queried != null) return queried
-        val mimeType = mimeTypeHint ?: resolver.getType(source) ?: return null
+        // The hint is the type the calling intent declared, so it only counts
+        // when the provider has nothing to say.
+        val mimeType = runCatching { resolver.getType(source) }.getOrNull() ?: mimeTypeHint ?: return null
         val kind = mimeType.toMediaKind() ?: return null
         val id = source.hashCode().toLong()
         return MediaItemFactory.from(

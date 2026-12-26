@@ -20,6 +20,8 @@ data class GalleryUiState(
     val sections: List<TimelineSection> = emptyList(),
     val viewerItem: MediaItem? = null,
     val permissionDenied: Boolean = false,
+    /** Media another app handed over, shown on top of the library, never in its place. */
+    val externalItems: List<MediaItem> = emptyList(),
 )
 
 object GalleryNavigation {
@@ -32,9 +34,18 @@ object GalleryNavigation {
         permissionDenied = false,
     )
 
-    fun permissionDenied(state: GalleryUiState) = state.copy(permissionDenied = true, viewerItem = null)
+    // Media handed over by another app needs no library permission, so it stays open.
+    fun permissionDenied(state: GalleryUiState) = state.copy(
+        permissionDenied = true,
+        viewerItem = state.viewerItem?.takeIf { it in state.externalItems },
+    )
 
     fun openViewer(state: GalleryUiState, item: MediaItem) = state.copy(viewerItem = item)
 
-    fun closeViewer(state: GalleryUiState) = state.copy(viewerItem = null)
+    fun openExternal(state: GalleryUiState, items: List<MediaItem>) = state.copy(
+        externalItems = items,
+        viewerItem = items.firstOrNull() ?: state.viewerItem,
+    )
+
+    fun closeViewer(state: GalleryUiState) = state.copy(viewerItem = null, externalItems = emptyList())
 }
