@@ -15,6 +15,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,22 +48,34 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -71,8 +88,12 @@ import app.galeria.data.MediaItem
 import app.galeria.data.PlaybackSpeed
 import app.galeria.data.TrashRetention
 import app.galeria.data.TrashRetentionReader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -133,10 +154,31 @@ internal fun MediaViewer(
                 .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale))
         }
     }
-    LaunchedEffect(playing, pager.currentPage) {
-        if (playing && items.isNotEmpty()) {
+    // The one zoomed photo of the pager, by URI. Every other page is at 1x.
+    val zoom = remember(comparing) { mutableStateOf<Pair<String, ViewerTransform>?>(null) }
+    val zoomedUri by remember(zoom) { derivedStateOf { zoom.value?.first } }
+    LaunchedEffect(zoomedUri) {
+        // Zooming locks the pager, so it must not stay halfway through a transition.
+        val page = items.indexOfFirst { it.uri == zoomedUri }
+        if (page >= 0) pager.scrollToPage(page)
+    }
+    val settledUri = items.getOrNull(pager.settledPage)?.uri
+    LaunchedEffect(settledUri) { if (zoomedUri != settledUri) zoom.value = null }
+    // settledPage, unlike currentPage, does not change halfway through the transition.
+    LaunchedEffect(playing, pager.settledPage, zoomedUri) {
+        while (playing && zoomedUri == null && items.isNotEmpty()) {
             delay(slideshowSeconds * 1000L)
-            pager.animateScrollToPage((pager.currentPage + 1) % items.size)
+            if (pager.isScrollInProgress) {
+                // Never take over a swipe: let it settle and give the photo a whole interval.
+                snapshotFlow { pager.isScrollInProgress }.first { !it }
+                continue
+            }
+            try {
+                pager.animateScrollToPage((pager.currentPage + 1) % items.size)
+            } catch (_: CancellationException) {
+                // A touch interrupts the transition but not the slideshow.
+                currentCoroutineContext().ensureActive()
+            }
         }
     }
     val enterAlpha = remember { Animatable(0f) }
@@ -144,14 +186,25 @@ internal fun MediaViewer(
     Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = enterAlpha.value }.background(Color.Black)) {
         if (comparing) {
             Row(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ViewerPage(item) }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ComparePane(item) }
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    ViewerPage(items[(pager.currentPage + 1) % items.size])
+                    ComparePane(items[(pager.currentPage + 1) % items.size])
                 }
             }
         } else {
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-                ViewerPage(items[page])
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = zoomedUri == null,
+            ) { page ->
+                val uri = items[page].uri
+                ViewerPage(
+                    item = items[page],
+                    transform = { zoom.value?.takeIf { it.first == uri }?.second ?: ViewerTransform() },
+                    onTransform = {
+                        if (it.isZoomed) zoom.value = uri to it else if (zoom.value?.first == uri) zoom.value = null
+                    },
+                )
             }
         }
         Row(
@@ -352,28 +405,142 @@ internal fun MediaViewer(
     }
 }
 
+/** Exposes the zoom of an image page to UI tests. Accessibility services ignore custom keys. */
+internal val ViewerTransformKey = SemanticsPropertyKey<ViewerTransform>("ViewerTransform")
+
 @Composable
-private fun ViewerPage(item: MediaItem) {
-    var transform by remember(item.uri) { mutableStateOf(ViewerTransform()) }
-    // NOTE: pinch-to-zoom is intentionally not wired here yet. In Compose 1.12 the
-    // transformable/gesture modifiers consume the single-finger drag and block the
-    // HorizontalPager swipe, so the pager owns all drag gestures for now. The
-    // graphicsLayer transform below is ready for a future zoom gesture.
+private fun ComparePane(item: MediaItem) {
+    val transform = remember(item.uri) { mutableStateOf(ViewerTransform()) }
+    ViewerPage(item, transform = { transform.value }, onTransform = { transform.value = it })
+}
+
+@Composable
+private fun ViewerPage(
+    item: MediaItem,
+    transform: () -> ViewerTransform,
+    onTransform: (ViewerTransform) -> Unit,
+) {
+    if (item.mimeType.startsWith("video/")) {
+        VideoPlayer(item)
+    } else {
+        ZoomableBox(item, transform, onTransform) { onDecoded ->
+            if (item.mimeType == "image/gif" || item.mimeType == "image/webp") {
+                AnimatedImage(item, onDecoded)
+            } else {
+                FullResImage(item, modifier = Modifier.fillMaxSize(), onDecoded = onDecoded)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoomableBox(
+    item: MediaItem,
+    transform: () -> ViewerTransform,
+    onTransform: (ViewerTransform) -> Unit,
+    content: @Composable (onDecoded: (Size) -> Unit) -> Unit,
+) {
+    var viewport by remember { mutableStateOf(Size.Zero) }
+    var decodedSize by remember(item.uri) { mutableStateOf<Size?>(null) }
+    // Until the image is decoded a placeholder fills the whole page.
+    val contentSize = decodedSize?.let { fittedSize(it, viewport) } ?: viewport
+    val currentContentSize by rememberUpdatedState(contentSize)
+    LaunchedEffect(item.uri, viewport, contentSize) {
+        onTransform(transform().clampedTo(viewport, contentSize))
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                scaleX = transform.scale
-                scaleY = transform.scale
-                translationX = transform.offsetX
-                translationY = transform.offsetY
+            .clipToBounds()
+            .onSizeChanged { viewport = it.toSize() }
+            .semantics { this[ViewerTransformKey] = transform() }
+            .pointerInput(item.uri) {
+                detectZoomGestures(
+                    isZoomed = { transform().isZoomed },
+                    onZoom = { factor, focus ->
+                        onTransform(transform().zoomBy(factor, focus, size.toSize(), currentContentSize))
+                    },
+                    onPan = { delta -> onTransform(transform().panBy(delta, size.toSize(), currentContentSize)) },
+                    onPinchEnd = { onTransform(transform().snapped()) },
+                    onDoubleTap = { tap ->
+                        onTransform(transform().toggleZoom(tap, size.toSize(), currentContentSize))
+                    },
+                )
             },
-        contentAlignment = Alignment.Center,
     ) {
-        when {
-            item.mimeType.startsWith("video/") -> VideoPlayer(item)
-            item.mimeType == "image/gif" || item.mimeType == "image/webp" -> AnimatedImage(item)
-            else -> FullResImage(item, modifier = Modifier.fillMaxSize())
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = transform().scale
+                    scaleY = transform().scale
+                    translationX = transform().offsetX
+                    translationY = transform().offsetY
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            content { decodedSize = it }
+        }
+    }
+}
+
+/**
+ * Pinch, pan and double tap for a page inside a pager. The stock transformable modifier also
+ * consumes one-finger drags at 1x, which would block the pager; here those are left untouched.
+ * The stock tap detector takes a quick flick that nobody consumes for a tap, so taps are told
+ * apart here too.
+ */
+private suspend fun PointerInputScope.detectZoomGestures(
+    isZoomed: () -> Boolean,
+    onZoom: (factor: Float, focus: Offset) -> Unit,
+    onPan: (delta: Offset) -> Unit,
+    onPinchEnd: () -> Unit,
+    onDoubleTap: (Offset) -> Unit,
+) {
+    var lastTapMillis: Long? = null
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val sinceLastTap = lastTapMillis?.let { down.uptimeMillis - it }
+        lastTapMillis = null
+        var pinched = false
+        var moved = false
+        var cancelled = false
+        var dragged = Offset.Zero
+        do {
+            val event = awaitPointerEvent()
+            val pressed = event.changes.count { it.pressed }
+            if (pressed > 1) {
+                pinched = true
+                val focus = event.calculateCentroid(useCurrent = false)
+                if (focus.isSpecified) {
+                    onZoom(event.calculateZoom(), focus)
+                    onPan(event.calculatePan())
+                }
+                event.changes.forEach { it.consume() }
+            } else if (pressed == 0) {
+                // A cancelled gesture ends with a consumed release.
+                cancelled = event.changes.any { it.isConsumed }
+            } else {
+                val pan = event.calculatePan()
+                dragged += pan
+                if (dragged.getDistance() > viewConfiguration.touchSlop) moved = true
+                // The finger left over from a pinch must not swipe the pager, even back at 1x.
+                if (pinched || (moved && isZoomed())) {
+                    onPan(pan)
+                    event.changes.forEach { it.consume() }
+                }
+            }
+        } while (pressed > 0)
+        if (pinched) {
+            onPinchEnd()
+        } else if (!moved && !cancelled && !down.isConsumed) {
+            // The pager consumes the press that stops it, which is not a tap on the photo.
+            val doubleTapWindow = viewConfiguration.doubleTapMinTimeMillis..viewConfiguration.doubleTapTimeoutMillis
+            if (sinceLastTap != null && sinceLastTap in doubleTapWindow) {
+                onDoubleTap(down.position)
+            } else {
+                lastTapMillis = currentEvent.changes.first().uptimeMillis
+            }
         }
     }
 }
@@ -406,7 +573,7 @@ private fun VideoPlayer(item: MediaItem) {
 }
 
 @Composable
-private fun AnimatedImage(item: MediaItem) {
+private fun AnimatedImage(item: MediaItem, onDecoded: (Size) -> Unit) {
     val context = LocalContext.current
     val drawable by produceState<Drawable?>(initialValue = null, item.uri) {
         value = runCatching {
@@ -415,6 +582,9 @@ private fun AnimatedImage(item: MediaItem) {
                 ImageDecoder.decodeDrawable(source)
             }
         }.getOrNull()
+    }
+    LaunchedEffect(drawable) {
+        drawable?.let { onDecoded(Size(it.intrinsicWidth.toFloat(), it.intrinsicHeight.toFloat())) }
     }
     DisposableEffect(drawable) {
         (drawable as? AnimatedImageDrawable)?.start()
