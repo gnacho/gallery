@@ -9,10 +9,10 @@ object PickerResults {
         .setData(uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
-    fun multiple(uris: List<Uri>): Intent {
+    fun multiple(uris: List<Uri>, label: CharSequence): Intent {
         require(uris.isNotEmpty()) { "At least one URI is required" }
         if (uris.size == 1) return single(uris.single())
-        val clip = ClipData.newRawUri("Galeria", uris.first())
+        val clip = ClipData.newRawUri(label, uris.first())
         uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
         return Intent()
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

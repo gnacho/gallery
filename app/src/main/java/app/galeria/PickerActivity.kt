@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -50,7 +51,9 @@ import androidx.lifecycle.lifecycleScope
 import app.galeria.R
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaStoreRepository
+import app.galeria.data.PickerContent
 import app.galeria.data.PickerResults
+import app.galeria.data.loadPickerContent
 import app.galeria.ui.GalleryTheme
 import app.galeria.ui.MediaImage
 import kotlinx.coroutines.Dispatchers
@@ -62,28 +65,43 @@ class PickerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val allowMultiple = intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+        val requestedType = intent.type
+        val requestedExtraTypes = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList()
+        setResult(Activity.RESULT_CANCELED)
         setContent {
             GalleryTheme {
                 var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
                 var selected by remember { mutableStateOf<Set<Uri>>(emptySet()) }
                 var loading by remember { mutableStateOf(true) }
                 var denied by remember { mutableStateOf(false) }
+                suspend fun load() {
+                    loading = true
+                    val content = withContext(Dispatchers.IO) {
+                        loadPickerContent(requestedType, requestedExtraTypes) { MediaStoreRepository(this@PickerActivity).load() }
+                    }
+                    denied = content is PickerContent.Denied
+                    items = when (content) {
+                        is PickerContent.Loaded -> content.items
+                        is PickerContent.Denied -> {
+                            Log.w(TAG, "Media access refused while loading", content.cause)
+                            emptyList()
+                        }
+                        is PickerContent.Failed -> {
+                            Log.w(TAG, "Could not load media", content.cause)
+                            emptyList()
+                        }
+                    }
+                    loading = false
+                }
                 val permissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions(),
                 ) {
                     denied = !hasMediaAccess()
-                    if (!denied) {
-                        loading = true
-                        lifecycleScope.launch {
-                            items = withContext(Dispatchers.IO) { MediaStoreRepository(this@PickerActivity).load() }
-                            loading = false
-                        }
-                    }
+                    if (denied) loading = false else lifecycleScope.launch { load() }
                 }
                 LaunchedEffect(Unit) {
                     if (hasMediaAccess()) {
-                        items = withContext(Dispatchers.IO) { MediaStoreRepository(this@PickerActivity).load() }
-                        loading = false
+                        load()
                     } else {
                         val permissions = buildList {
                             add(Manifest.permission.READ_MEDIA_IMAGES)
@@ -100,7 +118,7 @@ class PickerActivity : ComponentActivity() {
                             onClick = {
                                 val chosen = items.filter { selected.contains(Uri.parse(it.uri)) }.map { Uri.parse(it.uri) }
                                 if (chosen.isNotEmpty()) {
-                                    setResult(Activity.RESULT_OK, if (allowMultiple) PickerResults.multiple(chosen) else PickerResults.single(chosen.first()))
+                                    setResult(Activity.RESULT_OK, if (allowMultiple) PickerResults.multiple(chosen, getString(R.string.app_name)) else PickerResults.single(chosen.first()))
                                     finish()
                                 }
                             },
@@ -146,7 +164,13 @@ class PickerActivity : ComponentActivity() {
         }
     }
 
-    private fun hasMediaAccess(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
+    private fun hasMediaAccess(): Boolean = listOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VIDEO,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+    ).any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
+    private companion object {
+        const val TAG = "PickerActivity"
+    }
 }

@@ -17,29 +17,32 @@ class GalleryWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         val applicationContext = context.applicationContext
         Thread {
-            val views = RemoteViews(applicationContext.packageName, R.layout.widget_gallery)
             try {
-                val item = WidgetMediaSelection.latestImage(MediaStoreRepository(applicationContext).load())
-                if (item == null) {
-                    views.setTextViewText(R.id.widget_title, applicationContext.getString(R.string.widget_no_photos))
-                } else {
-                    val thumbnail = applicationContext.contentResolver.loadThumbnail(Uri.parse(item.uri), Size(1024, 1024), null)
-                    views.setImageViewBitmap(R.id.widget_image, thumbnail)
-                    views.setTextViewText(R.id.widget_title, item.displayName)
+                val views = RemoteViews(applicationContext.packageName, R.layout.widget_gallery)
+                try {
+                    val item = WidgetMediaSelection.latestImage(MediaStoreRepository(applicationContext).load())
+                    if (item == null) {
+                        views.setTextViewText(R.id.widget_title, applicationContext.getString(R.string.widget_no_photos))
+                    } else {
+                        val thumbnail = applicationContext.contentResolver.loadThumbnail(Uri.parse(item.uri), Size(1024, 1024), null)
+                        views.setImageViewBitmap(R.id.widget_image, thumbnail)
+                        views.setTextViewText(R.id.widget_title, item.displayName)
+                    }
+                } catch (_: Exception) {
+                    views.setTextViewText(R.id.widget_title, applicationContext.getString(R.string.widget_grant_access))
                 }
-            } catch (_: Exception) {
-                views.setTextViewText(R.id.widget_title, applicationContext.getString(R.string.widget_grant_access))
+                val openIntent = Intent(applicationContext, MainActivity::class.java)
+                val pendingIntent = PendingIntent.getActivity(
+                    applicationContext,
+                    0,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                views.setOnClickPendingIntent(R.id.widget_container, pendingIntent)
+                appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, views) }
+            } finally {
+                pendingResult.finish()
             }
-            val openIntent = Intent(applicationContext, MainActivity::class.java)
-            val pendingIntent = PendingIntent.getActivity(
-                applicationContext,
-                0,
-                openIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            views.setOnClickPendingIntent(R.id.widget_container, pendingIntent)
-            appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, views) }
-            pendingResult.finish()
         }.start()
     }
 
