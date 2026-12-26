@@ -37,7 +37,33 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads its android-all jar while the tests run, outside
+      # Gradle's cache, so it is cached apart. The key holds only what decides
+      # the jar, so that other dependency bumps do not add 200 MB entries.
+      - id: robolectric
+        run: |
+          version=$(sed -n 's/^robolectric *= *"\([^"]*\)".*/\1/p' gradle/libs.versions.toml)
+          if [ -z "$version" ]; then
+            echo "::error::No robolectric version found in gradle/libs.versions.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Change sdk35 when a test asks for another SDK level: an exact key hit
+      # never saves again, so the new jar would be downloaded on every run.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ steps.robolectric.outputs.version }}-sdk35
+
       - run: ./gradlew :app:testDebugUnitTest --console=plain
+
+      # The dates tell a jar restored from the cache from one downloaded now,
+      # which Gradle does not print. Diagnostic only, so it never fails the job.
+      - if: ${{ !cancelled() }}
+        run: |
+          ls -l --time-style=full-iso ~/.m2/repository/org/robolectric/android-all-instrumented/*/*.jar \
+            || echo "No Robolectric jar found under ~/.m2/repository/org/robolectric"
 
       # The report is what makes a red run readable; Gradle only prints the
       # first failure in full.
