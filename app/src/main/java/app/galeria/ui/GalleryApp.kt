@@ -729,7 +729,8 @@ internal fun MessageBar(message: String, fades: Boolean, onDismiss: () -> Unit, 
 
 private const val MESSAGE_MILLIS = 4_000L
 
-private val VaultConfirmations = setOf(R.string.vault_item_deleted, R.string.vault_code_replaced)
+private val VaultConfirmations =
+    setOf(R.string.vault_item_deleted, R.string.vault_item_restored, R.string.vault_code_replaced)
 
 private val FailedAttempts = setOf(
     R.string.vault_lock_required,
