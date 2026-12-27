@@ -5,6 +5,13 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.MediaStore
 
+/**
+ * Whether the item is a row of MediaStore. Another app can hand over one that is not, of which only the bytes can
+ * be read: nothing here can change, move or delete it.
+ */
+val MediaItem.isInMediaStore: Boolean get() = Uri.parse(uri).authority == MediaStore.AUTHORITY
+
+/** MediaStore may refuse any of these with an exception, such as for an item that is not one of its rows. */
 object MediaStoreRequests {
     fun trash(resolver: ContentResolver, items: List<MediaItem>, trashed: Boolean = true): PendingIntent =
         MediaStore.createTrashRequest(resolver, items.uris(), trashed)

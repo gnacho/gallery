@@ -44,6 +44,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +63,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import app.galeria.R
+import app.galeria.data.AlbumGrouper
 import app.galeria.data.AlbumTransferPlan
 import app.galeria.data.GalleryContentFilter
 import app.galeria.data.GallerySettings
@@ -76,6 +79,7 @@ import app.galeria.data.SearchHistory
 import app.galeria.data.ShareIntents
 import app.galeria.data.UltraHdrExport
 import app.galeria.data.VaultAuthenticator
+import app.galeria.data.isInMediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,7 +100,8 @@ fun GalleryApp(
     isLoading: Boolean,
     loadError: String?,
     onDestination: (GalleryDestination) -> Unit,
-    onOpen: (MediaItem) -> Unit,
+    onOpen: (ViewerRequest) -> Unit,
+    onExternalRemoved: (String) -> Unit = {},
     onCloseViewer: () -> Unit,
     onRetry: () -> Unit,
     onReload: () -> Unit,
@@ -128,6 +133,8 @@ fun GalleryApp(
             onNoticeShown()
         }
     }
+    // Saved, because the system dialog that decides about it can outlive this activity.
+    var pendingExternalRemoval by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingRename by remember { mutableStateOf<Pair<MediaItem, String>?>(null) }
     var albumDialogVisible by remember { mutableStateOf(false) }
     var albumName by remember { mutableStateOf("") }
@@ -148,7 +155,10 @@ fun GalleryApp(
     ) { result ->
         val moveBatch = pendingMove
         pendingMove = null
+        val externalRemoval = pendingExternalRemoval
+        pendingExternalRemoval = null
         if (result.resultCode == android.app.Activity.RESULT_OK) {
+            externalRemoval?.let(onExternalRemoved)
             pendingRename?.let { (item, newName) ->
                 runCatching { MediaStoreOperations.rename(resolver, item, newName) }
                     .onFailure { message = context.getString(R.string.rename_failed) }
@@ -176,8 +186,17 @@ fun GalleryApp(
             message = context.getString(R.string.operation_cancelled)
         }
     }
-    val launchRequest: (PendingIntent) -> Unit = { pendingIntent ->
-        requestLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
+    // Every request of this launcher goes through here, because MediaStore may refuse to build any of them.
+    val launchRequest: (Int, () -> PendingIntent) -> Unit = { failure, request ->
+        try {
+            requestLauncher.launch(IntentSenderRequest.Builder(request().intentSender).build())
+        } catch (_: RuntimeException) {
+            // The answer to a later request must not finish this one.
+            pendingMove = null
+            pendingRename = null
+            pendingExternalRemoval = null
+            message = context.getString(failure)
+        }
     }
     val share: (List<MediaItem>) -> Unit = { selected ->
         if (selected.isNotEmpty()) {
@@ -186,16 +205,20 @@ fun GalleryApp(
     }
     val trash: (List<MediaItem>) -> Unit = { selected ->
         if (selected.isNotEmpty()) {
-            launchRequest(MediaStoreRequests.trash(resolver, selected, trashed = !selected.all { it.isTrashed }))
+            launchRequest(R.string.write_access_failed) {
+                MediaStoreRequests.trash(resolver, selected, trashed = !selected.all { it.isTrashed })
+            }
         }
     }
     val favorite: (List<MediaItem>) -> Unit = { selected ->
         if (selected.isNotEmpty()) {
-            launchRequest(MediaStoreRequests.favorite(resolver, selected, favorite = !selected.all { it.isFavorite }))
+            launchRequest(R.string.write_access_failed) {
+                MediaStoreRequests.favorite(resolver, selected, favorite = !selected.all { it.isFavorite })
+            }
         }
     }
     val delete: (List<MediaItem>) -> Unit = { selected ->
-        if (selected.isNotEmpty()) launchRequest(MediaStoreRequests.delete(resolver, selected))
+        if (selected.isNotEmpty()) launchRequest(R.string.write_access_failed) { MediaStoreRequests.delete(resolver, selected) }
     }
     val duplicate: (MediaItem) -> Unit = { item ->
         scope.launch {
@@ -232,18 +255,14 @@ fun GalleryApp(
     }
     val rename: (MediaItem, String) -> Unit = { item, newName ->
         pendingRename = item to newName
-        launchRequest(MediaStoreRequests.write(resolver, listOf(item)))
+        launchRequest(R.string.rename_failed) { MediaStoreRequests.write(resolver, listOf(item)) }
     }
     val transferToAlbum: (List<MediaItem>, AlbumTransferPlan, Boolean) -> Unit = { selected, plan, move ->
         if (selected.isNotEmpty()) {
             if (move) {
                 pendingRename = null
                 pendingMove = selected to plan
-                runCatching { launchRequest(MediaStoreRequests.write(resolver, selected)) }
-                    .onFailure {
-                        pendingMove = null
-                        message = context.getString(R.string.write_access_failed)
-                    }
+                launchRequest(R.string.write_access_failed) { MediaStoreRequests.write(resolver, selected) }
             } else {
                 scope.launch {
                     runCatching {
@@ -339,7 +358,7 @@ fun GalleryApp(
                 onClose = { peopleVisible = false },
                 onOpen = {
                     peopleVisible = false
-                    onOpen(it)
+                    onOpen(libraryRequest(it, timelineItems))
                 },
             )
             mapVisible -> MapScreen(
@@ -347,7 +366,7 @@ fun GalleryApp(
                 onClose = { mapVisible = false },
                 onOpen = {
                     mapVisible = false
-                    onOpen(it)
+                    onOpen(libraryRequest(it, timelineItems))
                 },
             )
             settingsVisible -> SettingsScreen(
@@ -381,38 +400,64 @@ fun GalleryApp(
                     onReload()
                 },
             )
-            // A viewer that was open when the process died is not reopened, so its saved page and video speed
-            // must not reach the next one. The key changes with the process and survives a rotation.
-            state.viewerItem != null -> key(viewerStateKey) {
-                MediaViewer(
-                    items = when (val opened = requireNotNull(state.viewerItem)) {
-                        in state.externalItems -> state.externalItems
-                        in trashItems -> trashItems
-                        in favoriteItems -> favoriteItems
-                        else -> (if (state.destination == GalleryDestination.Gallery || state.destination == GalleryDestination.Photos) timelineItems else items)
-                            .ifEmpty { listOf(opened) }
-                    },
-                    initialItem = requireNotNull(state.viewerItem),
-                    onClose = onCloseViewer,
-                    onShare = share,
-                    onFavorite = favorite,
-                    onPrivate = movePrivate,
-                    onTrash = trash,
-                    onDelete = delete,
-                    onEdit = { editingItem = it },
-                    onEditVideo = { videoEditingItem = it },
-                    onDuplicate = duplicate,
-                    onExportHdr = exportHdr,
-                    onRename = rename,
-                    onMessage = { message = it },
-                    slideshowSeconds = settings.slideshowSeconds,
-                    notes = notes,
-                    onSaveNote = { item, note ->
-                        notesStore.set(item.uri, note)
-                        notes = notesStore.all()
-                        message = if (note.isBlank()) context.getString(R.string.note_deleted) else context.getString(R.string.note_saved)
-                    },
-                )
+            state.viewerItem != null -> ViewerSavedState(owner = viewerStateKey) {
+                val opened = requireNotNull(state.viewerItem)
+                val viewerItems = when (val source = state.viewerSource) {
+                    ViewerSource.Timeline -> timelineItems
+                    ViewerSource.Library -> items
+                    ViewerSource.Favorites -> favoriteItems
+                    ViewerSource.Trash -> trashItems
+                    ViewerSource.External -> state.externalItems
+                    is ViewerSource.Album -> remember(items, source) {
+                        AlbumGrouper.group(items).firstOrNull { it.id == source.id }?.items.orEmpty()
+                    }
+                }
+                val expectExternalRemoval: (List<MediaItem>) -> Unit = {
+                    if (state.viewerSource == ViewerSource.External) pendingExternalRemoval = it.single().uri
+                }
+                // Another app can open something else over an open viewer, which is then a new one.
+                key(state.viewerSource, opened.uri) {
+                    MediaViewer(
+                        items = viewerItems,
+                        initialItem = opened,
+                        onClose = onCloseViewer,
+                        onShare = share,
+                        onFavorite = favorite,
+                        onPrivate = movePrivate,
+                        onTrash = {
+                            // Restoring does not take the item away.
+                            if (!it.single().isTrashed) expectExternalRemoval(it)
+                            trash(it)
+                        },
+                        onDelete = {
+                            expectExternalRemoval(it)
+                            delete(it)
+                        },
+                        // The editor takes the place of the viewer, which comes back on the item it is opened with.
+                        onEdit = {
+                            onOpen(ViewerRequest(it, state.viewerSource))
+                            editingItem = it
+                        },
+                        onEditVideo = {
+                            onOpen(ViewerRequest(it, state.viewerSource))
+                            videoEditingItem = it
+                        },
+                        onDuplicate = duplicate,
+                        onExportHdr = exportHdr,
+                        onRename = rename,
+                        onMessage = { message = it },
+                        slideshowSeconds = settings.slideshowSeconds,
+                        // What the library shows is always there. Another app may hand over anything.
+                        isInMediaStore = { state.viewerSource != ViewerSource.External || it.isInMediaStore },
+                        slideshowPaused = confirmingPrivate != null || vault.importing != null,
+                        notes = notes,
+                        onSaveNote = { item, note ->
+                            notesStore.set(item.uri, note)
+                            notes = notesStore.all()
+                            message = if (note.isBlank()) context.getString(R.string.note_deleted) else context.getString(R.string.note_saved)
+                        },
+                    )
+                }
             }
             else -> Row(modifier = Modifier.fillMaxSize()) {
                 GalleryRail(
@@ -590,6 +635,31 @@ fun GalleryApp(
     }
 }
 
+/**
+ * Opens an item of the whole library without swiping into hidden videos, unless it is one of them. Chosen once,
+ * when the item is opened, so the list does not change when that item leaves it.
+ */
+private fun libraryRequest(item: MediaItem, timelineItems: List<MediaItem>) = ViewerRequest(
+    item,
+    if (timelineItems.any { it.uri == item.uri }) ViewerSource.Timeline else ViewerSource.Library,
+)
+
+/**
+ * Keeps what [content] saves apart for each [owner], the process that saved it. A viewer that was open when the
+ * process died is not reopened, so its page and video speed must not reach the next one. They are dropped here:
+ * saved values that nobody reads would be carried into every later save.
+ */
+@Composable
+private fun ViewerSavedState(owner: String, content: @Composable () -> Unit) {
+    val holder = rememberSaveableStateHolder()
+    var savedOwner by rememberSaveable { mutableStateOf(owner) }
+    if (savedOwner != owner) {
+        holder.removeState(savedOwner)
+        savedOwner = owner
+    }
+    holder.SaveableStateProvider(owner, content)
+}
+
 @Composable
 private fun GalleryContent(
     state: GalleryUiState,
@@ -604,7 +674,7 @@ private fun GalleryContent(
     history: SearchHistory,
     onHistory: (SearchHistory) -> Unit,
     onSelection: (MediaSelection) -> Unit,
-    onOpen: (MediaItem) -> Unit,
+    onOpen: (ViewerRequest) -> Unit,
     onRetry: () -> Unit,
     onShare: (List<MediaItem>) -> Unit,
     onTrash: (List<MediaItem>) -> Unit,
@@ -638,7 +708,7 @@ private fun GalleryContent(
             history = history,
             onHistory = onHistory,
             onSelection = onSelection,
-            onOpen = onOpen,
+            onOpen = { onOpen(ViewerRequest(it, ViewerSource.Timeline)) },
             onRetry = onRetry,
             onShare = onShare,
             onTrash = onTrash,
@@ -678,7 +748,7 @@ private fun GalleryContent(
             onPeople = onPeople,
             onSettings = onSettings,
         )
-        GalleryDestination.Memories -> MemoriesScreen(items, onOpen, slideshowSeconds)
+        GalleryDestination.Memories -> MemoriesScreen(items, { onOpen(libraryRequest(it, timelineItems)) }, slideshowSeconds)
         GalleryDestination.Create -> CreateScreen(
             selectedItems = selectedItems,
             onEdit = onEdit,

@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +43,7 @@ import app.galeria.data.MediaItem
 import app.galeria.data.MediaSelection
 import app.galeria.data.SearchHistory
 
-private data class AlbumDetail(val name: String, val items: List<MediaItem>, val isTrash: Boolean = false)
+private data class AlbumDetail(val name: String, val source: ViewerSource, val hadItems: Boolean = true)
 
 @Composable
 internal fun AlbumsScreen(
@@ -52,7 +53,7 @@ internal fun AlbumsScreen(
     expanded: Boolean,
     selection: MediaSelection,
     onSelection: (MediaSelection) -> Unit,
-    onOpen: (MediaItem) -> Unit,
+    onOpen: (ViewerRequest) -> Unit,
     onRetry: () -> Unit,
     onShare: (List<MediaItem>) -> Unit,
     onTrash: (List<MediaItem>) -> Unit,
@@ -76,26 +77,36 @@ internal fun AlbumsScreen(
     val trashName = stringResource(R.string.album_trash)
     val albums = remember(items) { AlbumGrouper.group(items, unnamedAlbumName) }
     var opened by remember { mutableStateOf<AlbumDetail?>(null) }
-    if (opened != null) {
-        val detail = requireNotNull(opened)
+    val detail = opened
+    val detailItems = when (val source = detail?.source) {
+        ViewerSource.Favorites -> favoriteItems
+        ViewerSource.Trash -> trashItems
+        is ViewerSource.Album -> albums.firstOrNull { it.id == source.id }?.items.orEmpty()
+        else -> emptyList()
+    }
+    // An open album that loses its last item goes back to the albums. One that was already empty still opens.
+    val closed = detail == null || (detail.hadItems && detailItems.isEmpty())
+    // Dropped, not only hidden: it must not open again by itself when it has items again.
+    LaunchedEffect(closed) { if (closed) opened = null }
+    if (detail != null && !closed) {
         BackHandler { opened = null }
         Column {
-            if (detail.isTrash && detail.items.isNotEmpty()) {
+            if (detail.source == ViewerSource.Trash && detailItems.isNotEmpty()) {
                 TextButton(
-                    onClick = { onDelete(detail.items) },
+                    onClick = { onDelete(detailItems) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.empty_trash)) }
             }
             Box(modifier = Modifier.weight(1f)) {
                 TimelineScreen(
                     title = detail.name,
-                    items = detail.items,
+                    items = detailItems,
                     expanded = expanded,
                     selection = selection,
                     history = SearchHistory(),
                     onHistory = {},
                     onSelection = onSelection,
-                    onOpen = onOpen,
+                    onOpen = { onOpen(ViewerRequest(it, detail.source)) },
                     onRetry = onRetry,
                     onShare = onShare,
                     onTrash = onTrash,
@@ -125,7 +136,7 @@ internal fun AlbumsScreen(
                 title = favoritesName,
                 items = favoriteItems,
                 icon = GalleryIcons.Favorite,
-                onClick = { opened = AlbumDetail(favoritesName, favoriteItems) },
+                onClick = { opened = AlbumDetail(favoritesName, ViewerSource.Favorites, favoriteItems.isNotEmpty()) },
             )
         }
         item {
@@ -141,7 +152,7 @@ internal fun AlbumsScreen(
                 title = trashName,
                 items = trashItems,
                 icon = GalleryIcons.Delete,
-                onClick = { opened = AlbumDetail(trashName, trashItems, isTrash = true) },
+                onClick = { opened = AlbumDetail(trashName, ViewerSource.Trash, trashItems.isNotEmpty()) },
             )
         }
         if (albums.isEmpty()) {
@@ -151,7 +162,7 @@ internal fun AlbumsScreen(
         } else {
             items(albums, key = { it.id }) { album ->
                 Box {
-                    MediaGridCell(album.cover, onClick = { opened = AlbumDetail(album.name, album.items) })
+                    MediaGridCell(album.cover, onClick = { opened = AlbumDetail(album.name, ViewerSource.Album(album.id)) })
                     if (album.name in customAlbumNames) {
                         Row(modifier = Modifier.align(Alignment.TopStart).background(Color(0x88000000))) {
                             IconButton(onClick = { onRenameAlbum(album.name) }) {
