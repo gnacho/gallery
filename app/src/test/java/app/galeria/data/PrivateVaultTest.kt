@@ -10,7 +10,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.SyncFailedException
-import javax.crypto.spec.SecretKeySpec
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -36,8 +35,7 @@ class PrivateVaultTest {
         }))
         resolver.openOutputStream(source)!!.use { it.write(byteArrayOf(3, 1, 4, 1, 5)) }
         val item = MediaItem(1, source.toString(), "private.jpg", "image/jpeg", 1L)
-        val key = SecretKeySpec(ByteArray(32) { (31 - it).toByte() }, "AES")
-        val vault = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        val vault = TestVault.open(context)
 
         val entry = vault.importItem(item)
         assertEquals(1, vault.entries().size)
@@ -52,7 +50,7 @@ class PrivateVaultTest {
     @Test
     fun restoresAnItemOfSeveralChunks() {
         val clear = ByteArray(2 * 1024 * 1024 + 77) { (it * 31).toByte() }
-        val vault = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        val vault = TestVault.open(context)
         val entry = vault.importItem(sourceOf { ByteArrayInputStream(clear) })
 
         val restored = vault.restore(entry)
@@ -64,7 +62,7 @@ class PrivateVaultTest {
     @Test
     fun importFailsAndDeletesTheFileWhenTheIndexCannotBeSaved() {
         val index = VaultIndexStore(FailingCommitContext(context))
-        val vault = PrivateVault(context, VaultFileStore(context, key), index)
+        val vault = TestVault.open(context, index)
 
         val error = assertFailsWith<IOException> {
             vault.importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2)) })
@@ -78,7 +76,7 @@ class PrivateVaultTest {
     @Test
     fun failedImportClosesTheSourceAndLeavesNothing() {
         var closed = false
-        val vault = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        val vault = TestVault.open(context)
         val item = sourceOf {
             object : InputStream() {
                 override fun read(): Int = throw IOException("source lost")
@@ -96,9 +94,9 @@ class PrivateVaultTest {
     @Test
     fun failedRestoreKeepsTheEntryAndItsFile() {
         FakeMediaProvider.assumeFailingDevices()
-        val vault = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        val vault = TestVault.open(context)
         val entry = vault.importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2, 3)) })
-        val stored = File(context.filesDir, "vault/${entry.fileName}").readBytes()
+        val stored = File(context.filesDir, "vault2/${entry.fileName}").readBytes()
         for ((target, failure) in listOf(
             FakeMediaProvider.FullDisk to IOException::class,
             FakeMediaProvider.Unsyncable to SyncFailedException::class,
@@ -110,7 +108,7 @@ class PrivateVaultTest {
             assertEquals(listOf("open w", "delete"), media.events)
             assertTrue(media.rows.isEmpty())
             assertEquals(listOf(entry.fileName), vault.entries().map { it.fileName })
-            assertContentEquals(stored, File(context.filesDir, "vault/${entry.fileName}").readBytes())
+            assertContentEquals(stored, File(context.filesDir, "vault2/${entry.fileName}").readBytes())
         }
         assertFalse(isOpen(FakeMediaProvider.FullDisk))
     }
@@ -119,7 +117,7 @@ class PrivateVaultTest {
     fun restoreKeepsTheVaultCopyWhenTheLastSyncFails() {
         FakeMediaProvider.assumeFailingDevices()
         val entry = importThreeBytes()
-        val vault = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        val vault = TestVault.open(context)
         val target = File.createTempFile("target", ".jpg")
         FakeMediaProvider.install(target).readTarget = FakeMediaProvider.Unsyncable
 
@@ -133,7 +131,7 @@ class PrivateVaultTest {
     @Test
     fun restoreKeepsBothCopiesWhenTheIndexCannotBeSaved() {
         val failing = FailingCommitContext(context).apply { this.failing = false }
-        val vault = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(failing))
+        val vault = TestVault.open(context, VaultIndexStore(failing))
         val entry = vault.importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2, 3)) })
         failing.failing = true
 
@@ -149,7 +147,7 @@ class PrivateVaultTest {
         val total = 8L * 1024 * 1024
         var read = 0L
         var widestGap = 0L
-        val directory = File(context.filesDir, "vault")
+        val directory = File(context.filesDir, "vault2")
         val item = sourceOf {
             object : InputStream() {
                 override fun read(): Int = error("Bulk reads only")
@@ -163,7 +161,7 @@ class PrivateVaultTest {
             }
         }
 
-        PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context)).importItem(item)
+        TestVault.open(context).importItem(item)
 
         assertEquals(total, read)
         assertTrue(widestGap <= 2L * 1024 * 1024, "Buffered $widestGap bytes")
@@ -212,7 +210,7 @@ class PrivateVaultTest {
         shadowOf(resolver).registerInputStreamSupplier(MediaStore.setRequireOriginal(uri)) {
             throw UnsupportedOperationException("No original")
         }
-        val vault = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        val vault = TestVault.open(context)
 
         val error = assertFailsWith<UnsupportedOperationException> {
             vault.importItem(MediaItem(5, uri.toString(), "gps.jpg", "image/jpeg", 1L))
@@ -229,7 +227,7 @@ class PrivateVaultTest {
         val entry = importThreeBytes()
         assertTrue(fileOf(entry).renameTo(tempOf(entry)))
 
-        val reopened = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        val reopened = TestVault.open(context)
 
         assertContentEquals(byteArrayOf(1, 2, 3), reopened.openStream(entry).use { it.readBytes() })
         assertEquals(listOf(entry.fileName), vaultFiles())
@@ -244,13 +242,13 @@ class PrivateVaultTest {
         assertTrue(preferences.edit().putString("entries", document.dropLast(2)).commit())
 
         val index = VaultIndexStore(context)
-        PrivateVault(context, VaultFileStore(context, key), index)
+        TestVault.open(context, index)
         assertEquals(listOf(entry.fileName), vaultFiles())
 
         // Once overwritten, the damaged document still counts.
         assertTrue(index.replace(emptyList()))
         assertTrue(fileOf(entry).renameTo(tempOf(entry)))
-        PrivateVault(context, VaultFileStore(context, key), index)
+        TestVault.open(context, index)
         assertEquals(listOf(entry.fileName), vaultFiles())
     }
 
@@ -259,7 +257,7 @@ class PrivateVaultTest {
         val entry = importThreeBytes()
         tempOf(entry).writeBytes(byteArrayOf(9))
 
-        val reopened = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        val reopened = TestVault.open(context)
 
         assertEquals(listOf(entry.fileName), vaultFiles())
         assertContentEquals(byteArrayOf(1, 2, 3), reopened.openStream(entry).use { it.readBytes() })
@@ -268,7 +266,7 @@ class PrivateVaultTest {
     @Test
     fun rollbackKeepsTheFileWhenTheIndexCannotBeSaved() {
         val failing = FailingCommitContext(context).apply { this.failing = false }
-        val vault = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(failing))
+        val vault = TestVault.open(context, VaultIndexStore(failing))
         val entry = vault.importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2, 3)) })
         failing.failing = true
 
@@ -280,10 +278,9 @@ class PrivateVaultTest {
 
     private val context = RuntimeEnvironment.getApplication()
     private val resolver = context.contentResolver
-    private val key = SecretKeySpec(ByteArray(32) { (31 - it).toByte() }, "AES")
 
     private fun importThreeBytes(): VaultEntry =
-        PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        TestVault.open(context)
             .importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2, 3)) })
 
     private fun importedBytes(plain: () -> ByteArray, original: () -> ByteArray): ByteArray {
@@ -291,15 +288,15 @@ class PrivateVaultTest {
         shadowOf(resolver).registerInputStreamSupplier(MediaStore.setRequireOriginal(Uri.parse(item.uri))) {
             original().inputStream()
         }
-        val vault = PrivateVault(context, VaultFileStore(context, key), VaultIndexStore(context))
+        val vault = TestVault.open(context)
         return vault.openStream(vault.importItem(item)).use { it.readBytes() }
     }
 
-    private fun fileOf(entry: VaultEntry) = File(context.filesDir, "vault/${entry.fileName}")
+    private fun fileOf(entry: VaultEntry) = File(context.filesDir, "vault2/${entry.fileName}")
 
-    private fun tempOf(entry: VaultEntry) = File(context.filesDir, "vault/${entry.fileName}.tmp")
+    private fun tempOf(entry: VaultEntry) = File(context.filesDir, "vault2/${entry.fileName}.tmp")
 
-    private fun vaultFiles() = File(context.filesDir, "vault").list().orEmpty().toList()
+    private fun vaultFiles() = File(context.filesDir, "vault2").list().orEmpty().toList()
 
     private fun sourceOf(open: () -> InputStream): MediaItem {
         val uri = Uri.parse("content://incoming/source.jpg")

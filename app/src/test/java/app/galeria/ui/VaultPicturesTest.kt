@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.util.Size
 import androidx.media3.common.PlaybackException
 import app.galeria.data.VaultDamagedException
+import app.galeria.data.VaultEarlierVaultException
 import app.galeria.data.VaultReader
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -42,6 +43,7 @@ class VaultPicturesTest {
     @Test
     fun damagedAndUnreadableAreDifferent() {
         assertEquals(VaultFailure.Damaged, failureOf(vaultImage(100) { throw VaultDamagedException("bad tag") }))
+        assertEquals(VaultFailure.EarlierVault, failureOf(vaultImage(100) { throw VaultEarlierVaultException() }))
         assertEquals(VaultFailure.Unreadable, failureOf(vaultImage(100) { throw IOException("Keystore busy") }))
         assertEquals(VaultFailure.Unreadable, failureOf(vaultImage(100) { throw OutOfMemoryError() }))
         assertEquals(VaultFailure.Unsupported, failureOf(vaultImage(100) { BytesReader(ByteArray(300) { 7 }) }))

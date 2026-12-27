@@ -322,18 +322,42 @@ fun GalleryApp(
     }
 
     val openPrivate: () -> Unit = {
-        val activity = context as? Activity
         if (!keyguard.isDeviceSecure) {
             message = context.getString(R.string.vault_lock_required)
-        } else if (activity == null) {
-            message = context.getString(R.string.auth_open_failed)
         } else {
+            vault.requestUnlock()
+        }
+    }
+    LaunchedEffect(vault.gate, lifecycle) {
+        if (vault.gate !is VaultGate.Prompt) return@LaunchedEffect
+        lifecycle.withResumed {
+            val prompt = vault.takePrompt() ?: return@withResumed
+            val activity = context as? Activity
+            if (activity == null) {
+                message = context.getString(R.string.auth_open_failed)
+                vault.promptFailed(prompt)
+                return@withResumed
+            }
             vaultAuthentication?.cancel()
-            vaultAuthentication = VaultAuthenticator(activity).authenticate(
-                onSuccess = { vault.unlock() },
-                onError = { message = context.getString(R.string.vault_unlock_failed, it) },
+            vaultAuthentication = prompt.cancellation
+            VaultAuthenticator(activity).authenticate(
+                prompt.cipher,
+                prompt.cancellation,
+                // Never opens behind another app: if the activity is stopped, once it is back.
+                onSuccess = {
+                    scope.launch { lifecycle.withResumed { vault.promptSucceeded(prompt) } }
+                        .invokeOnCompletion { error -> if (error != null) vault.promptFailed(prompt) }
+                },
+                onError = { reason ->
+                    if (reason != null) message = context.getString(R.string.vault_unlock_failed, reason)
+                    vault.promptFailed(prompt)
+                },
             )
         }
+    }
+
+    LaunchedEffect(vault.askOnReturn, lifecycle) {
+        if (vault.askOnReturn) lifecycle.withResumed { vault.returned() }
     }
 
     val updateOrganizer: (LibraryOrganizer) -> Unit = {
@@ -342,7 +366,7 @@ fun GalleryApp(
     }
 
     // Before the content, so that the window is already secure when the vault is first drawn.
-    SecureWindow(vault.unlocked)
+    SecureWindow(vault.unlocked || vault.gate != null)
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -626,6 +650,7 @@ fun GalleryApp(
             )
         }
         VaultImportDialog(vault)
+        VaultGateDialog(vault)
         message?.let {
             Snackbar(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(20.dp),

@@ -29,9 +29,9 @@ import org.robolectric.annotation.Config
 class VaultFileStoreTest {
     private val context = RuntimeEnvironment.getApplication()
     private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
-    private val store = VaultFileStore(context, key)
+    private val store = VaultFileStore(context, { key })
     private val item = MediaItem(9, "content://media/9", "secreto.jpg", "image/jpeg", 1L)
-    private val directory = File(context.filesDir, "vault")
+    private val directory = File(context.filesDir, "vault2")
 
     @Test
     fun storesOnlyCipherTextAndReadsTheOriginalBytes() {
@@ -39,7 +39,7 @@ class VaultFileStoreTest {
 
         val entry = store.write(item, clear.inputStream())
 
-        assertEquals(VaultFormat.Chunked, entry.format)
+        assertEquals(VaultFormat.Sealed, entry.format)
         assertArrayEquals(clear, readAll(entry))
         assertFalse(fileOf(entry).readBytes().toList().windowed(clear.size).any { it == clear.toList() })
         assertTrue(store.delete(entry))
@@ -54,7 +54,7 @@ class VaultFileStoreTest {
 
             assertArrayEquals("size $size", clear, readAll(entry))
             store.openReader(entry).use { assertEquals(size.toLong(), it.length) }
-            assertEquals(28L + size + 28L * chunks, fileOf(entry).length())
+            assertEquals(428L + size + 28L * chunks, fileOf(entry).length())
         }
     }
 
@@ -176,8 +176,8 @@ class VaultFileStoreTest {
 
     @Test
     fun chunkPresentedAsALegacyFileFails() {
-        val entry = store.write(item, bytes(100).inputStream())
-        alter(entry) { it.copyOfRange(chunkStart(0), it.size) }
+        val entry = chunked(bytes(100))
+        alter(entry) { it.copyOfRange(chunkStart(0, header = 28), it.size) }
 
         assertUnauthentic { store.openReader(VaultEntry(item, entry.fileName, 1L, VaultFormat.Legacy)) }
     }
@@ -199,7 +199,7 @@ class VaultFileStoreTest {
     @Test
     fun fileRenamedToAnotherIdFailsToOpen() {
         val entry = store.write(item, bytes(10).inputStream())
-        val other = VaultEntry(item, UUID.randomUUID().toString(), 1L, VaultFormat.Chunked)
+        val other = VaultEntry(item, UUID.randomUUID().toString(), 1L, VaultFormat.Sealed)
         assertTrue(fileOf(entry).renameTo(fileOf(other)))
 
         val error = assertThrows(VaultDamagedException::class.java) { store.openReader(other) }
@@ -230,25 +230,88 @@ class VaultFileStoreTest {
 
     @Test
     fun rejectsHeadersAndSizesTheFormatCannotExplain() {
-        val alterations = listOf<Triple<String, String, (ByteArray) -> ByteArray>>(
-            Triple("magic", "Not a chunked vault file") { it.flip(0) },
-            Triple("version", "Unsupported vault file version") { it.apply { ByteBuffer.wrap(this).putInt(4, 2) } },
-            Triple("huge chunk size", "Unsupported vault chunk size") { it.apply { ByteBuffer.wrap(this).putInt(8, Int.MAX_VALUE) } },
-            Triple("file id", "Vault file belongs to another entry") { it.flip(12) },
-            Triple("header only", "Vault file is too short") { it.copyOf(28) },
-            Triple("no room for a tag", "Vault file is too short") { it.copyOf(28 + 27) },
-            Triple("empty file", "Vault file is too short") { ByteArray(0) },
-            Triple("empty extra chunk", "Vault file size does not match its format") { it + ByteArray(28) },
-            Triple("stray byte", "Vault file size does not match its format") { it + 1 },
-        )
-        for ((name, message, change) in alterations) {
-            val entry = store.write(item, bytes(Chunk).inputStream())
-            alter(entry, change)
+        for ((version, header) in listOf(1 to 28, 2 to 428)) {
+            val alterations = listOf<Triple<String, String, (ByteArray) -> ByteArray>>(
+                Triple("magic", "Not a chunked vault file") { it.flip(0) },
+                Triple("version", "Unsupported vault file version") { it.apply { ByteBuffer.wrap(this).putInt(4, 3 - version) } },
+                Triple("huge chunk size", "Unsupported vault chunk size") { it.apply { ByteBuffer.wrap(this).putInt(8, Int.MAX_VALUE) } },
+                Triple("file id", "Vault file belongs to another entry") { it.flip(12) },
+                Triple("header only", "Vault file is too short") { it.copyOf(header) },
+                Triple("no room for a tag", "Vault file is too short") { it.copyOf(header + 27) },
+                Triple("empty file", "Vault file is too short") { ByteArray(0) },
+                Triple("empty extra chunk", "Vault file size does not match its format") { it + ByteArray(28) },
+                Triple("stray byte", "Vault file size does not match its format") { it + 1 },
+            )
+            for ((name, message, change) in alterations) {
+                val entry = if (version == 1) chunked(bytes(Chunk)) else store.write(item, bytes(Chunk).inputStream())
+                alter(entry, change)
 
-            val error = assertThrows(name, VaultDamagedException::class.java) { store.openReader(entry) }
-            assertEquals(name, message, error.message)
-            assertFalse("$name leaves the file open", isOpen(fileOf(entry)))
+                val error = assertThrows(name, VaultDamagedException::class.java) { store.openReader(entry) }
+                assertEquals("$name in version $version", message, error.message)
+                assertFalse("$name leaves the file open", isOpen(fileOf(entry)))
+            }
         }
+    }
+
+    @Test
+    fun alteredVaultIdOrFileKeyFailsToOpen() {
+        for ((index, message) in listOf(28 to "Vault file belongs to another vault", 44 to "Vault file failed authentication", 427 to "Vault file failed authentication")) {
+            val entry = store.write(item, bytes(10).inputStream())
+            alter(entry) { it.flip(index) }
+
+            assertEquals(message, assertThrows(VaultDamagedException::class.java) { store.openReader(entry) }.message)
+            assertFalse(isOpen(fileOf(entry)))
+        }
+    }
+
+    @Test
+    fun sealedFilesNeedTheSessionAndOldOnesTheirKey() {
+        val sealed = store.write(item, bytes(10).inputStream())
+        val old = chunked(bytes(20))
+        val withoutOldKey = VaultFileStore(context, { null })
+
+        assertEquals("Vault is locked", assertThrows(IOException::class.java) { store.openReader(sealed, null) }.message)
+        assertArrayEquals(bytes(10), withoutOldKey.openStream(sealed).use { it.readBytes() })
+        store.openReader(old, null).use { assertEquals(20, it.length) }
+        for (entry in listOf(old, legacy(LegacyVaultFixture))) {
+            val error = assertThrows(IOException::class.java) { withoutOldKey.openReader(entry) }
+            // Not damage: it must not be reported as lost.
+            assertEquals(VaultOldKeyMissingException::class.java, error.javaClass)
+        }
+    }
+
+    /** Rebuilds a file from its documented layout, with nothing from VaultCodec. */
+    @Test
+    fun sealedFilesFollowTheirDocumentedLayout() {
+        val clear = bytes(Chunk + 5)
+        val entry = store.write(item, clear.inputStream())
+        val file = ByteBuffer.wrap(fileOf(entry).readBytes())
+
+        assertEquals(0x47564C54, file.getInt())
+        assertEquals(2, file.getInt())
+        assertEquals(Chunk, file.getInt())
+        assertEquals(entry.fileName, UUID(file.getLong(), file.getLong()).toString())
+        assertEquals(TestVault.file.vaultId, UUID(file.getLong(), file.getLong()))
+        val fileKey = TestVault.session.fileKey(ByteArray(384).also(file::get))
+        val header = file.array().copyOf(428)
+        val opened = (0..1).map { index ->
+            val chunk = file.array().copyOfRange(chunkStart(index), minOf(file.limit(), chunkStart(index + 1)))
+            Cipher.getInstance("AES/GCM/NoPadding").run {
+                init(Cipher.DECRYPT_MODE, fileKey, GCMParameterSpec(128, chunk, 0, 12))
+                updateAAD(header + ByteArray(7) + index.toByte() + index.toByte())
+                doFinal(chunk, 12, chunk.size - 12)
+            }
+        }
+        assertArrayEquals(clear, opened[0] + opened[1])
+    }
+
+    @Test
+    fun everyFileHasItsOwnKey() {
+        val keys = List(2) { store.write(item, bytes(10).inputStream()) }.map { entry ->
+            TestVault.session.fileKey(fileOf(entry).readBytes().copyOfRange(44, 428)).encoded.toList()
+        }
+
+        assertEquals(2, keys.toSet().size)
     }
 
     @Test
@@ -266,13 +329,19 @@ class VaultFileStoreTest {
         assertEquals(emptyList<String>(), directory.list().orEmpty().toList())
     }
 
+    @OptIn(ExperimentalStdlibApi::class)
     @Test
     fun closingTwiceIsHarmlessAndReadingAfterCloseFails() {
         val chunked = store.write(item, bytes(10).inputStream())
-        for (entry in listOf(chunked, legacy(LegacyVaultFixture))) {
+        val versionOne = VaultEntry(item, ChunkedVaultFixtureName, 1L, VaultFormat.Chunked)
+        fileOf(versionOne).run {
+            parentFile!!.mkdirs()
+            writeBytes(ChunkedVaultFixture.hexToByteArray())
+        }
+        for (entry in listOf(chunked, versionOne, legacy(LegacyVaultFixture))) {
             val reader = store.openReader(entry)
             assertEquals(1, reader.readAt(0, ByteArray(1), 0, 1))
-            assertEquals(entry.format == VaultFormat.Chunked, isOpen(fileOf(entry)))
+            assertEquals(entry.format != VaultFormat.Legacy, isOpen(fileOf(entry)))
 
             reader.close()
             reader.close()
@@ -308,7 +377,7 @@ class VaultFileStoreTest {
     @Test
     fun readsVersionOneFilesFromTheirFirstRelease() {
         val entry = VaultEntry(item, ChunkedVaultFixtureName, 1L, VaultFormat.Chunked)
-        directory.mkdirs()
+        fileOf(entry).parentFile!!.mkdirs()
 
         fileOf(entry).writeBytes(ChunkedEmptyVaultFixture.hexToByteArray())
         assertEquals(0, readAll(entry).size)
@@ -331,7 +400,7 @@ class VaultFileStoreTest {
         }
         assertEquals(TwoChunkVaultFixtureSha256, MessageDigest.getInstance("SHA-256").digest(file).toHexString())
         val entry = VaultEntry(item, ChunkedVaultFixtureName, 1L, VaultFormat.Chunked)
-        directory.mkdirs()
+        fileOf(entry).parentFile!!.mkdirs()
         fileOf(entry).writeBytes(file)
 
         assertArrayEquals(clear, readAll(entry))
@@ -339,9 +408,16 @@ class VaultFileStoreTest {
 
     @Test
     fun entryAndFileFormatMismatchFails() {
-        val chunked = store.write(item, bytes(10).inputStream())
+        val chunked = chunked(bytes(10))
         val old = legacy(LegacyVaultFixture)
+        val sealed = store.write(item, bytes(10).inputStream())
+        val sealedAsChunked = VaultEntry(item, sealed.fileName, 1L, VaultFormat.Chunked)
+        fileOf(sealed).copyTo(fileOf(sealedAsChunked))
+        val chunkedAsSealed = VaultEntry(item, chunked.fileName, 1L, VaultFormat.Sealed)
+        fileOf(chunked).copyTo(fileOf(chunkedAsSealed))
 
+        assertThrows(VaultDamagedException::class.java) { readAll(sealedAsChunked) }
+        assertThrows(VaultDamagedException::class.java) { readAll(chunkedAsSealed) }
         assertThrows(VaultDamagedException::class.java) {
             readAll(VaultEntry(item, chunked.fileName, 1L, VaultFormat.Legacy))
         }
@@ -375,7 +451,7 @@ class VaultFileStoreTest {
             override fun read(): Int = good.read()
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                 // A second store, as after an activity recreation, must not sweep the write in progress.
-                VaultFileStore(context, key).recoverTemps { false }
+                VaultFileStore(context, { key }).recoverTemps { false }
                 seen += directory.list().orEmpty()
                 return good.read(buffer, offset, length)
             }
@@ -386,6 +462,19 @@ class VaultFileStoreTest {
         assertTrue(seen.isNotEmpty())
         assertTrue(seen.all { it.endsWith(".tmp") })
         assertEquals(listOf(entry.fileName), directory.list().orEmpty().toList())
+    }
+
+    @Test
+    fun unfinishedMigrationIsNotTakenForACompleteFile() {
+        val old = chunked(bytes(10))
+        directory.mkdirs()
+        val temp = File(directory, old.fileName + ".tmp").apply { writeBytes(bytes(5)) }
+
+        store.recoverTemps { it == old.fileName }
+
+        assertFalse(temp.exists())
+        assertFalse(File(directory, old.fileName).exists())
+        assertTrue(fileOf(old).exists())
     }
 
     @Test
@@ -400,7 +489,7 @@ class VaultFileStoreTest {
 
     private fun readAll(entry: VaultEntry): ByteArray = store.openStream(entry).use { it.readBytes() }
 
-    private fun fileOf(entry: VaultEntry) = File(directory, entry.fileName)
+    private fun fileOf(entry: VaultEntry) = File(context.filesDir, "${entry.format.folder}/${entry.fileName}")
 
     private fun alter(entry: VaultEntry, change: (ByteArray) -> ByteArray) =
         fileOf(entry).writeBytes(change(fileOf(entry).readBytes()))
@@ -409,13 +498,21 @@ class VaultFileStoreTest {
 
     private fun bytes(size: Int): ByteArray = Random(size).nextBytes(size)
 
-    private fun chunkStart(index: Int): Int = 28 + index * (Chunk + 28)
+    private fun chunkStart(index: Int, header: Int = 428): Int = header + index * (Chunk + 28)
 
     @OptIn(ExperimentalStdlibApi::class)
     private fun legacy(hex: String): VaultEntry {
-        directory.mkdirs()
         val entry = VaultEntry(item, UUID(0, hex.length.toLong()).toString(), 1L, VaultFormat.Legacy)
+        fileOf(entry).parentFile!!.mkdirs()
         fileOf(entry).writeBytes(hex.hexToByteArray())
+        return entry
+    }
+
+    private fun chunked(clear: ByteArray): VaultEntry {
+        val id = UUID.randomUUID()
+        val entry = VaultEntry(item, id.toString(), 1L, VaultFormat.Chunked)
+        fileOf(entry).parentFile!!.mkdirs()
+        fileOf(entry).outputStream().use { VaultCodec().encrypt(clear.inputStream(), it, key, id) }
         return entry
     }
 

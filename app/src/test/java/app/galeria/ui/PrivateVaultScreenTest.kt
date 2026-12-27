@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,6 +44,7 @@ import app.galeria.ui.VaultTestSupport.files
 import app.galeria.ui.VaultTestSupport.item
 import app.galeria.ui.VaultTestSupport.openVault
 import app.galeria.ui.VaultTestSupport.stored
+import app.galeria.ui.VaultTestSupport.storedInAnEarlierVault
 import app.galeria.ui.VaultTestSupport.viewModel
 import app.galeria.ui.VaultTestSupport.waitUntil
 import java.io.InputStream
@@ -254,6 +256,42 @@ class PrivateVaultScreenTest {
     }
 
     @Test
+    fun anItemOfAnEarlierVaultSaysSoAndCanOnlyBeDeleted() {
+        val entry = storedInAnEarlierVault("a.jpg")
+        val model = show()
+        unlock(model)
+        waitForText(EarlierVault)
+        composeRule.onNodeWithText("a.jpg").assertExists()
+        composeRule.onNodeWithText("Restaurar").assertDoesNotExist()
+
+        composeRule.runOnUiThread { model.openPreview(entry) }
+        waitForText(EarlierVault)
+        composeRule.onNodeWithText("Restaurar").assertDoesNotExist()
+        composeRule.onNodeWithText("Reintentar").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("Cerrar").performClick()
+        composeRule.onNodeWithText("Borrar").performClick()
+        composeRule.onNodeWithText("Borrar definitivamente").assertExists()
+        assertEquals(setOf(entry.fileName), files())
+        composeRule.onAllNodesWithText("Borrar").onLast().performClick()
+        waitUntilIdleAnd { files().isEmpty() }
+    }
+
+    @Test
+    fun aVideoOfAnEarlierVaultSaysSoAndIsNotRestored() {
+        val entry = storedInAnEarlierVault("a.mp4", "video/mp4")
+        val model = show()
+        unlock(model)
+        waitForText(EarlierVault)
+        composeRule.onNodeWithText("Restaurar").assertDoesNotExist()
+
+        composeRule.runOnUiThread { model.openPreview(entry) }
+
+        waitForText(EarlierVault)
+        composeRule.onNodeWithText("Restaurar").assertDoesNotExist()
+    }
+
+    @Test
     fun listThatCannotBeReadOffersARetry() {
         stored("a.jpg")
         var broken = true
@@ -425,6 +463,7 @@ class PrivateVaultScreenTest {
     }
 
     private companion object {
+        const val EarlierVault = "Es de un cofre anterior. Esta app ya no puede abrirlo"
         const val Warning = "La app no tiene permiso para leer la ubicación. " +
             "Si mueves estos elementos al cofre, perderán sus datos de ubicación para siempre."
     }

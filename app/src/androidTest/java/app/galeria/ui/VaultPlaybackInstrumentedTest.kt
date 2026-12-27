@@ -19,8 +19,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.galeria.data.InstrumentedVault
 import app.galeria.data.MediaItem
-import app.galeria.data.PrivateVault
 import app.galeria.data.VaultEntry
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -38,17 +38,18 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Vault videos with the real Keystore. Touches neither MediaStore nor its permissions. */
+/** Vault videos with the ciphers of the device. Touches neither MediaStore nor its permissions. */
 @OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
 class VaultPlaybackInstrumentedTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val file = File(context.cacheDir, "vault-playback-test.mp4")
-    private val vault = PrivateVault(context)
+    private val testVault = InstrumentedVault()
+    private val vault = testVault.vault
     private var stored: VaultEntry? = null
     private val entry get() = requireNotNull(stored)
-    private val playback = VaultPlayback { vault.openReader(entry) }
+    private val playback = VaultPlayback { vault.openReader(entry, testVault.session) }
     private var player: ExoPlayer? = null
     private var texture: SurfaceTexture? = null
     private var surface: Surface? = null
@@ -69,6 +70,7 @@ class VaultPlaybackInstrumentedTest {
         }
         playback.close()
         stored?.let(vault::rollback)
+        testVault.delete()
         file.delete()
     }
 
@@ -85,7 +87,7 @@ class VaultPlaybackInstrumentedTest {
     @Test
     fun logsTheCostOfEachChunk() {
         val buffer = ByteArray(Chunk)
-        vault.openReader(entry).use { reader ->
+        vault.openReader(entry, testVault.session).use { reader ->
             val chunks = ((reader.length + Chunk - 1) / Chunk).toInt()
             val millis = (0 until chunks).map { chunk ->
                 val start = System.nanoTime()
@@ -138,7 +140,7 @@ class VaultPlaybackInstrumentedTest {
 
     @Test
     fun thumbnailComesFromAFrame() {
-        val picture = vaultThumbnail(isVideo = true) { vault.openReader(entry) }
+        val picture = vaultThumbnail(isVideo = true) { vault.openReader(entry, testVault.session) }
 
         val bitmap = requireNotNull(assertIs<VaultPicture.Ready>(picture).bitmap)
         assertEquals(Width.toFloat() / Height, bitmap.width.toFloat() / bitmap.height, 0.05f)
