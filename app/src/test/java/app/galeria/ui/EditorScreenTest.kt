@@ -94,6 +94,44 @@ class EditorScreenTest {
     }
 
     @Test
+    fun liftingTheFingerAfterTheMagnifierIsShownSavesTheStroke() {
+        show()
+        click("Dibujar")
+        val preview = composeRule.onNodeWithContentDescription("Vista previa editada")
+        preview.performTouchInput {
+            down(percentOffset(0.3f, 0.3f))
+            moveTo(percentOffset(0.5f, 0.5f))
+        }
+        composeRule.waitForIdle()
+        preview.performTouchInput { up() }
+        composeRule.waitForIdle()
+        save()
+
+        assertEquals(1, saves.single().second.drawings.size)
+    }
+
+    @Test
+    fun aStrokeSurvivesAPreviewThatArrivesWhileItIsDrawn() {
+        show()
+        click("Dibujar")
+        val preview = composeRule.onNodeWithContentDescription("Vista previa editada")
+        preview.performTouchInput {
+            down(percentOffset(0.3f, 0.3f))
+            moveTo(percentOffset(0.5f, 0.5f))
+        }
+        click("Monocromo")
+        settle()
+        preview.performTouchInput {
+            moveTo(percentOffset(0.7f, 0.7f))
+            up()
+        }
+        composeRule.waitForIdle()
+        save()
+
+        assertEquals(1, saves.single().second.drawings.size)
+    }
+
+    @Test
     fun aSaveFinishingAfterTheItemChangedIsStillReported() {
         saveWhileTheItemChanges()
 
@@ -179,8 +217,14 @@ class EditorScreenTest {
     private fun drag() {
         composeRule.onNodeWithContentDescription("Vista previa editada")
             .performTouchInput { swipe(percentOffset(0.3f, 0.3f), percentOffset(0.7f, 0.7f)) }
-        // The stroke renders the preview again, off the test clock, and a gesture under way when it arrives
-        // is lost. Nothing tells that it has arrived, so give it time before the next one.
+        settle()
+    }
+
+    /**
+     * A change renders the preview again, off the test clock, and nothing tells that it has arrived,
+     * so give it time.
+     */
+    private fun settle() {
         repeat(50) {
             composeRule.waitForIdle()
             Thread.sleep(10)

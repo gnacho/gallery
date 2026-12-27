@@ -79,6 +79,17 @@ class ViewerFollowsItemTest {
     }
 
     @Test
+    fun theViewerSaysWhetherItsItemIsAFavorite() {
+        show(*photos.toTypedArray())
+        composeRule.onNodeWithContentDescription("Quitar de favoritos").assertDoesNotExist()
+
+        composeRule.runOnUiThread { items = items.map { it.copy(isFavorite = true) } }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Quitar de favoritos").assertExists()
+    }
+
+    @Test
     fun itemStaysWhenAnotherIsInsertedBeforeIt() {
         show(photos[1], photos[2], photos[3])
         swipeTo(photos[2])

@@ -141,6 +141,7 @@
     <string name="end_compare">End comparison</string>
     <string name="details">Details</string>
     <string name="favorite">Favorite</string>
+    <string name="remove_favorite">Remove from favorites</string>
     <string name="trim">Trim</string>
     <string name="restore">Restore</string>
     <string name="stop_slideshow">Stop slideshow</string>
