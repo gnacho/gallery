@@ -3,15 +3,15 @@ package app.galeria.ui
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
-import android.os.CancellationSignal
 import android.content.Intent
 import android.net.Uri
+import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.animation.Crossfade
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -81,6 +82,7 @@ import app.galeria.data.UltraHdrExport
 import app.galeria.data.VaultAuthenticator
 import app.galeria.data.isInMediaStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -129,6 +131,12 @@ fun GalleryApp(
         if (requestedEditor != null) editingItem = requestedEditor
     }
     var message by remember { mutableStateOf<String?>(null) }
+    // The message, if it only confirms that something was done: it goes away on its own.
+    var confirmation by remember { mutableStateOf<String?>(null) }
+    val confirm: (String) -> Unit = {
+        message = it
+        confirmation = it
+    }
     LaunchedEffect(notice) {
         if (notice != null) {
             message = notice
@@ -174,18 +182,18 @@ fun GalleryApp(
                         }
                     }.onSuccess { changed ->
                         selection = selection.clear()
-                        message = resources.getQuantityString(R.plurals.moved_to_album, changed, changed, moveBatch.second.albumName.trim())
+                        confirm(resources.getQuantityString(R.plurals.moved_to_album, changed, changed, moveBatch.second.albumName.trim()))
                         onReload()
                     }.onFailure { message = context.getString(R.string.move_failed) }
                 }
             } else {
                 selection = selection.clear()
-                message = context.getString(R.string.operation_confirmed)
+                confirm(context.getString(R.string.operation_confirmed))
                 onReload()
             }
         } else {
             pendingRename = null
-            message = context.getString(R.string.operation_cancelled)
+            confirm(context.getString(R.string.operation_cancelled))
         }
     }
     // Every request of this launcher goes through here, because MediaStore may refuse to build any of them.
@@ -226,7 +234,7 @@ fun GalleryApp(
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { MediaStoreOperations.duplicate(resolver, item) } }
                 .onSuccess {
-                    message = context.getString(R.string.copy_created)
+                    confirm(context.getString(R.string.copy_created))
                     onReload()
                 }
                 .onFailure { message = context.getString(R.string.duplicate_failed) }
@@ -247,7 +255,7 @@ fun GalleryApp(
                         )
                     }
                 }.onSuccess {
-                    message = context.getString(R.string.hdr_saved)
+                    confirm(context.getString(R.string.hdr_saved))
                     onReload()
                 }.onFailure {
                     message = context.getString(R.string.hdr_export_failed)
@@ -271,7 +279,7 @@ fun GalleryApp(
                         withContext(Dispatchers.IO) { selected.forEach { MediaStoreOperations.copyToAlbum(resolver, it, plan) } }
                     }.onSuccess {
                         selection = selection.clear()
-                        message = context.getString(R.string.copied_to_album, plan.albumName.trim())
+                        confirm(context.getString(R.string.copied_to_album, plan.albumName.trim()))
                         onReload()
                     }.onFailure { message = context.getString(R.string.copy_failed) }
                 }
@@ -292,7 +300,7 @@ fun GalleryApp(
         // The vault reports a cancellation itself, once rolled back.
         if (confirmed) {
             selection = selection.clear()
-            message = context.getString(R.string.moved_to_private)
+            confirm(context.getString(R.string.moved_to_private))
             onCloseViewer()
             onReload()
         }
@@ -320,6 +328,7 @@ fun GalleryApp(
     LaunchedEffect(vault.event) {
         val event = vault.event ?: return@LaunchedEffect
         message = context.getString(event.message)
+        if (event.message in VaultConfirmations) confirmation = message
         if (event.message in FailedAttempts) failedAttempt = message
         if (event.reload) onReload()
         vault.eventShown()
@@ -420,7 +429,7 @@ fun GalleryApp(
                 onSaved = {
                     videoEditingItem = null
                     selection = selection.clear()
-                    message = context.getString(R.string.trim_saved)
+                    confirm(context.getString(R.string.trim_saved))
                     onReload()
                 },
             )
@@ -439,14 +448,14 @@ fun GalleryApp(
                         editingItem = null
                         onRequestedEditorClosed()
                         selection = selection.clear()
-                        message = context.getString(R.string.edit_copy_saved)
+                        confirm(context.getString(R.string.edit_copy_saved))
                         onReload()
                     },
                     isReplaced = { currentRequestedEditor()?.let { it.uri != edited.uri } == true },
                     // Another item is being edited by now: report, and leave its editor alone.
                     onSavedInBackground = { error ->
                         if (error == null) {
-                            message = context.getString(R.string.edit_copy_saved)
+                            confirm(context.getString(R.string.edit_copy_saved))
                             onReload()
                         } else {
                             message = error.message ?: context.getString(R.string.save_failed)
@@ -508,7 +517,7 @@ fun GalleryApp(
                         onSaveNote = { item, note ->
                             notesStore.set(item.uri, note)
                             notes = notesStore.all()
-                            message = if (note.isBlank()) context.getString(R.string.note_deleted) else context.getString(R.string.note_saved)
+                            confirm(context.getString(if (note.isBlank()) R.string.note_deleted else R.string.note_saved))
                         },
                     )
                 }
@@ -569,7 +578,12 @@ fun GalleryApp(
                             onEdit = { editingItem = it },
                             onEditVideo = { videoEditingItem = it },
                             onReload = onReload,
-                            onMessage = { message = it },
+                            onMessage = {
+                                // Collage and video come from the same callback as their failures.
+                                val saved = it == context.getString(R.string.collage_saved) ||
+                                    it == context.getString(R.string.video_saved)
+                                if (saved) confirm(it) else message = it
+                            },
                             slideshowSeconds = settings.slideshowSeconds,
                             onHideAlbum = { updateOrganizer(organizer.toggleHidden(it)) },
                             customAlbumNames = organizer.customAlbums.values.toSet(),
@@ -643,7 +657,7 @@ fun GalleryApp(
                             albumName = ""
                             renamingAlbum = null
                             albumDialogVisible = false
-                            message = context.getString(R.string.album_updated)
+                            confirm(context.getString(R.string.album_updated))
                         },
                     ) { Text(stringResource(if (renamingAlbum == null) R.string.create else R.string.save)) }
                 },
@@ -659,7 +673,7 @@ fun GalleryApp(
                     TextButton(onClick = {
                         updateOrganizer(organizer.deleteAlbum(album))
                         albumPendingDeletion = null
-                        message = context.getString(R.string.album_deleted)
+                        confirm(context.getString(R.string.album_deleted))
                     }) { Text(stringResource(R.string.delete)) }
                 },
                 dismissButton = { TextButton(onClick = { albumPendingDeletion = null }) { Text(stringResource(R.string.cancel)) } },
@@ -682,13 +696,40 @@ fun GalleryApp(
         VaultImportDialog(vault)
         VaultGateDialog(vault)
         message?.let {
-            Snackbar(
+            MessageBar(
+                message = it,
+                fades = it == confirmation,
+                onDismiss = { message = null },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(20.dp),
-                dismissAction = { TextButton(onClick = { message = null }) { Text(stringResource(R.string.close)) } },
-            ) { Text(it) }
+            )
         }
     }
 }
+
+/** A message at the bottom. One that fades goes away on its own, the rest wait to be closed. */
+@Composable
+internal fun MessageBar(message: String, fades: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val accessibility = LocalAccessibilityManager.current
+    if (fades) {
+        LaunchedEffect(message) {
+            // Longer, or for good, for whoever asked Android for more time to read.
+            delay(
+                accessibility?.calculateRecommendedTimeoutMillis(
+                    MESSAGE_MILLIS, containsText = true, containsControls = true,
+                ) ?: MESSAGE_MILLIS,
+            )
+            onDismiss()
+        }
+    }
+    Snackbar(
+        modifier = modifier,
+        dismissAction = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    ) { Text(message) }
+}
+
+private const val MESSAGE_MILLIS = 4_000L
+
+private val VaultConfirmations = setOf(R.string.vault_item_deleted, R.string.vault_code_replaced)
 
 private val FailedAttempts = setOf(
     R.string.vault_lock_required,

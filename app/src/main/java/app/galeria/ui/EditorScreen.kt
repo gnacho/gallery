@@ -182,7 +182,8 @@ private fun ItemEditor(
                     modifier = Modifier
                         .fillMaxSize()
                         .onSizeChanged { viewSize = it }
-                        .pointerInput(tool, preview) {
+                        // Not keyed on the preview: a new one would restart the handler and lose the stroke under way.
+                        .pointerInput(tool) {
                             detectDragGestures(
                                 onDragStart = { offset ->
                                     if (tool != EditorTool.NONE && viewSize.width > 0 && viewSize.height > 0) {
@@ -252,10 +253,12 @@ private fun ItemEditor(
                         }
                         .then(
                             if (magnifierPosition == null) Modifier else Modifier.magnifier(
-                                sourceCenter = { requireNotNull(magnifierPosition) },
+                                // Read once more after the finger is lifted, before this modifier is gone.
+                                sourceCenter = { magnifierPosition ?: Offset.Unspecified },
                                 magnifierCenter = {
-                                    val position = requireNotNull(magnifierPosition)
-                                    Offset(position.x, (position.y - 72.dp.toPx()).coerceAtLeast(0f))
+                                    magnifierPosition?.let {
+                                        Offset(it.x, (it.y - 72.dp.toPx()).coerceAtLeast(0f))
+                                    } ?: Offset.Unspecified
                                 },
                                 zoom = 3f,
                             ),

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GridView
@@ -53,6 +54,8 @@ object GalleryIcons {
     val Close = Icons.Outlined.Close
     val Share = Icons.Outlined.Share
     val Favorite = Icons.Outlined.Favorite
+    // The outlined style of Favorite is a solid heart too, the empty one is FavoriteBorder.
+    val FavoriteBorder = Icons.Outlined.FavoriteBorder
     val Delete = Icons.Outlined.Delete
     val SelectAll = Icons.Outlined.SelectAll
     val More = Icons.Outlined.MoreVert

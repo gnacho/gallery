@@ -116,10 +116,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-private fun ViewerAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun ViewerAction(icon: ImageVector, label: String, description: String = label, onClick: () -> Unit) {
     TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, label)
+            Icon(icon, description)
             Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
@@ -283,7 +283,11 @@ internal fun MediaViewer(
         ) {
             ViewerAction(GalleryIcons.Share, stringResource(R.string.share)) { onShare(listOf(item)) }
             if (inMediaStore) {
-                ViewerAction(GalleryIcons.Favorite, stringResource(R.string.favorite)) { onFavorite(listOf(item)) }
+                ViewerAction(
+                    icon = if (item.isFavorite) GalleryIcons.Favorite else GalleryIcons.FavoriteBorder,
+                    label = stringResource(R.string.favorite),
+                    description = stringResource(if (item.isFavorite) R.string.remove_favorite else R.string.favorite),
+                ) { onFavorite(listOf(item)) }
             }
             if (item.mimeType.startsWith("image/")) {
                 ViewerAction(GalleryIcons.Edit, stringResource(R.string.edit)) { onEdit(item) }
