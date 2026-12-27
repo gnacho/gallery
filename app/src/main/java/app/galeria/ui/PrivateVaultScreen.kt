@@ -85,12 +85,15 @@ internal fun SecureWindow(secure: Boolean) {
     }
 }
 
+/** Set for as long as [VaultImportDialog] is on screen. */
+internal val VaultViewModel.importing: VaultOperation.Importing?
+    get() = operation as? VaultOperation.Importing
+        ?: pendingImport?.let { VaultOperation.Importing(it.items.size, it.items.size) }
+
 /** Covers the gallery from the first copy until the system asks about the originals. */
 @Composable
 internal fun VaultImportDialog(vault: VaultViewModel) {
-    val importing = vault.operation as? VaultOperation.Importing
-        ?: vault.pendingImport?.let { VaultOperation.Importing(it.items.size, it.items.size) }
-        ?: return
+    val importing = vault.importing ?: return
     AlertDialog(
         onDismissRequest = {},
         confirmButton = {},

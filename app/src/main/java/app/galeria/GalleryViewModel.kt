@@ -15,6 +15,7 @@ import app.galeria.data.MediaStoreOperations
 import app.galeria.data.MediaStoreRepository
 import app.galeria.ui.GalleryDestination
 import app.galeria.ui.GalleryNavigation
+import app.galeria.ui.ViewerSource
 import java.time.ZoneId
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -70,8 +71,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         state = GalleryNavigation.select(state, destination)
     }
 
-    fun openViewer(item: MediaItem) {
-        state = GalleryNavigation.openViewer(state, item)
+    fun openViewer(item: MediaItem, source: ViewerSource = ViewerSource.Timeline) {
+        state = GalleryNavigation.openViewer(state, item, source)
+    }
+
+    fun externalRemoved(uri: String) {
+        state = GalleryNavigation.externalRemoved(state, uri)
     }
 
     fun closeViewer() {
@@ -148,8 +153,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 loaded.isEmpty() -> notice = app.getString(
                     if (import) R.string.import_shared_failed else R.string.open_shared_failed,
                 )
-                incoming.kind == IncomingMedia.Kind.Edit && loaded.first().mimeType.startsWith("image/") ->
+                incoming.kind == IncomingMedia.Kind.Edit && loaded.first().mimeType.startsWith("image/") -> {
+                    // Behind the editor the viewer would forget its page and come back on the item it was opened with.
+                    closeViewer()
                     requestedEditor = loaded.first()
+                }
                 else -> state = GalleryNavigation.openExternal(state, loaded)
             }
             if (import && loaded.isNotEmpty()) onImported()

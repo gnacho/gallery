@@ -15,10 +15,24 @@ enum class GalleryDestination(@StringRes val labelRes: Int) {
     Albums(R.string.albums),
 }
 
+/** Where a viewer was opened from. It decides which list the viewer pages through, until it is closed. */
+sealed interface ViewerSource {
+    data object Timeline : ViewerSource
+    data object Library : ViewerSource
+    data object Favorites : ViewerSource
+    data object Trash : ViewerSource
+    data object External : ViewerSource
+    data class Album(val id: Long) : ViewerSource
+}
+
+data class ViewerRequest(val item: MediaItem, val source: ViewerSource)
+
 data class GalleryUiState(
     val destination: GalleryDestination,
     val sections: List<TimelineSection> = emptyList(),
+    /** The item the viewer was opened with. The one on screen now is known only to the viewer. */
     val viewerItem: MediaItem? = null,
+    val viewerSource: ViewerSource = ViewerSource.Timeline,
     val permissionDenied: Boolean = false,
     /** Media another app handed over, shown on top of the library, never in its place. */
     val externalItems: List<MediaItem> = emptyList(),
@@ -37,15 +51,25 @@ object GalleryNavigation {
     // Media handed over by another app needs no library permission, so it stays open.
     fun permissionDenied(state: GalleryUiState) = state.copy(
         permissionDenied = true,
-        viewerItem = state.viewerItem?.takeIf { it in state.externalItems },
+        viewerItem = state.viewerItem?.takeIf { state.viewerSource == ViewerSource.External },
     )
 
-    fun openViewer(state: GalleryUiState, item: MediaItem) = state.copy(viewerItem = item)
+    fun openViewer(state: GalleryUiState, item: MediaItem, source: ViewerSource = ViewerSource.Timeline) =
+        state.copy(viewerItem = item, viewerSource = source)
 
-    fun openExternal(state: GalleryUiState, items: List<MediaItem>) = state.copy(
-        externalItems = items,
-        viewerItem = items.firstOrNull() ?: state.viewerItem,
-    )
+    fun openExternal(state: GalleryUiState, items: List<MediaItem>): GalleryUiState {
+        val first = items.firstOrNull() ?: return state
+        return state.copy(
+            // The viewer tells its pages apart by URI, and another app may send the same one twice.
+            externalItems = items.distinctBy { it.uri },
+            viewerItem = first,
+            viewerSource = ViewerSource.External,
+        )
+    }
+
+    /** External items are not read again with the library, so one that was deleted has to be taken out. */
+    fun externalRemoved(state: GalleryUiState, uri: String) =
+        state.copy(externalItems = state.externalItems.filter { it.uri != uri })
 
     fun closeViewer(state: GalleryUiState) = state.copy(viewerItem = null, externalItems = emptyList())
 }

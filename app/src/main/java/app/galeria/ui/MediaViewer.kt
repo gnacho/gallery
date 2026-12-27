@@ -33,7 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -86,6 +86,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -102,11 +105,11 @@ import app.galeria.data.TrashRetentionReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -141,29 +144,47 @@ internal fun MediaViewer(
     onPrivate: (List<MediaItem>) -> Unit,
     onMessage: (String) -> Unit,
     slideshowSeconds: Int = 4,
+    /** Something that asks about an item is drawn over the viewer. */
+    slideshowPaused: Boolean = false,
+    /** Where it is false, the actions that change, move or delete the item are not offered. */
+    isInMediaStore: (MediaItem) -> Boolean = { true },
     notes: Map<String, String> = emptyMap(),
     onSaveNote: (MediaItem, String) -> Unit = { _, _ -> },
 ) {
     BackHandler(onBack = onClose)
     val context = LocalContext.current
-    val initialPage = items.indexOfFirst { it.uri == initialItem.uri }.coerceAtLeast(0)
-    val pager = rememberPagerState(initialPage = initialPage, pageCount = { items.size })
+    val pages = rememberSaveable(saver = ViewerPages.saver(items)) { ViewerPages(items, initialItem.uri) }
+    // Before anything below reads the page, so that no frame pairs the new list with the old page.
+    pages.follow(items)
+    val pager = pages.pager
+    val item = pages.current
+    if (item == null) {
+        LaunchedEffect(Unit) { onClose() }
+        return
+    }
+    val inMediaStore = isInMediaStore(item)
     var detailsVisible by remember { mutableStateOf(false) }
-    var moreVisible by remember { mutableStateOf(false) }
-    var renameVisible by remember { mutableStateOf(false) }
-    var noteVisible by remember { mutableStateOf(false) }
-    var noteValue by remember { mutableStateOf("") }
-    var renameValue by remember { mutableStateOf("") }
+    // By item: an action chosen for one, or what was typed for it, must not reach the one that takes its place.
+    var moreVisible by remember(item.uri) { mutableStateOf(false) }
+    var renameVisible by remember(item.uri) { mutableStateOf(false) }
+    var noteVisible by remember(item.uri) { mutableStateOf(false) }
+    var noteValue by remember(item.uri) { mutableStateOf("") }
+    var renameValue by remember(item.uri) { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
+    // Not resumed is behind a system dialog, such as the one that asks to delete.
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val paused by rememberUpdatedState(
+        slideshowPaused || moreVisible || detailsVisible || renameVisible || noteVisible ||
+            !lifecycleState.isAtLeast(Lifecycle.State.RESUMED),
+    )
     // By item: a value that outlives the process must not open another item in compare mode.
     var comparing by key(initialItem.uri) { rememberSaveable { mutableStateOf(false) } }
     // Measured, because it follows the font scale and the labels.
     var actionBarHeightPx by remember { mutableIntStateOf(0) }
     val actionBarHeight = with(LocalDensity.current) { actionBarHeightPx.toDp() }
     val scope = rememberCoroutineScope()
-    val item = items.getOrElse(pager.currentPage) { initialItem }
-    // The pager does not wrap. Out of the composition it is not clamped either, so it can be past the end.
-    val hasNext = pager.currentPage < items.lastIndex
+    // The pager does not wrap.
+    val hasNext = pager.currentPage < pages.items.lastIndex
     val showComparison = comparing && hasNext
     // Dropped, not only hidden: a list that grows again must not bring compare mode back.
     LaunchedEffect(hasNext) { if (!hasNext) comparing = false }
@@ -179,22 +200,25 @@ internal fun MediaViewer(
     val zoomedUri by remember(zoom) { derivedStateOf { zoom.value?.first } }
     LaunchedEffect(zoomedUri) {
         // Zooming locks the pager, so it must not stay halfway through a transition.
-        val page = items.indexOfFirst { it.uri == zoomedUri }
+        val page = pages.items.indexOfFirst { it.uri == zoomedUri }
         if (page >= 0) pager.scrollToPage(page)
     }
-    val settledUri = items.getOrNull(pager.settledPage)?.uri
+    val settledUri = pages.items.getOrNull(pager.settledPage)?.uri
     LaunchedEffect(settledUri) { if (zoomedUri != settledUri) zoom.value = null }
-    // settledPage, unlike currentPage, does not change halfway through the transition.
-    LaunchedEffect(playing, pager.settledPage, zoomedUri) {
-        while (playing && zoomedUri == null && items.isNotEmpty()) {
-            delay(slideshowSeconds * 1000L)
+    // The settled item, unlike the current one, does not change halfway through the transition.
+    LaunchedEffect(playing, settledUri, zoomedUri) {
+        while (playing && zoomedUri == null && pages.items.isNotEmpty()) {
+            // Not a key of the effect, which would cancel a transition halfway.
+            snapshotFlow { paused }.first { !it }
+            val interrupted = withTimeoutOrNull(slideshowSeconds * 1000L) { snapshotFlow { paused }.first { it } }
+            if (interrupted != null) continue
             if (pager.isScrollInProgress) {
                 // Never take over a swipe: let it settle and give the photo a whole interval.
                 snapshotFlow { pager.isScrollInProgress }.first { !it }
                 continue
             }
             try {
-                pager.animateScrollToPage((pager.currentPage + 1) % items.size)
+                pager.animateScrollToPage((pager.currentPage + 1) % pages.items.size)
             } catch (_: CancellationException) {
                 // A touch interrupts the transition but not the slideshow.
                 currentCoroutineContext().ensureActive()
@@ -208,7 +232,7 @@ internal fun MediaViewer(
             Row(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ComparePane(item, actionBarHeight) }
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    ComparePane(items[pager.currentPage + 1], actionBarHeight)
+                    ComparePane(pages.items[pager.currentPage + 1], actionBarHeight)
                 }
             }
         } else {
@@ -216,10 +240,12 @@ internal fun MediaViewer(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),
                 userScrollEnabled = zoomedUri == null,
+                // A page that only changes its number keeps its video player.
+                key = { pages.items[it].uri },
             ) { page ->
-                val uri = items[page].uri
+                val uri = pages.items[page].uri
                 ViewerPage(
-                    item = items[page],
+                    item = pages.items[page],
                     isCurrent = page == pager.currentPage,
                     actionBarHeight = actionBarHeight,
                     transform = { zoom.value?.takeIf { it.first == uri }?.second ?: ViewerTransform() },
@@ -256,27 +282,34 @@ internal fun MediaViewer(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ViewerAction(GalleryIcons.Share, stringResource(R.string.share)) { onShare(listOf(item)) }
-            ViewerAction(GalleryIcons.Favorite, stringResource(R.string.favorite)) { onFavorite(listOf(item)) }
+            if (inMediaStore) {
+                ViewerAction(GalleryIcons.Favorite, stringResource(R.string.favorite)) { onFavorite(listOf(item)) }
+            }
             if (item.mimeType.startsWith("image/")) {
                 ViewerAction(GalleryIcons.Edit, stringResource(R.string.edit)) { onEdit(item) }
             }
             if (item.mimeType.startsWith("video/")) {
                 ViewerAction(GalleryIcons.Edit, stringResource(R.string.trim)) { onEditVideo(item) }
             }
-            ViewerAction(GalleryIcons.Delete, if (item.isTrashed) stringResource(R.string.restore) else stringResource(R.string.delete)) {
-                onTrash(listOf(item))
+            if (inMediaStore) {
+                ViewerAction(GalleryIcons.Delete, if (item.isTrashed) stringResource(R.string.restore) else stringResource(R.string.delete)) {
+                    onTrash(listOf(item))
+                }
             }
             Box {
                 ViewerAction(GalleryIcons.More, stringResource(R.string.more)) { moreVisible = true }
                 DropdownMenu(expanded = moreVisible, onDismissRequest = { moreVisible = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (playing) R.string.stop_slideshow else R.string.slideshow)) },
-                        leadingIcon = { Icon(GalleryIcons.Slideshow, null) },
-                        onClick = {
-                            playing = !playing
-                            moreVisible = false
-                        },
-                    )
+                    // Comparing stops it, and there is no pager for it to move.
+                    if (!showComparison) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (playing) R.string.stop_slideshow else R.string.slideshow)) },
+                            leadingIcon = { Icon(GalleryIcons.Slideshow, null) },
+                            onClick = {
+                                playing = !playing
+                                moreVisible = false
+                            },
+                        )
+                    }
                     if (hasNext && !comparing) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.compare_next)) },
@@ -343,14 +376,16 @@ internal fun MediaViewer(
                             onDuplicate(item)
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.rename)) },
-                        onClick = {
-                            moreVisible = false
-                            renameValue = item.displayName
-                            renameVisible = true
-                        },
-                    )
+                    if (inMediaStore) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.rename)) },
+                            onClick = {
+                                moreVisible = false
+                                renameValue = item.displayName
+                                renameVisible = true
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.edit_note)) },
                         onClick = {
@@ -359,21 +394,23 @@ internal fun MediaViewer(
                             noteVisible = true
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.move_to_private)) },
-                        leadingIcon = { Icon(GalleryIcons.Private, null) },
-                        onClick = {
-                            moreVisible = false
-                            onPrivate(listOf(item))
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.delete_permanently)) },
-                        onClick = {
-                            moreVisible = false
-                            onDelete(listOf(item))
-                        },
-                    )
+                    if (inMediaStore) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.move_to_private)) },
+                            leadingIcon = { Icon(GalleryIcons.Private, null) },
+                            onClick = {
+                                moreVisible = false
+                                onPrivate(listOf(item))
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.delete_permanently)) },
+                            onClick = {
+                                moreVisible = false
+                                onDelete(listOf(item))
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -426,6 +463,46 @@ internal fun MediaViewer(
                 ) { Text(stringResource(R.string.save)) }
             },
             dismissButton = { TextButton(onClick = { renameVisible = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/**
+ * The list on screen together with the page of it that is current. The current item is always read from both,
+ * so there is no copy of it that could be left behind when the list changes.
+ */
+private class ViewerPages(initialItems: List<MediaItem>, private val initialPage: Int?) {
+    constructor(items: List<MediaItem>, uri: String) :
+        this(items, items.indexOfFirst { it.uri == uri }.takeIf { it >= 0 })
+
+    var items by mutableStateOf(initialItems)
+        private set
+    val pager = PagerState(currentPage = initialPage ?: 0) { items.size }
+
+    /** None when the item to open is not in the list: the viewer closes rather than show one nobody opened. */
+    val current: MediaItem? get() = if (initialPage == null) null else items.getOrNull(pager.currentPage)
+
+    /** Stays on the current item or, when it is gone, moves to the first one after it that is left. */
+    fun follow(updated: List<MediaItem>) {
+        if (updated === items) return
+        val page = pager.currentPage
+        val updatedPages = updated.withIndex().associate { (index, item) -> item.uri to index }
+        val target = items.drop(page).firstNotNullOfOrNull { updatedPages[it.uri] }
+            ?: page.coerceIn(0, updated.lastIndex.coerceAtLeast(0))
+        // The pager also remembers the item of its page, and goes back to it when it is measured again after comparing.
+        val replaced = items.getOrNull(page)?.uri != updated.getOrNull(target)?.uri
+        items = updated
+        if (target != page || replaced) pager.requestScrollToPage(target)
+    }
+
+    companion object {
+        /** The page is only for an item that is gone when the state is restored. */
+        fun saver(items: List<MediaItem>) = listSaver<ViewerPages, Any>(
+            save = { listOf(it.current?.uri.orEmpty(), it.pager.currentPage) },
+            restore = { (uri, page) ->
+                val found = items.indexOfFirst { it.uri == uri }
+                ViewerPages(items, if (found >= 0) found else (page as Int).coerceIn(0, items.lastIndex.coerceAtLeast(0)))
+            },
         )
     }
 }
