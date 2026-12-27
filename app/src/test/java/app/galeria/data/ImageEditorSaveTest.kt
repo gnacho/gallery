@@ -36,16 +36,25 @@ import java.nio.ByteBuffer
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ImageEditorSaveTest {
     private val resolver = RuntimeEnvironment.getApplication().contentResolver
-    private val item = MediaItem(1, "content://$AUTHORITY/1", "photo.jpg", "image/jpeg", 1)
+    private val item = MediaItem(1, SOURCE, "photo.jpg", "image/jpeg", 1)
     private lateinit var provider: PhotoProvider
+    private var documents: PhotoProvider? = null
 
     @Before
     fun registerProvider() {
-        provider = Robolectric.buildContentProvider(PhotoProvider::class.java).create(AUTHORITY).get()
+        // The source is a MediaStore row, and Robolectric's MediaStore keeps receiving the saved copies.
+        val saved = Robolectric.buildContentProvider(org.robolectric.fakes.FakeMediaProvider::class.java)
+            .create(MediaStore.AUTHORITY).get()
+        provider = Robolectric.buildContentProvider(PhotoProvider::class.java).create(MediaStore.AUTHORITY).get()
+        provider.mediaStore = saved
     }
 
     @After
     fun deleteFiles() {
+        documents?.let {
+            it.original.delete()
+            it.redacted.delete()
+        }
         provider.original.delete()
         provider.redacted.delete()
     }
@@ -97,6 +106,60 @@ class ImageEditorSaveTest {
         assertEquals(-3.7038, position[1], 0.00001)
         assertEquals(650.0, exif.getAltitude(0.0), 0.01)
         assertEquals("08:09:10", exif.getAttribute(ExifInterface.TAG_GPS_TIMESTAMP))
+    }
+
+    // As with a document of the Files app: its bytes carry the position, and asking for the original is refused.
+    @Test
+    fun keepsGpsOfASourceOutsideMediaStore() {
+        val documents = Robolectric.buildContentProvider(PhotoProvider::class.java).create(DOCUMENTS).get()
+        this.documents = documents
+        documents.rejectOriginal = true
+        servePhoto(64, 48)
+        provider.original.copyTo(documents.redacted, overwrite = true)
+
+        val exif = exif(save(ImageEditState(), withLocation = true, edited = item.copy(uri = "content://$DOCUMENTS/document/1")))
+
+        val position = requireNotNull(exif.latLong)
+        assertEquals(40.4168, position[0], 0.00001)
+        assertEquals(-3.7038, position[1], 0.00001)
+        assertFalse("The original must not be requested", documents.originalRequested)
+    }
+
+    // The permission decides, although these bytes carry the position without asking for anything.
+    @Test
+    fun skipsGpsOfASourceOutsideMediaStoreWithoutLocationAccess() {
+        val documents = Robolectric.buildContentProvider(PhotoProvider::class.java).create(DOCUMENTS).get()
+        this.documents = documents
+        servePhoto(64, 48)
+        provider.original.copyTo(documents.redacted, overwrite = true)
+
+        val exif = exif(save(ImageEditState(), edited = item.copy(uri = "content://$DOCUMENTS/document/1")))
+
+        assertNull(exif.latLong)
+    }
+
+    // As some providers hand over a photo whose position they removed: the tags stay, with nothing in them.
+    @Test
+    fun doesNotCopyBlankedGpsTags() {
+        servePhoto(64, 48)
+        ExifInterface(provider.original).apply {
+            setAttribute(ExifInterface.TAG_GPS_LATITUDE, "0/1,0/1,0/1")
+            setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, "")
+            setAttribute(ExifInterface.TAG_GPS_LONGITUDE, "0/1,0/1,0/1")
+            setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, "")
+            setAttribute(ExifInterface.TAG_GPS_ALTITUDE, "0/1")
+            saveAttributes()
+        }
+
+        val exif = exif(save(ImageEditState(), withLocation = true))
+
+        listOf(
+            ExifInterface.TAG_GPS_LATITUDE,
+            ExifInterface.TAG_GPS_LATITUDE_REF,
+            ExifInterface.TAG_GPS_LONGITUDE,
+            ExifInterface.TAG_GPS_LONGITUDE_REF,
+            ExifInterface.TAG_GPS_ALTITUDE,
+        ).forEach { assertNull(it, exif.getAttribute(it)) }
     }
 
     @Test
@@ -270,27 +333,37 @@ class ImageEditorSaveTest {
         var originalRequested = false
         var rejectOriginal = false
         var dateTaken: Long? = null
+        /** Takes everything that is not the source photo, when this provider stands in for MediaStore. */
+        var mediaStore: ContentProvider? = null
+
+        private fun other(uri: Uri): ContentProvider? = mediaStore?.takeUnless { uri.path == SOURCE_PATH }
 
         override fun onCreate() = true
 
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            other(uri)?.let { return requireNotNull(it.openFile(uri, mode)) }
             val wantsOriginal = MediaStore.getRequireOriginal(uri)
             if (wantsOriginal) originalRequested = true
-            if (wantsOriginal && rejectOriginal) throw UnsupportedOperationException("No original for this URI")
+            if (wantsOriginal && rejectOriginal) throw SecurityException("No original for this URI")
             return ParcelFileDescriptor.open(if (wantsOriginal) original else redacted, ParcelFileDescriptor.MODE_READ_ONLY)
         }
 
         override fun getType(uri: Uri) = "image/jpeg"
-        override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor =
-            MatrixCursor(arrayOf("datetaken")).apply { addRow(arrayOf(dateTaken)) }
+        override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor? {
+            other(uri)?.let { return it.query(uri, p, s, a, o) }
+            return MatrixCursor(arrayOf("datetaken")).apply { addRow(arrayOf(dateTaken)) }
+        }
 
-        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-        override fun delete(uri: Uri, s: String?, a: Array<String>?) = 0
-        override fun update(uri: Uri, values: ContentValues?, s: String?, a: Array<String>?) = 0
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = mediaStore?.insert(uri, values)
+        override fun delete(uri: Uri, s: String?, a: Array<String>?) = other(uri)?.delete(uri, s, a) ?: 0
+        override fun update(uri: Uri, values: ContentValues?, s: String?, a: Array<String>?) =
+            other(uri)?.update(uri, values, s, a) ?: 0
     }
 
     private companion object {
-        const val AUTHORITY = "app.galeria.test.photos"
+        const val SOURCE_PATH = "/test/source/1"
+        const val SOURCE = "content://${MediaStore.AUTHORITY}$SOURCE_PATH"
+        const val DOCUMENTS = "app.galeria.test.documents"
 
         /** 2019-05-06T05:08:09Z */
         const val CAPTURED_AT_PLUS_TWO = 1_557_119_289_000L

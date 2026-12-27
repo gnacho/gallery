@@ -1,6 +1,7 @@
 package app.galeria
 
 import android.app.Application
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,7 @@ import app.galeria.data.IncomingMedia
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaStoreOperations
 import app.galeria.data.MediaStoreRepository
+import app.galeria.data.isInMediaStore
 import app.galeria.ui.GalleryDestination
 import app.galeria.ui.GalleryNavigation
 import app.galeria.ui.ViewerSource
@@ -34,6 +36,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     private val repository = MediaStoreRepository(application)
     private val settingsStore = GallerySettingsStore(application)
     private var loadJob: Job? = null
+    private var externalJob: Job? = null
     private var started = false
 
     /**
@@ -105,6 +108,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun loadMedia() {
+        refreshExternal()
         loadJob?.cancel()
         isLoading = true
         loadError = null
@@ -128,6 +132,31 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 loadError = app.getString(R.string.media_load_error)
                 isLoading = false
             }
+        }
+    }
+
+    /**
+     * External items are not part of the library, so they are read again on their own, also when the library
+     * cannot be read. Only a MediaStore row can have changed.
+     */
+    private fun refreshExternal() {
+        externalJob?.cancel()
+        val items = state.externalItems.filter { it.isInMediaStore }
+        if (items.isEmpty()) return
+        externalJob = viewModelScope.launch {
+            val read = withContext(Dispatchers.IO) {
+                buildMap {
+                    items.forEach { item ->
+                        try {
+                            put(item.uri, ExternalMediaReader.refresh(app.contentResolver, item))
+                        } catch (error: Exception) {
+                            // Unknown is not gone: the item stays as it was.
+                            Log.w("GalleryViewModel", "Cannot read the item again", error)
+                        }
+                    }
+                }
+            }
+            state = GalleryNavigation.externalRefreshed(state, read)
         }
     }
 

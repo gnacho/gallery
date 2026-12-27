@@ -16,7 +16,8 @@ internal object OriginalExif {
         val original = stream.use { ExifInterface(it) }
         ExifInterface(target).apply {
             // MediaStore blanks the GPS tags of a plain stream, so there is nothing valid to copy from it.
-            val tags = if (located != null) PHOTO_TAGS + GPS_TAGS else PHOTO_TAGS
+            // Some providers keep the tags and blank them, which must not become a position in the copy.
+            val tags = if (located != null && original.latLong != null) PHOTO_TAGS + GPS_TAGS else PHOTO_TAGS
             tags.forEach { tag -> original.getAttribute(tag)?.let { setAttribute(tag, it) } }
             missingCaptureOffset(captureInstant(resolver, source), original::getAttribute)
                 ?.let { setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, it) }
@@ -28,7 +29,9 @@ internal object OriginalExif {
 
     /** Null when the provider has no original to give, as with an image that another app shares. */
     private fun openWithLocation(resolver: ContentResolver, source: Uri): InputStream? = try {
-        resolver.openInputStream(OriginalMedia.uri(source, withLocation = true))
+        // Only MediaStore hides the position. Any other provider hands over its bytes as they are, and may
+        // refuse a URI that asks for the original.
+        resolver.openInputStream(OriginalMedia.uri(source, withLocation = source.isInMediaStore))
     } catch (error: Exception) {
         Log.w(TAG, "Copying the EXIF without GPS", error)
         null

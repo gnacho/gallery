@@ -32,8 +32,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -64,6 +66,7 @@ import app.galeria.data.NormalizedPoint
 import app.galeria.data.OriginalMedia
 import app.galeria.data.TextOverlay
 import app.galeria.data.WatermarkSpec
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,13 +74,47 @@ import kotlinx.coroutines.withContext
 private enum class EditorTool { NONE, DRAW, MOSAIC }
 
 @Composable
-internal fun EditorScreen(item: MediaItem, onClose: () -> Unit, onSaved: () -> Unit) {
-    BackHandler(onBack = onClose)
+internal fun EditorScreen(
+    item: MediaItem,
+    onClose: () -> Unit,
+    onSaved: () -> Unit,
+    /** For a save that ends once another item has taken the editor. [error] is null when it worked. */
+    onSavedInBackground: (error: Throwable?) -> Unit,
+    /** True once another item is waiting for the editor, even before a frame has put it here. */
+    isReplaced: () -> Boolean = { false },
+    save: (MediaItem, ImageEditState) -> Unit = LocalContext.current.let { context ->
+        { edited, state ->
+            ImageEditorRenderer.save(context.contentResolver, edited, state, OriginalMedia.canReadLocation(context))
+        }
+    },
+) {
+    // Outside the key, so that changing the item does not cancel a save before it is reported.
+    val saveScope = rememberCoroutineScope()
+    // Everything about an edit belongs to its item: another one starts clean.
+    key(item.uri) {
+        ItemEditor(item, saveScope, onClose, onSaved, onSavedInBackground, isReplaced, save)
+    }
+}
+
+@Composable
+private fun ItemEditor(
+    item: MediaItem,
+    saveScope: CoroutineScope,
+    onClose: () -> Unit,
+    onSaved: () -> Unit,
+    onSavedInBackground: (Throwable?) -> Unit,
+    isReplaced: () -> Boolean,
+    save: (MediaItem, ImageEditState) -> Unit,
+) {
     val context = LocalContext.current
     val resolver = context.contentResolver
-    val scope = rememberCoroutineScope()
+    // False once this editor is gone, so that its save cannot act on the one that took its place.
+    var attached by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { attached = false } }
     var state by remember { mutableStateOf(ImageEditState()) }
     var saving by remember { mutableStateOf(false) }
+    // Consumed while saving: leaving would cancel the report of a save that goes on anyway.
+    BackHandler { if (!saving) onClose() }
     var error by remember { mutableStateOf<String?>(null) }
     var tool by remember { mutableStateOf(EditorTool.NONE) }
     var draft by remember { mutableStateOf<List<NormalizedPoint>>(emptyList()) }
@@ -89,6 +126,7 @@ internal fun EditorScreen(item: MediaItem, onClose: () -> Unit, onSaved: () -> U
     var draftWatermark by remember { mutableStateOf("") }
     var cropIndex by remember { mutableStateOf(0) }
     val lunarNight = stringResource(R.string.lunar_night)
+    val failureWithoutMessage = stringResource(R.string.save_failed)
     val source by produceState<Bitmap?>(initialValue = null, item.uri) {
         value = runCatching {
             withContext(Dispatchers.IO) { resolver.loadThumbnail(Uri.parse(item.uri), Size(2048, 2048), null) }
@@ -120,15 +158,18 @@ internal fun EditorScreen(item: MediaItem, onClose: () -> Unit, onSaved: () -> U
                 onClick = {
                     saving = true
                     error = null
-                    scope.launch(Dispatchers.IO) {
-                        runCatching { ImageEditorRenderer.save(resolver, item, state, OriginalMedia.canReadLocation(context)) }
-                            .onSuccess { withContext(Dispatchers.Main) { onSaved() } }
-                            .onFailure {
-                                withContext(Dispatchers.Main) {
-                                    error = it.message
+                    saveScope.launch(Dispatchers.IO) {
+                        val failure = runCatching { save(item, state) }.exceptionOrNull()
+                        withContext(Dispatchers.Main) {
+                            when {
+                                !attached || isReplaced() -> onSavedInBackground(failure)
+                                failure == null -> onSaved()
+                                else -> {
+                                    error = failure.message ?: failureWithoutMessage
                                     saving = false
                                 }
                             }
+                        }
                     }
                 },
             ) { Text(stringResource(R.string.save_copy)) }

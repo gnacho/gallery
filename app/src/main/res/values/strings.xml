@@ -299,6 +299,7 @@
     <string name="operation_cancelled">Operación cancelada</string>
     <string name="copy_created">Copia creada</string>
     <string name="duplicate_failed">No se pudo duplicar</string>
+    <string name="save_failed">No se pudo guardar la copia</string>
     <string name="write_access_failed">No se pudo solicitar acceso de escritura</string>
     <string name="copied_to_album">Copiado a %1$s</string>
     <string name="copy_failed">No se pudieron copiar los elementos</string>
