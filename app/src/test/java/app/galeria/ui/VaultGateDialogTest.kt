@@ -259,6 +259,8 @@ class VaultGateDialogTest {
 
         click(R.string.vault_lost_start_new) { model.gate is VaultGate.SetUp }
 
+        assertShown(R.string.vault_lost_start_new)
+        assertNotShown(R.string.vault_setup_title)
         assertShown(R.string.vault_start_over_no_keys)
         assertNotShown(R.string.vault_start_over_warning)
     }

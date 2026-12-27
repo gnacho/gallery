@@ -323,6 +323,26 @@ class PrivateVaultScreenTest {
         waitForText("No se puede mostrar este formato")
     }
 
+    /** What this phone cannot show, or not now, may still be of use in the gallery. */
+    @Test
+    fun anItemThatCannotBeShownCanBeRestoredFromTheViewer() {
+        val unsupported = stored("a.jpg")
+        val unreadable = stored("b.jpg")
+        assertTrue(fileOf(unreadable).delete())
+        val model = show()
+        unlock(model)
+
+        for ((entry, message) in listOf(
+            unsupported to "No se puede mostrar este formato",
+            unreadable to "No se puede abrir ahora. Inténtalo más tarde",
+        )) {
+            composeRule.runOnUiThread { model.openPreview(entry) }
+            composeRule.onNodeWithContentDescription("Cerrar").assertExists()
+            waitForText(message)
+            composeRule.onNodeWithText("Restaurar").assertIsEnabled()
+        }
+    }
+
     @Test
     fun busyDisablesRestoreAndDelete() {
         stored("a.jpg")

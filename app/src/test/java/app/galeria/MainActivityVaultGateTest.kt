@@ -13,6 +13,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -28,6 +29,8 @@ import app.galeria.ui.VaultGate
 import app.galeria.ui.VaultTestSupport
 import app.galeria.ui.VaultViewModel
 import app.galeria.ui.unlock
+import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -35,7 +38,11 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.After
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -270,6 +277,85 @@ class MainActivityVaultGateTest {
         waitUntil("the release") { cipher !in keystore.unreleased }
         assertFalse(model.unlocked)
     }
+
+    @Test
+    fun aFailedAttemptIsNotToldAnyMoreOnceAnotherOneOpensTheVault() {
+        val model = vaultOf(start())
+        request(model)
+        click(R.string.vault_setup_accept) { model.gate is VaultGate.SaveCode }
+        val folder = File(application.filesDir, "vault_keys").apply { check(mkdirs()) }
+        click(R.string.vault_code_saved) { ShadowPrompt.shown.size == 1 }
+        // The keys are written but not synced.
+        assertTrue(folder.setReadable(false))
+        assumeFalse("Running as root", folder.canRead())
+        try {
+            ShadowPrompt.shown.single().succeed()
+            waitUntil("the doubt") { (model.gate as? VaultGate.SaveCode)?.error == R.string.vault_code_unsure && !model.preparing }
+        } finally {
+            folder.setReadable(true)
+        }
+        assertEquals(1, timesShown(R.string.vault_code_unsure))
+        val pairs = keystore.pairs.toMap()
+        keystore.pairs.clear()
+        // In the dialog, and behind it.
+        click(R.string.vault_code_saved) { timesShown(R.string.vault_code_unsure) == 2 && !model.preparing }
+        keystore.pairs += pairs
+
+        click(R.string.vault_code_saved) { ShadowPrompt.shown.size == 2 }
+        ShadowPrompt.shown.last().succeed()
+
+        waitUntil("the vault") { model.unlocked && !model.preparing }
+        assertEquals(0, timesShown(R.string.vault_code_unsure))
+        assertEquals(0, timesShown(R.string.vault_open_failed))
+    }
+
+    @Test
+    fun aFailureToldAsAnotherAttemptStartsIsShown() {
+        val model = vaultOf(start())
+        request(model)
+        val keyguard = shadowOf(application.getSystemService(KeyguardManager::class.java))
+
+        // All the threads of Dispatchers.IO, so that the attempt is still going on when the screen is drawn.
+        val hold = CountDownLatch(1)
+        repeat(64) { CoroutineScope(Dispatchers.IO).launch { hold.await() } }
+        try {
+            composeRule.runOnUiThread {
+                keyguard.setIsDeviceSecure(false)
+                model.setUp()
+                model.requestUnlock()
+            }
+            composeRule.waitForIdle()
+
+            assertTrue(model.preparing)
+            assertEquals(1, timesShown(R.string.vault_lock_required))
+        } finally {
+            hold.countDown()
+        }
+        waitUntil("the gate") { model.gate != null && !model.preparing }
+    }
+
+    /** It is a result, and what comes next does not make it old. */
+    @Test
+    fun anotherAttemptDoesNotTakeAwayWhatIsNotAFailure() {
+        TestVault.install(application)
+        val model = vaultOf(start())
+        composeRule.runOnUiThread {
+            model.unlock()
+            model.newCode()
+        }
+        waitUntil("the code") { model.gate is VaultGate.SaveCode && !model.preparing }
+        click(R.string.vault_code_saved) { timesShown(R.string.vault_code_replaced) == 1 && !model.preparing }
+
+        composeRule.runOnUiThread {
+            model.lock()
+            model.requestUnlock()
+        }
+        waitUntil("the prompt") { ShadowPrompt.shown.size == 1 }
+
+        assertEquals(1, timesShown(R.string.vault_code_replaced))
+    }
+
+    private fun timesShown(message: Int) = composeRule.onAllNodesWithText(text(message)).fetchSemanticsNodes().size
 
     private fun start(): ActivityController<MainActivity> =
         Robolectric.buildActivity(MainActivity::class.java).setup().also { composeRule.waitForIdle() }

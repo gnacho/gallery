@@ -343,8 +343,8 @@
     <string name="vault_setup_upgrade">What you already have in the vault will be encrypted again when you open it. It can take a while. If it is interrupted, it will go on the next time.</string>
     <string name="vault_setup_accept">Create code</string>
     <string name="vault_setup_failed">Could not create the key to the vault. Nothing has changed</string>
-    <string name="vault_start_over_warning">The current vault will stay locked. Its files are not deleted, but this app will no longer be able to open them, not even with their code. If you have the code, cancel and recover the vault.</string>
-    <string name="vault_start_over_no_keys">The current vault will stay locked. Its files are not deleted, but without the key file nothing can open them, not even their code.</string>
+    <string name="vault_start_over_warning">The current vault will stay locked. Its files are not deleted, but this app will no longer be able to open the ones already protected with the key of the vault, not even with the code. If you have the code, cancel and recover the vault.</string>
+    <string name="vault_start_over_no_keys">The current vault will stay locked. Its files are not deleted, but without the key file nothing can open the ones already protected with the key of the vault, not even the code.</string>
     <string name="vault_code_title">Recovery code</string>
     <string name="vault_code_new_title">New recovery code</string>
     <string name="vault_code_message">Write it down and keep it outside this phone. It will not be shown again.</string>

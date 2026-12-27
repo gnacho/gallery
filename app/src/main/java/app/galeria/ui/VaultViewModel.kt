@@ -204,6 +204,8 @@ internal class VaultViewModel(
             if (!unanswered.stopped) return
             asked = null
             unanswered.cancellation.cancel()
+            // The system may not answer that either. If it does, releasing it again does nothing.
+            release(unanswered)
             return promptEnded()
         }
         // The system never answered an earlier prompt.
@@ -253,7 +255,7 @@ internal class VaultViewModel(
             prepareOr({ error ->
                 if (error is VaultKeysChangedException) return@prepareOr leaveReplacedVault(open)
                 val unsure = error is VaultSaveUnsureException
-                showCode(keys, if (unsure) R.string.vault_code_unsure else R.string.vault_code_replace_failed)
+                codeNotSaved(keys, if (unsure) R.string.vault_code_unsure else R.string.vault_code_replace_failed)
             }) {
                 withContext(NonCancellable + io) {
                     try {
@@ -268,7 +270,7 @@ internal class VaultViewModel(
                 event = VaultEvent(R.string.vault_code_replaced)
             }
         } else {
-            prepareOr({ showCode(keys, R.string.vault_setup_failed) }) { ask(keys.file) }
+            prepareOr({ codeNotSaved(keys, R.string.vault_setup_failed) }) { ask(keys.file) }
         }
     }
 
@@ -316,6 +318,7 @@ internal class VaultViewModel(
             if (session !== open) return@prepare
             newKeys = created
             replacingCode = true
+            codeError = null
             showCode(created)
         }
     }
@@ -431,9 +434,15 @@ internal class VaultViewModel(
         gate = VaultGate.Lost(recoverable = true, error = R.string.vault_recover_failed)
     }
 
+    /** After a doubt the dialog stays as it was, so without the event the button would seem to do nothing. */
+    private fun codeNotSaved(keys: VaultNewKeys, @StringRes error: Int) {
+        if (codeError == R.string.vault_code_unsure) event = VaultEvent(R.string.vault_code_unsure)
+        showCode(keys, error)
+    }
+
     private fun showCode(keys: VaultNewKeys, @StringRes error: Int? = null) {
-        // Once a setup may be saved, no later failure makes it certain that it is not.
-        if (replacingCode || codeError != R.string.vault_code_unsure) codeError = error
+        // Once a code may be saved, no later failure makes it certain that it is not.
+        if (codeError != R.string.vault_code_unsure) codeError = error
         // The code of an open vault waits for the next unlock.
         if (replacingCode && session == null) return
         gate = VaultGate.SaveCode(requireNotNull(keys.code).grouped(), replacingCode, codeError)

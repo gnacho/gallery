@@ -898,6 +898,110 @@ class VaultUnlockTest {
         assertNull(codeError())
     }
 
+    /** The dialog stays the same then, so the failure has to be told in another way. */
+    @Test
+    fun aRetryOfAnUnsureSetUpThatFailsIsTold() {
+        val code = codeOfASetUp()
+        val pairs = keystore.pairs.toMap()
+        keystore.pairs.clear()
+        model.codeSaved()
+        waitUntil("the failure") { codeError() == R.string.vault_setup_failed && !model.preparing }
+        // The dialog has changed, which is enough.
+        assertNull(model.event)
+        keystore.pairs += pairs
+        makeTheSetUpUnsure()
+        model.eventShown()
+
+        keystore.pairs.clear()
+        model.codeSaved()
+
+        // Not the message that the doubt itself left on the screen, which would look the same.
+        waitUntil("the failure") { model.event?.message == R.string.vault_code_unsure && !model.preparing }
+        assertEquals(R.string.vault_code_unsure, codeError())
+        keystore.pairs += pairs
+        model.codeSaved()
+        model.answer(prompt())
+        waitUntil("the vault") { model.unlocked }
+        keyFile().open(code)
+    }
+
+    /** By then the new code may be the only one that works. */
+    @Test
+    fun aChangeOfCodeThatMayBeSavedKeepsSayingSoAndTellsItsRetries() {
+        TestVault.install(application)
+        openWithAPrompt()
+        model.newCode()
+        val code = parsed(shownCode())
+        makeTheChangeUnsure()
+        assertNull(model.event)
+
+        withoutReadingTheKeys {
+            model.codeSaved()
+            waitUntil("the failure") { !model.preparing }
+            assertEquals(R.string.vault_code_unsure, codeError())
+            assertEquals(R.string.vault_code_unsure, model.event?.message)
+        }
+
+        model.codeSaved()
+        waitUntil("the change") { model.event?.message == R.string.vault_code_replaced }
+        keyFile().open(code)
+    }
+
+    @Test
+    fun theDoubtOfACodeDoesNotReachTheNextOne() {
+        TestVault.install(application)
+        openWithAPrompt()
+        model.newCode()
+        val unsure = shownCode()
+        makeTheChangeUnsure()
+        model.cancelGate()
+
+        model.newCode()
+
+        assertTrue(unsure != shownCode())
+        assertNull(codeError())
+    }
+
+    @Test
+    fun aNewCodeThatCannotBeMadeLeavesTheVaultOpen() {
+        TestVault.install(application)
+        openWithAPrompt()
+
+        withoutReadingTheKeys {
+            model.newCode()
+            waitUntil("the failure") { model.event != null && !model.preparing }
+        }
+
+        assertEquals(R.string.vault_code_replace_failed, model.event?.message)
+        assertTrue(model.unlocked)
+        assertNull(model.gate)
+        model.newCode()
+        shownCode()
+    }
+
+    @Test
+    fun aPromptThatIsNeverAnsweredReleasesItsCipher() {
+        val code = codeOfASetUp()
+        model.codeSaved()
+        prompt()
+        model.lock()
+        model.codeSaved()
+        val ignored = prompt()
+        model.lock()
+        assertTrue(ignored.cipher in keystore.unreleased)
+
+        model.requestUnlock()
+
+        waitUntil("the release") { ignored.cipher !in keystore.unreleased }
+        // Whatever the system says about it later changes nothing.
+        model.promptFailed(ignored)
+        model.answer(ignored)
+        assertEquals(code.grouped(), shownCode())
+        model.codeSaved()
+        model.answer(prompt())
+        waitUntil("the vault") { model.unlocked }
+    }
+
     @Test
     fun aCodeChangesAlthoughAnotherScreenHasRecoveredTheVault() {
         TestVault.install(application)
@@ -995,6 +1099,34 @@ class VaultUnlockTest {
             waitUntil("the doubt") { codeError() == R.string.vault_code_unsure && !model.preparing }
         } finally {
             folder.setReadable(true)
+        }
+    }
+
+    /** The new code is written but not synced. */
+    private fun makeTheChangeUnsure() {
+        val folder = File(application.filesDir, "vault_keys")
+        assertTrue(folder.setReadable(false))
+        assumeFalse("Running as root", folder.canRead())
+        try {
+            model.codeSaved()
+            waitUntil("the doubt") { codeError() == R.string.vault_code_unsure && !model.preparing }
+        } finally {
+            folder.setReadable(true)
+        }
+    }
+
+    /** Both files are there during [block], but reading them fails. */
+    private fun withoutReadingTheKeys(block: () -> Unit) {
+        val files = listOf("keys", "keys.bak").map { File(application.filesDir, "vault_keys/$it") }
+        val contents = files.map { it.readBytes() }
+        files.forEach { check(it.delete() && it.mkdir()) }
+        try {
+            block()
+        } finally {
+            files.zip(contents) { file, bytes ->
+                check(file.delete())
+                file.writeBytes(bytes)
+            }
         }
     }
 

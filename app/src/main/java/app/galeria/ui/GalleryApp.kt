@@ -308,9 +308,17 @@ fun GalleryApp(
             }
         }
     }
+    // The message, if it tells of a failed attempt to open the vault or to go on from its code. The next attempt
+    // makes it old. What is not about an attempt stays, as one may also start by itself when the user returns.
+    var failedAttempt by remember { mutableStateOf<String?>(null) }
+    // Before the effect of the events, so that it never takes away one that comes with the start of an attempt.
+    LaunchedEffect(vault.preparing) {
+        if (vault.preparing && message == failedAttempt) message = null
+    }
     LaunchedEffect(vault.event) {
         val event = vault.event ?: return@LaunchedEffect
         message = context.getString(event.message)
+        if (event.message in FailedAttempts) failedAttempt = message
         if (event.reload) onReload()
         vault.eventShown()
     }
@@ -324,6 +332,7 @@ fun GalleryApp(
     val openPrivate: () -> Unit = {
         if (!keyguard.isDeviceSecure) {
             message = context.getString(R.string.vault_lock_required)
+            failedAttempt = message
         } else {
             vault.requestUnlock()
         }
@@ -349,7 +358,10 @@ fun GalleryApp(
                         .invokeOnCompletion { error -> if (error != null) vault.promptFailed(prompt) }
                 },
                 onError = { reason ->
-                    if (reason != null) message = context.getString(R.string.vault_unlock_failed, reason)
+                    if (reason != null) {
+                        message = context.getString(R.string.vault_unlock_failed, reason)
+                        failedAttempt = message
+                    }
                     vault.promptFailed(prompt)
                 },
             )
@@ -659,6 +671,15 @@ fun GalleryApp(
         }
     }
 }
+
+private val FailedAttempts = setOf(
+    R.string.vault_lock_required,
+    R.string.vault_open_failed,
+    R.string.vault_prompt_expired,
+    R.string.vault_setup_failed,
+    R.string.vault_code_replace_failed,
+    R.string.vault_code_unsure,
+)
 
 /**
  * Opens an item of the whole library without swiping into hidden videos, unless it is one of them. Chosen once,
