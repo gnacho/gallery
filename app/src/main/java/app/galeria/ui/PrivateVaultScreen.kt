@@ -131,6 +131,14 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
                     DestinationTitle(stringResource(R.string.album_private))
                 }
                 VaultProgress(vault.operation)
+                vault.migration?.let {
+                    Text(stringResource(R.string.vault_migrating, it.number, it.total))
+                    LinearProgressIndicator(
+                        progress = { (it.number - 1f) / it.total },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    )
+                }
+                TextButton(enabled = !vault.preparing, onClick = vault::newCode) { Text(stringResource(R.string.vault_code_replace)) }
             }
         }
         when (val content = vault.content) {
@@ -152,15 +160,18 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
                     }
                 }
                 items(content.entries, key = { it.fileName }) { entry ->
+                    val picture by produceState<VaultPicture?>(initialValue = null, entry.fileName) { value = vault.thumbnail(entry) }
                     Column {
                         VaultThumbnail(
                             entry,
-                            vault,
+                            picture,
                             modifier = Modifier.fillMaxWidth().aspectRatio(1f).clickable { vault.openPreview(entry) },
                         )
                         Text(entry.item.displayName, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
                         Row {
-                            TextButton(enabled = idle, onClick = { vault.restore(entry) }) { Text(stringResource(R.string.restore)) }
+                            if ((picture as? VaultPicture.Failed)?.failure != VaultFailure.EarlierVault) {
+                                TextButton(enabled = idle, onClick = { vault.restore(entry) }) { Text(stringResource(R.string.restore)) }
+                            }
                             TextButton(enabled = idle, onClick = { deleting = entry }) { Text(stringResource(R.string.vault_delete)) }
                         }
                     }
@@ -199,14 +210,13 @@ private fun VaultProgress(operation: VaultOperation?) {
 }
 
 @Composable
-private fun VaultThumbnail(entry: VaultEntry, vault: VaultViewModel, modifier: Modifier) {
-    val picture by produceState<VaultPicture?>(initialValue = null, entry.fileName) { value = vault.thumbnail(entry) }
+private fun VaultThumbnail(entry: VaultEntry, picture: VaultPicture?, modifier: Modifier) {
     Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-        when (val shown = picture) {
+        when (picture) {
             null -> Unit
-            is VaultPicture.Ready -> VaultBitmap(shown, entry, ContentScale.Crop)
+            is VaultPicture.Ready -> VaultBitmap(picture, entry, ContentScale.Crop)
             is VaultPicture.Failed -> Text(
-                stringResource(shown.failure.message),
+                stringResource(picture.failure.message),
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(12.dp),
@@ -260,15 +270,19 @@ private fun VaultBitmap(picture: VaultPicture.Ready, entry: VaultEntry, scale: C
 @Composable
 private fun VaultPreviewScreen(preview: VaultPreview, vault: VaultViewModel) {
     val entry = preview.entry
+    var restorable by remember(preview) { mutableStateOf(true) }
+    val onFailure = { failure: VaultFailure -> if (failure == VaultFailure.EarlierVault) restorable = false }
     BackHandler(onBack = vault::closePreview)
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (entry.item.mimeType.startsWith("video/")) VaultVideo(preview, vault) else VaultImage(entry, vault)
+        if (entry.item.mimeType.startsWith("video/")) VaultVideo(preview, vault, onFailure) else VaultImage(entry, vault, onFailure)
         Column(modifier = Modifier.fillMaxWidth().background(Color(0x99000000)).padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vault::closePreview) { Icon(GalleryIcons.Back, stringResource(R.string.close)) }
                 Text(entry.item.displayName, modifier = Modifier.weight(1f), maxLines = 1)
-                TextButton(enabled = vault.operation == null, onClick = { vault.restore(entry) }) {
-                    Text(stringResource(R.string.restore))
+                if (restorable) {
+                    TextButton(enabled = vault.operation == null, onClick = { vault.restore(entry) }) {
+                        Text(stringResource(R.string.restore))
+                    }
                 }
             }
             VaultProgress(vault.operation)
@@ -277,12 +291,14 @@ private fun VaultPreviewScreen(preview: VaultPreview, vault: VaultViewModel) {
 }
 
 @Composable
-private fun VaultImage(entry: VaultEntry, vault: VaultViewModel) {
+private fun VaultImage(entry: VaultEntry, vault: VaultViewModel, onFailure: (VaultFailure) -> Unit) {
     val screenSide = LocalResources.current.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
     var attempt by remember(entry.fileName) { mutableIntStateOf(0) }
     val picture by produceState<VaultPicture?>(initialValue = null, entry.fileName, attempt) {
         value = null
-        value = vault.image(entry, screenSide)
+        val loaded = vault.image(entry, screenSide)
+        if (loaded is VaultPicture.Failed) onFailure(loaded.failure)
+        value = loaded
     }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (val shown = picture) {
@@ -311,7 +327,7 @@ internal fun Player.dropMedia() {
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun VaultVideo(preview: VaultPreview, vault: VaultViewModel) {
+private fun VaultVideo(preview: VaultPreview, vault: VaultViewModel, onFailure: (VaultFailure) -> Unit) {
     val context = LocalContext.current
     var failure by remember(preview) { mutableStateOf<VaultFailure?>(null) }
     val playback = remember(preview) { VaultPlayback { vault.openReader(preview.entry) } }
@@ -323,7 +339,7 @@ private fun VaultVideo(preview: VaultPreview, vault: VaultViewModel) {
             playWhenReady = preview.playWhenReady
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    failure = vaultFailure(error)
+                    failure = vaultFailure(error).also(onFailure)
                 }
             })
             prepare()

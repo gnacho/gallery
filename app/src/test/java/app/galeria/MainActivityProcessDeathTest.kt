@@ -26,6 +26,7 @@ import androidx.media3.ui.PlayerView
 import app.galeria.data.FakeMediaProvider
 import app.galeria.ui.VaultTestSupport.waitUntil
 import app.galeria.ui.VaultViewModel
+import app.galeria.ui.unlock
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,5 +1,6 @@
 package app.galeria.data
 
+import androidx.annotation.VisibleForTesting
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -44,13 +45,26 @@ import javax.crypto.spec.GCMParameterSpec
  * With c = ceil((file size - 28) / (1048576 + 28)) chunks, the plaintext length is
  * file size - 28 - 28 * c. It is trusted only after chunk c - 1 authenticates as the last one.
  *
+ * Version 2 is how files are written now. It only differs in the header, 428 bytes, and so in the 428 that
+ * replace each 28 of header size above, also in the additional data:
+ *        0     4  magic 47 56 4C 54 ("GVLT")
+ *        4     4  version = 2
+ *        8     4  plaintext bytes per chunk = 1048576
+ *       12    16  file id, as in version 1
+ *       28    16  vault id
+ *       44   384  AES-256 key of this file alone, RSA-OAEP under the public key of the vault
+ *
+ * Version 1 files all use one key from the Android Keystore. They are read, and migrated to version 2.
+ *
  * The legacy format has no header: 12-byte IV, then a single GCM ciphertext with its tag and no
  * additional data. The index entry says which format a file uses; it is never guessed from the file.
  */
 private const val Magic = 0x47564C54
-private const val Version = 1
+private const val ChunkedVersion = 1
+private const val SealedVersion = 2
 private const val ChunkSize = 1024 * 1024
-private const val HeaderSize = 28
+private const val ChunkedHeaderSize = 28
+private const val SealedHeaderSize = ChunkedHeaderSize + 16 + WrappedKeySize
 private const val IvSize = 12
 private const val TagSize = 16
 private const val ChunkOverhead = IvSize + TagSize
@@ -62,7 +76,10 @@ class VaultPayload(
     val cipherText: ByteArray,
 )
 
-class VaultDamagedException(message: String, cause: Throwable? = null) : IOException(message, cause)
+open class VaultDamagedException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** The file may be fine, but it was encrypted for a vault that has since been left behind. */
+class VaultEarlierVaultException : VaultDamagedException("Vault file belongs to another vault")
 
 /** Random access to the plaintext of a vault file. Safe to call from several threads. */
 interface VaultReader : Closeable {
@@ -78,15 +95,33 @@ interface VaultReader : Closeable {
 }
 
 class VaultCodec {
-    /** Writes [source] in the chunked format, for a file named [fileId]. Closes neither stream. */
-    fun encrypt(source: InputStream, target: OutputStream, key: SecretKey, fileId: UUID) {
-        val header = ByteBuffer.allocate(HeaderSize)
+    /** Writes [source] as version 2, for a file of the vault of [target] named [fileId]. Closes neither stream. */
+    fun seal(source: InputStream, output: OutputStream, target: VaultSealingKey, fileId: UUID) {
+        val fileKey = cipherOrIoError { target.newFileKey() }
+        val header = ByteBuffer.allocate(SealedHeaderSize)
+            .put(commonHeader(SealedVersion, fileId))
+            .putLong(target.vaultId.mostSignificantBits)
+            .putLong(target.vaultId.leastSignificantBits)
+            .put(fileKey.wrapped)
+            .array()
+        encrypt(source, output, fileKey.key, header)
+    }
+
+    /** Writes version 1. The app no longer does; tests need such files to read and migrate. */
+    @VisibleForTesting
+    internal fun encrypt(source: InputStream, target: OutputStream, key: SecretKey, fileId: UUID) =
+        encrypt(source, target, key, commonHeader(ChunkedVersion, fileId))
+
+    private fun commonHeader(version: Int, fileId: UUID): ByteArray =
+        ByteBuffer.allocate(ChunkedHeaderSize)
             .putInt(Magic)
-            .putInt(Version)
+            .putInt(version)
             .putInt(ChunkSize)
             .putLong(fileId.mostSignificantBits)
             .putLong(fileId.leastSignificantBits)
             .array()
+
+    private fun encrypt(source: InputStream, target: OutputStream, key: SecretKey, header: ByteArray) {
         target.write(header)
         // The last chunk is sealed differently, so one chunk is always read ahead.
         var current = ByteArray(ChunkSize)
@@ -112,11 +147,24 @@ class VaultCodec {
         }
     }
 
-    /** Opens the chunked file named [fileId]. Fails unless its header, size and last chunk are intact. */
-    fun openChunked(file: File, key: SecretKey, fileId: UUID): VaultReader {
+    /** Opens the version 1 file named [fileId]. Fails unless its header, size and last chunk are intact. */
+    fun openChunked(file: File, key: SecretKey, fileId: UUID): VaultReader =
+        open(file) { ChunkedVaultReader(it, ChunkedVersion, ChunkedHeaderSize, fileId) { key } }
+
+    /** Opens the version 2 file named [fileId], under the same conditions. */
+    fun openSealed(file: File, session: VaultSession, fileId: UUID): VaultReader = open(file) { input ->
+        ChunkedVaultReader(input, SealedVersion, SealedHeaderSize, fileId) { fields ->
+            if (UUID(fields.getLong(), fields.getLong()) != session.sealingKey.vaultId) {
+                throw VaultEarlierVaultException()
+            }
+            cipherOrIoError { session.fileKey(ByteArray(WrappedKeySize).also(fields::get)) }
+        }
+    }
+
+    private fun open(file: File, reader: (RandomAccessFile) -> VaultReader): VaultReader {
         val input = RandomAccessFile(file, "r")
         try {
-            return ChunkedVaultReader(input, key, fileId)
+            return reader(input)
         } catch (error: Throwable) {
             input.close()
             throw error
@@ -145,15 +193,19 @@ internal inline fun <T> cipherOrIoError(block: () -> T): T =
     }
 
 private fun chunkAad(header: ByteArray, index: Long, last: Boolean): ByteArray =
-    ByteBuffer.allocate(HeaderSize + Long.SIZE_BYTES + 1).put(header).putLong(index).put(if (last) 1 else 0).array()
+    ByteBuffer.allocate(header.size + Long.SIZE_BYTES + 1).put(header).putLong(index).put(if (last) 1 else 0).array()
 
+/** [keyOf] gets the header right after the file id. */
 private class ChunkedVaultReader(
     private val input: RandomAccessFile,
-    private val key: SecretKey,
+    version: Int,
+    headerSize: Int,
     fileId: UUID,
+    keyOf: (ByteBuffer) -> SecretKey,
 ) : VaultReader {
     private val fileSize = input.length()
     private val header: ByteArray
+    private val key: SecretKey
     private val lastIndex: Long
     override val length: Long
 
@@ -165,16 +217,17 @@ private class ChunkedVaultReader(
     private var cachedIndex: Long
 
     init {
-        val body = fileSize - HeaderSize
+        val body = fileSize - headerSize
         if (body < ChunkOverhead) throw VaultDamagedException("Vault file is too short")
-        header = ByteArray(HeaderSize).also(input::readFully)
+        header = ByteArray(headerSize).also(input::readFully)
         val fields = ByteBuffer.wrap(header)
         if (fields.getInt() != Magic) throw VaultDamagedException("Not a chunked vault file")
-        if (fields.getInt() != Version) throw VaultDamagedException("Unsupported vault file version")
+        if (fields.getInt() != version) throw VaultDamagedException("Unsupported vault file version")
         if (fields.getInt() != ChunkSize) throw VaultDamagedException("Unsupported vault chunk size")
         if (UUID(fields.getLong(), fields.getLong()) != fileId) {
             throw VaultDamagedException("Vault file belongs to another entry")
         }
+        key = keyOf(fields)
         lastIndex = (body - 1) / SealedChunkSize
         val lastPlainSize = body - lastIndex * SealedChunkSize - ChunkOverhead
         if (lastPlainSize < 0 || (lastPlainSize == 0L && lastIndex > 0)) {
@@ -222,7 +275,7 @@ private class ChunkedVaultReader(
     }
 
     private fun decryptChunk(index: Long): ByteArray {
-        val start = HeaderSize + index * SealedChunkSize
+        val start = header.size + index * SealedChunkSize
         val size = minOf(fileSize - start, SealedChunkSize.toLong()).toInt()
         input.seek(start)
         input.readFully(sealed, 0, size)

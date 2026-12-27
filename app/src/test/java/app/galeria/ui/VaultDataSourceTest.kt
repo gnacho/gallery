@@ -11,8 +11,9 @@ import androidx.media3.datasource.TransferListener
 import app.galeria.data.MediaItem
 import app.galeria.data.VaultFileStore
 import app.galeria.data.VaultReader
+import app.galeria.data.openReader
+import app.galeria.data.write
 import java.io.IOException
-import javax.crypto.spec.SecretKeySpec
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -29,7 +30,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class VaultDataSourceTest {
     private val clear = ByteArray(2 * Chunk + 77) { (it * 31 + it / 251).toByte() }
-    private val store = VaultFileStore(RuntimeEnvironment.getApplication(), SecretKeySpec(ByteArray(32) { it.toByte() }, "AES"))
+    private val store = VaultFileStore(RuntimeEnvironment.getApplication(), { null })
     private val entry = store.write(MediaItem(1, "content://media/1", "v.mp4", "video/mp4", 1L), clear.inputStream())
     private val readers = mutableListOf<CountingReader>()
     private val playback = VaultPlayback { CountingReader(store.openReader(entry)).also { readers += it } }

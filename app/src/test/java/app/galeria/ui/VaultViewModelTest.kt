@@ -12,6 +12,7 @@ import app.galeria.ui.VaultTestSupport.files
 import app.galeria.ui.VaultTestSupport.item
 import app.galeria.ui.VaultTestSupport.openVault
 import app.galeria.ui.VaultTestSupport.stored
+import app.galeria.ui.VaultTestSupport.storedInAnEarlierVault
 import app.galeria.ui.VaultTestSupport.viewModel
 import app.galeria.ui.VaultTestSupport.waitUntil
 import java.io.ByteArrayOutputStream
@@ -327,6 +328,7 @@ class VaultViewModelTest {
         val missing = stored("b.jpg")
         assertTrue(fileOf(missing).delete())
         val model = viewModel()
+        model.unlock()
 
         for ((failing, message) in listOf(entry to R.string.vault_item_damaged, missing to R.string.vault_restore_failed)) {
             model.restore(failing)
@@ -337,6 +339,20 @@ class VaultViewModelTest {
         }
         assertEquals(2, openVault().entries().size)
         assertEquals(setOf(entry.fileName), files())
+    }
+
+    @Test
+    fun anItemOfAnEarlierVaultIsNotSaidToBeDamaged() {
+        val entry = storedInAnEarlierVault("a.jpg")
+        val model = viewModel()
+        model.unlock()
+
+        model.restore(entry)
+
+        waitUntil("the failure") { model.event != null }
+        assertEquals(R.string.vault_item_earlier_vault, model.event?.message)
+        assertEquals(setOf(entry.fileName), files())
+        assertEquals(1, openVault().entries().size)
     }
 
     @Test
@@ -358,6 +374,7 @@ class VaultViewModelTest {
     fun failuresToSaveTheIndexAreReported() {
         val entry = stored("a.jpg")
         val model = viewModel { openVault(VaultIndexStore(ReadOnlyPreferences(application))) }
+        model.unlock()
 
         model.delete(entry)
         waitUntil("the failed deletion") { model.event != null }

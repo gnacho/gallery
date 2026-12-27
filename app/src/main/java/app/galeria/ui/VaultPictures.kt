@@ -9,17 +9,21 @@ import androidx.annotation.StringRes
 import androidx.media3.common.PlaybackException
 import app.galeria.R
 import app.galeria.data.VaultDamagedException
+import app.galeria.data.VaultEarlierVaultException
+import app.galeria.data.VaultOldKeyMissingException
 import app.galeria.data.VaultReader
 import java.io.IOException
 import kotlin.math.roundToInt
 
-/** Why something in the vault cannot be shown. Only [Damaged] is a statement about the file. */
+/** Why something in the vault cannot be shown. Only [Damaged] is a statement about the file, and only [KeyMissing] about its key. */
 internal enum class VaultFailure(@param:StringRes val message: Int) {
     Damaged(R.string.vault_item_damaged),
 
     /** Possibly temporary, as when the Keystore fails: worth another try. */
     Unreadable(R.string.vault_item_unreadable),
     Unsupported(R.string.vault_item_unsupported),
+    KeyMissing(R.string.vault_item_no_key),
+    EarlierVault(R.string.vault_item_earlier_vault),
 }
 
 internal sealed interface VaultPicture {
@@ -64,7 +68,9 @@ private fun loadPicture(openReader: () -> VaultReader, decode: (VaultReader) -> 
 internal fun vaultFailure(error: Throwable): VaultFailure {
     val causes = generateSequence(error) { it.cause }
     return when {
+        causes.any { it is VaultEarlierVaultException } -> VaultFailure.EarlierVault
         causes.any { it is VaultDamagedException } -> VaultFailure.Damaged
+        causes.any { it is VaultOldKeyMissingException } -> VaultFailure.KeyMissing
         error is ImageDecoder.DecodeException || error is UnsupportedVaultMediaException -> VaultFailure.Unsupported
         error is PlaybackException && error.errorCode in UndecodableErrorCodes -> VaultFailure.Unsupported
         else -> VaultFailure.Unreadable
