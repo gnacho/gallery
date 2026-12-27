@@ -90,6 +90,8 @@ fun GalleryApp(
     state: GalleryUiState,
     viewerStateKey: String = "",
     requestedEditor: MediaItem? = null,
+    /** [requestedEditor] as it is right now, which this composition may not have seen yet. */
+    currentRequestedEditor: () -> MediaItem? = { null },
     onRequestedEditorClosed: () -> Unit = {},
     notice: String? = null,
     onNoticeShown: () -> Unit = {},
@@ -422,20 +424,36 @@ fun GalleryApp(
                     onReload()
                 },
             )
-            editingItem != null -> EditorScreen(
-                item = requireNotNull(editingItem),
-                onClose = {
-                    editingItem = null
-                    onRequestedEditorClosed()
-                },
-                onSaved = {
-                    editingItem = null
-                    onRequestedEditorClosed()
-                    selection = selection.clear()
-                    message = context.getString(R.string.edit_copy_saved)
-                    onReload()
-                },
-            )
+            editingItem != null -> {
+                val edited = requireNotNull(editingItem)
+                EditorScreen(
+                    item = edited,
+                    onClose = {
+                        // With another photo already requested, the close was meant for the one it replaces.
+                        if (currentRequestedEditor()?.let { it.uri != edited.uri } != true) {
+                            editingItem = null
+                            onRequestedEditorClosed()
+                        }
+                    },
+                    onSaved = {
+                        editingItem = null
+                        onRequestedEditorClosed()
+                        selection = selection.clear()
+                        message = context.getString(R.string.edit_copy_saved)
+                        onReload()
+                    },
+                    isReplaced = { currentRequestedEditor()?.let { it.uri != edited.uri } == true },
+                    // Another item is being edited by now: report, and leave its editor alone.
+                    onSavedInBackground = { error ->
+                        if (error == null) {
+                            message = context.getString(R.string.edit_copy_saved)
+                            onReload()
+                        } else {
+                            message = error.message ?: context.getString(R.string.save_failed)
+                        }
+                    },
+                )
+            }
             state.viewerItem != null -> ViewerSavedState(owner = viewerStateKey) {
                 val opened = requireNotNull(state.viewerItem)
                 val viewerItems = when (val source = state.viewerSource) {

@@ -53,7 +53,8 @@ internal fun VideoEditorScreen(item: MediaItem, onClose: () -> Unit, onSaved: ()
     var end by remember(item.uri) { mutableStateOf(duration) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    BackHandler(enabled = !saving, onBack = onClose)
+    // Consumed while saving: leaving would drop the export before its copy is stored.
+    BackHandler { if (!saving) onClose() }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(

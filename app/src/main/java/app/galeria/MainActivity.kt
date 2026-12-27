@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
                     state = model.state,
                     viewerStateKey = model.instanceKey,
                     requestedEditor = model.requestedEditor,
+                    currentRequestedEditor = { model.requestedEditor },
                     onRequestedEditorClosed = model::editorClosed,
                     notice = model.notice,
                     onNoticeShown = model::noticeShown,

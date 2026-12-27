@@ -615,6 +615,7 @@ class ViewerSourceTest {
         val video: Boolean = false,
         /** Taken on this day some years ago, so it is a memory. Four, because this day can be a February 29. */
         val aged: Boolean = false,
+        val name: String = "photo-$id.jpg",
     )
 
     /** A MediaStore, the newest first by id, that can be changed while the app runs. */
@@ -627,6 +628,19 @@ class ViewerSourceTest {
         var refusal: RuntimeException? = null
         val renamed = mutableListOf<String>()
         val moved = mutableListOf<String>()
+        /** The favorite value of each consent request for one. */
+        val favoriteRequests = mutableListOf<Int>()
+
+        /** Runs once the answer about one item is built, before it is handed out. */
+        @Volatile
+        var onItemRead: ((Long) -> Unit)? = null
+
+        @Volatile
+        var onOpenFile: ((Uri) -> Unit)? = null
+
+        /** The item whose query gets no cursor, as from a provider that died. */
+        @Volatile
+        var unanswered: Long? = null
 
         override fun onCreate() = true
 
@@ -637,12 +651,14 @@ class ViewerSourceTest {
             ExifInterface(photo).apply { setLatLong(40.4, -3.7) }.saveAttributes()
         }
 
-        override fun query(uri: Uri, columns: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor {
+        override fun query(uri: Uri, columns: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor? {
             val id = uri.lastPathSegment?.toLongOrNull()
+            if (id != null && id == unanswered) return null
             return cursor(uri, rows.filter { if (id == null) !it.trashed else it.id == id })
+                .also { if (id != null) onItemRead?.invoke(id) }
         }
 
-        override fun query(uri: Uri, columns: Array<String>?, args: Bundle?, signal: CancellationSignal?): Cursor = when {
+        override fun query(uri: Uri, columns: Array<String>?, args: Bundle?, signal: CancellationSignal?): Cursor? = when {
             args?.containsKey(MediaStore.QUERY_ARG_MATCH_FAVORITE) == true -> cursor(uri, rows.filter { it.favorite && !it.trashed })
             args?.containsKey(MediaStore.QUERY_ARG_MATCH_TRASHED) == true -> cursor(uri, rows.filter { it.trashed })
             else -> query(uri, columns, null, null, null)
@@ -656,7 +672,7 @@ class ViewerSourceTest {
             for (row in rows.filter { it.video == video }) {
                 addRow(
                     arrayOf<Any>(
-                        row.id, "photo-${row.id}.jpg", if (row.video) "video/mp4" else "image/jpeg",
+                        row.id, row.name, if (row.video) "video/mp4" else "image/jpeg",
                         (if (row.aged) memory else 1_000_000L) - row.id, row.album.hashCode(), row.album,
                         if (row.favorite) 1 else 0, if (row.trashed) 1 else 0,
                     ),
@@ -670,12 +686,18 @@ class ViewerSourceTest {
             ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
         }
 
-        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
-            ParcelFileDescriptor.open(photo, ParcelFileDescriptor.parseMode(mode))
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            onOpenFile?.invoke(uri)
+            return ParcelFileDescriptor.open(photo, ParcelFileDescriptor.parseMode(mode))
+        }
 
         /** Builds the consent requests. */
         override fun call(method: String, arg: String?, extras: Bundle?) = Bundle().apply {
             refusal?.let { throw it }
+            @Suppress("DEPRECATION")
+            extras?.keySet()?.mapNotNull { extras.get(it) as? ContentValues }
+                ?.mapNotNull { it.getAsInteger(MediaStore.MediaColumns.IS_FAVORITE) }
+                ?.let(favoriteRequests::addAll)
             putParcelable("result", PendingIntent.getActivity(context, 0, Intent(method), PendingIntent.FLAG_IMMUTABLE))
         }
 

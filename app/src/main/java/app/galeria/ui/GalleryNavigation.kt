@@ -67,7 +67,14 @@ object GalleryNavigation {
         )
     }
 
-    /** External items are not read again with the library, so one that was deleted has to be taken out. */
+    /**
+     * What a new read of external items says, by URI: the item as it is now, or null when it is gone. Only
+     * items that are still here change, so one taken out meanwhile does not come back.
+     */
+    fun externalRefreshed(state: GalleryUiState, read: Map<String, MediaItem?>) =
+        state.copy(externalItems = state.externalItems.mapNotNull { if (it.uri in read) read[it.uri] else it })
+
+    /** A trashed item is still a row, so reading it again does not take it out: this does. */
     fun externalRemoved(state: GalleryUiState, uri: String) =
         state.copy(externalItems = state.externalItems.filter { it.uri != uri })
 

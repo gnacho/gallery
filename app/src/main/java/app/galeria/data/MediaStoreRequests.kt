@@ -9,7 +9,9 @@ import android.provider.MediaStore
  * Whether the item is a row of MediaStore. Another app can hand over one that is not, of which only the bytes can
  * be read: nothing here can change, move or delete it.
  */
-val MediaItem.isInMediaStore: Boolean get() = Uri.parse(uri).authority == MediaStore.AUTHORITY
+val MediaItem.isInMediaStore: Boolean get() = Uri.parse(uri).isInMediaStore
+
+val Uri.isInMediaStore: Boolean get() = authority == MediaStore.AUTHORITY
 
 /** MediaStore may refuse any of these with an exception, such as for an item that is not one of its rows. */
 object MediaStoreRequests {
