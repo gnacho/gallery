@@ -3,6 +3,7 @@ package app.galeria.data
 import android.content.ContextWrapper
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.KeyFactory
 import java.security.ProviderException
@@ -33,6 +34,7 @@ class VaultMigrationTest {
     private val context = RuntimeEnvironment.getApplication()
     private val keystore = TestVault.ownKeystore()
     private val index = VaultIndexStore(context)
+    private val records = VaultIndexRecords(context)
     private val files = VaultFileStore(context, keystore::oldKey)
     private val oldFolder = File(context.filesDir, "vault")
     private val newFolder = File(context.filesDir, "vault2")
@@ -46,9 +48,7 @@ class VaultMigrationTest {
         val expected = mapOf(
             legacy() to "legacy vault file".encodeToByteArray(),
             chunked(large) to large,
-            TestVault.addOld(
-                context, VaultFormat.Chunked, ChunkedVaultFixture.hexToByteArray(), UUID.fromString(ChunkedVaultFixtureName),
-            ) to "chunked vault file".encodeToByteArray(),
+            addOldRecord(VaultFormat.Chunked, ChunkedVaultFixture.hexToByteArray(), UUID.fromString(ChunkedVaultFixtureName)) to "chunked vault file".encodeToByteArray(),
         )
         val before = vault().entries()
         val progress = mutableListOf<Pair<Int, Int>>()
@@ -59,7 +59,10 @@ class VaultMigrationTest {
         assertEquals(0, result.kept)
         assertEquals(listOf(1 to 3, 2 to 3, 3 to 3), progress)
         val after = vault().entries()
-        assertEquals(before.map { Triple(it.item, it.fileName, it.importedAt) }, after.map { Triple(it.item, it.fileName, it.importedAt) })
+        assertEquals(
+            before.map { Triple(it.item, it.fileName, it.importedAt) }.sortedBy { it.second },
+            after.map { Triple(it.item, it.fileName, it.importedAt) }.sortedBy { it.second },
+        )
         assertTrue(after.all { it.format == VaultFormat.Sealed })
         for ((entry, clear) in expected) {
             // The entry from before the migration still opens, as a screen may be holding it.
@@ -73,8 +76,10 @@ class VaultMigrationTest {
     fun canDieAtEveryStep() {
         val steps = mapOf<String, () -> VaultMigration>(
             "after writing the new file" to { migration(sealingKey = { throw Death() }) },
-            "before the index changes" to { migration(updateIndex = { throw Death() }) },
-            "after the index changes" to { migration(updateIndex = { update(it); throw Death() }) },
+            "before the index changes" to { migration(updateIndex = { _, _ -> throw Death() }) },
+            "after the index changes" to {
+                migration(updateIndex = { entry, sealed -> updateIndex(entry, sealed); throw Death() })
+            },
             "before the old key is deleted" to {
                 migration(keystore = object : VaultKeystore by keystore {
                     override fun deleteOldKey() = throw Death()
@@ -92,7 +97,7 @@ class VaultMigrationTest {
             repeat(2) {
                 assertContentEquals("legacy vault file".encodeToByteArray(), read(entry), name)
                 assertContentEquals(byteArrayOf(1, 2, 3), read(second), name)
-                assertEquals(listOf(second.fileName, entry.fileName), vault().entries().map { it.fileName }, name)
+                assertEquals(setOf(second.fileName, entry.fileName), vault().entries().map { it.fileName }.toSet(), name)
                 assertTrue(vault().migrate(TestVault.session, { true }).finished, name)
             }
             assertTrue(oldFolder.list()!!.isEmpty(), name)
@@ -207,9 +212,9 @@ class VaultMigrationTest {
 
     @Test
     fun aFileThatCannotBeReadNowDoesNotStopTheOthers() {
-        val last = legacy()
-        val unreadable = chunked(byteArrayOf(1, 2, 3))
-        val first = chunked(byteArrayOf(4))
+        val last = addOldRecord(VaultFormat.Legacy, LegacyVaultFixture.hexToByteArray(), importedAt = 1L)
+        val unreadable = chunked(byteArrayOf(1, 2, 3), importedAt = 2L)
+        val first = chunked(byteArrayOf(4), importedAt = 3L)
         // Opening it fails when its key is asked for, as with a disk error or a busy Keystore.
         var opened = 0
         val failing = VaultFileStore(context, { if (++opened == 2) throw ProviderException("Busy") else keystore.oldKey() })
@@ -253,7 +258,7 @@ class VaultMigrationTest {
     fun anIndexThatCannotBeSavedKeepsBothFiles() {
         val entry = legacy()
 
-        assertFalse(migration(updateIndex = { it(index.load()); false }).run(TestVault.session, { true }) { _, _ -> }.finished)
+        assertFalse(migration(updateIndex = { _, _ -> throw IOException("disk full") }).run(TestVault.session, { true }) { _, _ -> }.finished)
 
         assertEquals(listOf(entry.fileName), oldFolder.list()!!.toList())
         assertEquals(listOf(entry.fileName), newFolder.list()!!.toList())
@@ -291,7 +296,7 @@ class VaultMigrationTest {
         chunked(byteArrayOf(1))
         var left = 1
 
-        val result = vault().migrate(TestVault.session, { left-- > 0 })
+        val result = migration().run(TestVault.session, { left-- > 0 }) { _, _ -> }
 
         assertFalse(result.finished)
         assertEquals(1, vault().entries().count { it.format == VaultFormat.Sealed })
@@ -302,9 +307,9 @@ class VaultMigrationTest {
     @Test
     fun anItemDeletedMeanwhileDoesNotComeBack() {
         val entry = legacy()
-        val meanwhile = migration(updateIndex = { change ->
-            assertTrue(vault().deletePermanent(entry))
-            update(change)
+        val meanwhile = migration(updateIndex = { deleted, _ ->
+            assertTrue(vault().deletePermanent(deleted))
+            false
         })
 
         assertTrue(meanwhile.run(TestVault.session, { true }) { _, _ -> }.finished)
@@ -312,6 +317,17 @@ class VaultMigrationTest {
         assertTrue(vault().entries().isEmpty())
         assertTrue(oldFolder.list()!!.isEmpty())
         assertTrue(newFolder.list()!!.isEmpty())
+    }
+
+    @Test
+    fun theOldKeyIsKeptWhileAnyRecordCannotBeRead() {
+        sealedRecord()
+        File(context.filesDir, "vault_index").apply { mkdirs() }.resolve("junk").writeBytes(byteArrayOf(1, 2, 3))
+
+        assertTrue(migration().run(TestVault.session, { true }) { _, _ -> }.finished)
+
+        // The listing did not read every record, so nothing may assume all entries are sealed.
+        assertNotNull(keystore.old)
     }
 
     private fun publicKeyOf(file: VaultKeyFile): PublicKey {
@@ -331,24 +347,57 @@ class VaultMigrationTest {
         }
     }
 
-    private fun legacy() = TestVault.addOld(context, VaultFormat.Legacy, LegacyVaultFixture.hexToByteArray())
+    private fun legacy() = addOldRecord(VaultFormat.Legacy, LegacyVaultFixture.hexToByteArray())
 
-    private fun chunked(clear: ByteArray): VaultEntry {
+    private fun chunked(clear: ByteArray, importedAt: Long = 7L): VaultEntry {
         val id = UUID.randomUUID()
         val stored = ByteArrayOutputStream().also { VaultCodec().encrypt(clear.inputStream(), it, keystore.old!!, id) }
-        return TestVault.addOld(context, VaultFormat.Chunked, stored.toByteArray(), id)
+        return addOldRecord(VaultFormat.Chunked, stored.toByteArray(), id, importedAt)
+    }
+
+    private fun addOldRecord(format: VaultFormat, stored: ByteArray, id: UUID = UUID.randomUUID(), importedAt: Long = 7L): VaultEntry {
+        val item = MediaItem(id.leastSignificantBits, "content://media/old", "$id.jpg", "image/jpeg", 1L)
+        val entry = VaultEntry(item, id.toString(), importedAt, format)
+        File(context.filesDir, "vault").apply { mkdirs() }.resolve(entry.fileName).writeBytes(stored)
+        // A non-sealed entry stays in the plaintext document until its file is converted.
+        assertTrue(index.replace(listOf(entry) + index.load()))
+        return entry
+    }
+
+    /** A sealed entry with no old-format file, so the old folder is empty. */
+    private fun sealedRecord(): VaultEntry {
+        val id = UUID.randomUUID()
+        val entry = VaultEntry(MediaItem(id.leastSignificantBits, "content://media/old", "$id.jpg", "image/jpeg", 1L), id.toString(), 7L, VaultFormat.Sealed)
+        val sealed = ByteArrayOutputStream().also {
+            VaultCodec().seal("content".byteInputStream(), it, TestVault.session.sealingKey, id)
+        }.toByteArray()
+        File(context.filesDir, "vault2").apply { mkdirs() }.resolve(id.toString()).writeBytes(sealed)
+        records.write(entry, TestVault.session.sealingKey)
+        return entry
     }
 
     private fun vault() = TestVault.open(context, keystore = keystore)
 
     private fun read(entry: VaultEntry) = vault().openStream(entry, TestVault.session).use { it.readBytes() }
 
-    private fun update(change: (List<VaultEntry>) -> List<VaultEntry>) = index.replace(change(index.load()))
-
     private fun migration(
-        updateIndex: ((List<VaultEntry>) -> List<VaultEntry>) -> Boolean = ::update,
+        updateIndex: (VaultEntry, VaultEntry) -> Boolean = ::updateIndex,
         keystore: VaultKeystore = this.keystore,
         files: VaultFileStore = this.files,
         sealingKey: () -> VaultSealingKey = { TestVault.session.sealingKey },
-    ) = VaultMigration(files, index::load, updateIndex, keystore, sealingKey)
+        isListed: (VaultEntry) -> Boolean = { entry ->
+            index.load().any { it.fileName == entry.fileName && it.format == entry.format }
+        },
+    ) = VaultMigration(files, { vault().listing(TestVault.session) }, isListed, updateIndex, keystore, sealingKey)
+
+    /** Writes the record, reads it back, and only then removes the plaintext entry. */
+    private fun updateIndex(entry: VaultEntry, sealed: VaultEntry): Boolean {
+        records.write(sealed, TestVault.session.sealingKey)
+        val reread = records.read(entry.fileName, TestVault.session) ?: throw IOException("Unable to read back the vault index record")
+        if (!(reread.item == sealed.item && reread.fileName == sealed.fileName && reread.importedAt == sealed.importedAt && reread.format == sealed.format)) {
+            records.delete(entry.fileName)
+            throw IOException("The vault index record does not match")
+        }
+        return index.replace(index.load().filterNot { it.fileName == entry.fileName })
+    }
 }

@@ -7,6 +7,7 @@ import app.galeria.data.LegacyVaultFixture
 import app.galeria.data.PrivateVault
 import app.galeria.data.SoftwareVaultKeystore
 import app.galeria.data.TestVault
+import app.galeria.data.entries
 import app.galeria.data.VaultFormat
 import app.galeria.data.VaultKeyFile
 import app.galeria.data.VaultRecoveryCode

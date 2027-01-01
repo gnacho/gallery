@@ -1,11 +1,13 @@
 package app.galeria.data
 
+import java.nio.ByteBuffer
 import java.security.KeyFactory
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
@@ -36,6 +38,25 @@ class VaultSealingKey(val vaultId: UUID, private val publicKey: PublicKey) {
 class VaultSession internal constructor(val sealingKey: VaultSealingKey, encodedPrivateKey: ByteArray) {
     private val privateKey: PrivateKey =
         KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(encodedPrivateKey))
+
+    // Decrypted index entries, keyed by the bytes of their record. Listing runs after every change, and from
+    // several IO threads, so this must be safe to share. The cache dies with the session, as the entries do.
+    private val indexCache = ConcurrentHashMap<ByteBuffer, VaultEntry>()
+
+    /**
+     * The entry of the record named [fileName], decrypting it once and then remembering it. A cached entry is
+     * trusted only while the record that produced it is unchanged: a different one gets a different key.
+     */
+    internal fun indexEntry(recordBytes: ByteArray, fileName: String, decrypt: (ByteArray, String) -> VaultEntry): VaultEntry {
+        val key = ByteBuffer.wrap(recordBytes)
+        indexCache[key]?.let { cached ->
+            if (cached.fileName != fileName) throw VaultDamagedException("Vault record belongs to another entry")
+            return cached
+        }
+        val entry = decrypt(recordBytes, fileName)
+        indexCache[key] = entry
+        return entry
+    }
 
     /** Not kept: it takes a few milliseconds, and each file is opened once and then read through its reader. */
     internal fun fileKey(wrapped: ByteArray): SecretKey {

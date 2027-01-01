@@ -29,13 +29,14 @@ internal fun VaultEntry.stored(format: VaultFormat) = VaultEntry(item, fileName,
  */
 internal class VaultMigration(
     private val files: VaultFileStore,
-    private val entries: () -> List<VaultEntry>,
-    private val updateIndex: ((List<VaultEntry>) -> List<VaultEntry>) -> Boolean,
+    private val listing: () -> VaultListing,
+    private val isListed: (VaultEntry) -> Boolean,
+    private val updateIndex: (VaultEntry, VaultEntry) -> Boolean,
     private val keystore: VaultKeystore,
     private val sealingKey: () -> VaultSealingKey,
 ) {
     fun run(session: VaultSession, goOn: () -> Boolean, onFile: (Int, Int) -> Unit): VaultMigrationResult {
-        val old = entries().filter { it.format != VaultFormat.Sealed }
+        val old = listing().entries.filter { it.format != VaultFormat.Sealed }
         var kept = 0
         var unreadable = 0
         var skipped = 0
@@ -58,7 +59,11 @@ internal class VaultMigration(
             }
         }
         deleteMigratedLeftovers(session)
-        if (files.oldFolderIsEmpty() && entries().none { it.format != VaultFormat.Sealed }) keystore.deleteOldKey()
+        // The old key must only go once every record was read, or a non-sealed entry may have been missed.
+        val complete = listing()
+        if (complete.complete && files.oldFolderIsEmpty() && complete.entries.none { it.format != VaultFormat.Sealed }) {
+            keystore.deleteOldKey()
+        }
         return VaultMigrationResult(kept, unreadable, finished = skipped == 0)
     }
 
@@ -78,12 +83,8 @@ internal class VaultMigration(
         }
         var replaced = false
         if (listed) {
-            val saved = updateIndex { current ->
-                replaced = current.any { it.isSameAs(entry) }
-                current.map { if (it.isSameAs(entry)) sealed else it }
-            }
-            // It may have reached the disk after all, so both files stay.
-            if (!saved) throw IOException("Unable to save the vault index")
+            // Replaces the entry only if it is still listed, and never resurrects one that was deleted meanwhile.
+            replaced = updateIndex(entry, sealed)
         }
         // If it is not in the list any more, the user has restored or deleted it meanwhile.
         files.delete(if (replaced) entry else sealed)
@@ -96,7 +97,7 @@ internal class VaultMigration(
 
     /** Old files whose new copy is already in the index: the process died just before deleting them. */
     private fun deleteMigratedLeftovers(session: VaultSession) {
-        for (entry in entries().filter { it.format == VaultFormat.Sealed }) {
+        for (entry in listing().entries.filter { it.format == VaultFormat.Sealed }) {
             val old = entry.stored(VaultFormat.Chunked)
             if (!files.exists(old)) continue
             try {
@@ -115,10 +116,6 @@ internal class VaultMigration(
         }
         return digest.digest()
     }
-
-    private fun isListed(entry: VaultEntry) = entries().any { it.isSameAs(entry) }
-
-    private fun VaultEntry.isSameAs(other: VaultEntry) = fileName == other.fileName && format == other.format
 }
 
 /** Marks the failures of [block] as those of one file, unless their class already says so. */

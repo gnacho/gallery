@@ -180,6 +180,7 @@
     <string name="vault_empty_message">Mueve elementos aquí desde la selección o el visor.</string>
     <string name="vault_private_video">Vídeo privado</string>
     <string name="vault_delete_confirm">Se eliminará la única copia cifrada de %1$s.</string>
+    <string name="vault_delete_unreadable_confirm">Se eliminará la única copia cifrada de este elemento.</string>
     <string name="vault_item_restored">Elemento restaurado</string>
     <string name="vault_restore_failed">No se pudo completar la restauración. El elemento sigue en el cofre y puede que también haya una copia en la galería.</string>
     <string name="vault_delete">Borrar</string>

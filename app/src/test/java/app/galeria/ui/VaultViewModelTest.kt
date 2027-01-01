@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModelStore
 import app.galeria.R
 import app.galeria.data.VaultEntry
 import app.galeria.data.VaultIndexStore
+import app.galeria.data.entries
+import app.galeria.data.orphans
 import app.galeria.ui.VaultTestSupport.application
 import app.galeria.ui.VaultTestSupport.fileOf
 import app.galeria.ui.VaultTestSupport.files
@@ -37,6 +39,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -352,7 +355,21 @@ class VaultViewModelTest {
         waitUntil("the failure") { model.event != null }
         assertEquals(R.string.vault_item_earlier_vault, model.event?.message)
         assertEquals(setOf(entry.fileName), files())
-        assertEquals(1, openVault().entries().size)
+        // Its record is sealed for another vault, so it cannot be listed, only deleted.
+        assertTrue(openVault().entries().isEmpty())
+        assertEquals(1, openVault().orphans().size)
+    }
+
+    @Test
+    fun lockClearsOrphans() {
+        storedInAnEarlierVault("a.jpg")
+        val model = viewModel()
+        model.unlock()
+        waitUntil("the orphans") { model.orphans.isNotEmpty() }
+
+        model.lock()
+
+        assertTrue(model.orphans.isEmpty())
     }
 
     @Test
@@ -371,19 +388,24 @@ class VaultViewModelTest {
     }
 
     @Test
-    fun failuresToSaveTheIndexAreReported() {
+    fun failuresToRemoveTheRecordAreReported() {
         val entry = stored("a.jpg")
-        val model = viewModel { openVault(VaultIndexStore(ReadOnlyPreferences(application))) }
+        val model = viewModel()
         model.unlock()
-
-        model.delete(entry)
-        waitUntil("the failed deletion") { model.event != null }
-        assertEquals(R.string.vault_delete_failed, model.event?.message)
-        model.eventShown()
-        model.restore(entry)
-        waitUntil("the restore") { model.event != null }
-
-        assertEquals(R.string.vault_restored_kept, model.event?.message)
+        val index = File(application.filesDir, "vault_index").apply { mkdirs() }
+        assertTrue(index.setWritable(false))
+        assumeFalse("Running as root", index.canWrite())
+        try {
+            model.delete(entry)
+            waitUntil("the failed deletion") { model.event != null }
+            assertEquals(R.string.vault_delete_failed, model.event?.message)
+            model.eventShown()
+            model.restore(entry)
+            waitUntil("the restore") { model.event != null }
+            assertEquals(R.string.vault_restored_kept, model.event?.message)
+        } finally {
+            index.setWritable(true)
+        }
         assertEquals(setOf(entry.fileName), files())
     }
 
@@ -434,20 +456,4 @@ class VaultViewModelTest {
     private fun jpeg(): ByteArray = ByteArrayOutputStream().also {
         Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
     }.toByteArray()
-
-    /** Preferences that cannot be saved. */
-    private class ReadOnlyPreferences(base: android.content.Context) : android.content.ContextWrapper(base) {
-        override fun getApplicationContext() = this
-        override fun getSharedPreferences(name: String, mode: Int): android.content.SharedPreferences {
-            val real = super.getSharedPreferences(name, mode)
-            return object : android.content.SharedPreferences by real {
-                override fun edit() = object : android.content.SharedPreferences.Editor by real.edit() {
-                    override fun putString(key: String, value: String?) = this
-                    override fun putStringSet(key: String, values: Set<String>?) = this
-                    override fun commit() = false
-                    override fun apply() = Unit
-                }
-            }
-        }
-    }
 }

@@ -110,6 +110,7 @@ internal fun VaultImportDialog(vault: VaultViewModel) {
 @Composable
 internal fun PrivateVaultScreen(vault: VaultViewModel) {
     var deleting by remember { mutableStateOf<VaultEntry?>(null) }
+    var deletingOrphan by remember { mutableStateOf<String?>(null) }
     val grid = rememberLazyGridState()
     val idle = vault.operation == null
     vault.preview?.let {
@@ -154,7 +155,7 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
                 )
             }
             is VaultContent.Loaded -> {
-                if (content.entries.isEmpty()) {
+                if (content.entries.isEmpty() && vault.orphans.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         MessageDestination(stringResource(R.string.vault_empty_title), stringResource(R.string.vault_empty_message))
                     }
@@ -176,8 +177,36 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
                         }
                     }
                 }
+                items(vault.orphans, key = { it.fileName }) { orphan ->
+                    val message = if (orphan.earlierVault) R.string.vault_item_earlier_vault else R.string.vault_item_damaged
+                    Column {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(stringResource(message), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
+                        }
+                        Row {
+                            TextButton(enabled = idle, onClick = { deletingOrphan = orphan.fileName }) { Text(stringResource(R.string.vault_delete)) }
+                        }
+                    }
+                }
             }
         }
+    }
+    deletingOrphan?.let { fileName ->
+        AlertDialog(
+            onDismissRequest = { deletingOrphan = null },
+            title = { Text(stringResource(R.string.delete_permanently)) },
+            text = { Text(stringResource(R.string.vault_delete_unreadable_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deletingOrphan = null
+                    vault.deleteOrphan(fileName)
+                }) { Text(stringResource(R.string.vault_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deletingOrphan = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
     deleting?.let { entry ->
         AlertDialog(

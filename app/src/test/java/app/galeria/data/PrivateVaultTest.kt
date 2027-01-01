@@ -15,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -48,6 +49,19 @@ class PrivateVaultTest {
     }
 
     @Test
+    fun entriesWithoutASessionReadOnlyThePlaintext() {
+        val plain = VaultEntry(MediaItem(1, "content://media/1", "plain.jpg", "image/jpeg", 1L), "plain-name", 5L, VaultFormat.Sealed)
+        assertTrue(VaultIndexStore(context).replace(listOf(plain)))
+        val recorded = TestVault.open(context).importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2, 3)) })
+
+        assertEquals(listOf("plain-name"), TestVault.open(context).entries(null).map { it.fileName })
+        assertEquals(
+            setOf("plain-name", recorded.fileName),
+            TestVault.open(context).entries(TestVault.session).map { it.fileName }.toSet(),
+        )
+    }
+
+    @Test
     fun restoresAnItemOfSeveralChunks() {
         val clear = ByteArray(2 * 1024 * 1024 + 77) { (it * 31).toByte() }
         val vault = TestVault.open(context)
@@ -61,16 +75,15 @@ class PrivateVaultTest {
 
     @Test
     fun importFailsAndDeletesTheFileWhenTheIndexCannotBeSaved() {
-        val index = VaultIndexStore(FailingCommitContext(context))
-        val vault = TestVault.open(context, index)
-
-        val error = assertFailsWith<IOException> {
-            vault.importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2)) })
+        withUnwritableIndex {
+            val error = assertFailsWith<IOException> {
+                TestVault.open(context).importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2)) })
+            }
+            assertEquals("Unable to save the vault index", error.message)
         }
-        assertEquals("Unable to save the vault index", error.message)
 
         assertTrue(vaultFiles().isEmpty())
-        assertTrue(vault.entries().isEmpty())
+        assertTrue(TestVault.open(context).entries().isEmpty())
     }
 
     @Test
@@ -129,17 +142,16 @@ class PrivateVaultTest {
     }
 
     @Test
-    fun restoreKeepsBothCopiesWhenTheIndexCannotBeSaved() {
-        val failing = FailingCommitContext(context).apply { this.failing = false }
-        val vault = TestVault.open(context, VaultIndexStore(failing))
+    fun restoreKeepsBothCopiesWhenTheRecordCannotBeRemoved() {
+        val vault = TestVault.open(context)
         val entry = vault.importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2, 3)) })
-        failing.failing = true
+        withUnwritableIndex {
+            val restored = vault.restore(entry)
 
-        val restored = vault.restore(entry)
-
-        assertContentEquals(byteArrayOf(1, 2, 3), resolver.openInputStream(restored)!!.use { it.readBytes() })
-        assertEquals(listOf(entry.fileName), vault.entries().map { it.fileName })
-        assertContentEquals(byteArrayOf(1, 2, 3), vault.openStream(entry).use { it.readBytes() })
+            assertContentEquals(byteArrayOf(1, 2, 3), resolver.openInputStream(restored)!!.use { it.readBytes() })
+            assertEquals(listOf(entry.fileName), vault.entries().map { it.fileName })
+            assertContentEquals(byteArrayOf(1, 2, 3), vault.openStream(entry).use { it.readBytes() })
+        }
     }
 
     @Test
@@ -235,21 +247,24 @@ class PrivateVaultTest {
 
     @Test
     fun promotesATempFileNamedOnlyInADamagedIndex() {
-        val entry = importThreeBytes()
-        assertTrue(fileOf(entry).renameTo(tempOf(entry)))
+        val name = "lost-name"
+        val document = """[{"id":1,"uri":"u","name":"a.jpg","mime":"image/jpeg","file":"$name","imported":5}]"""
         val preferences = context.getSharedPreferences("private_vault", Context.MODE_PRIVATE)
-        val document = requireNotNull(preferences.getString("entries", null))
         assertTrue(preferences.edit().putString("entries", document.dropLast(2)).commit())
+        val file = File(context.filesDir, "vault2/$name")
+        val temp = File(context.filesDir, "vault2/$name.tmp")
+        temp.parentFile!!.mkdirs()
+        temp.writeBytes(byteArrayOf(1))
 
         val index = VaultIndexStore(context)
         TestVault.open(context, index)
-        assertEquals(listOf(entry.fileName), vaultFiles())
+        assertEquals(listOf(name), vaultFiles())
 
         // Once overwritten, the damaged document still counts.
         assertTrue(index.replace(emptyList()))
-        assertTrue(fileOf(entry).renameTo(tempOf(entry)))
+        assertTrue(file.renameTo(temp))
         TestVault.open(context, index)
-        assertEquals(listOf(entry.fileName), vaultFiles())
+        assertEquals(listOf(name), vaultFiles())
     }
 
     @Test
@@ -264,16 +279,66 @@ class PrivateVaultTest {
     }
 
     @Test
-    fun rollbackKeepsTheFileWhenTheIndexCannotBeSaved() {
-        val failing = FailingCommitContext(context).apply { this.failing = false }
-        val vault = TestVault.open(context, VaultIndexStore(failing))
+    fun rollbackKeepsTheFileWhenTheRecordCannotBeRemoved() {
+        val vault = TestVault.open(context)
         val entry = vault.importItem(sourceOf { ByteArrayInputStream(byteArrayOf(1, 2, 3)) })
-        failing.failing = true
-
-        assertEquals(false, vault.deletePermanent(entry))
+        withUnwritableIndex {
+            assertEquals(false, vault.deletePermanent(entry))
+        }
 
         assertEquals(listOf(entry.fileName), vault.entries().map { it.fileName })
         assertContentEquals(byteArrayOf(1, 2, 3), vault.openStream(entry).use { it.readBytes() })
+    }
+
+    @Test
+    fun rollbackKeepsTheFileWhenThePlaintextIndexCannotBeSaved() {
+        val failing = FailingCommitContext(context).apply { this.failing = false }
+        val entry = VaultEntry(MediaItem(1, "content://media/1", "a.jpg", "image/jpeg", 1L), "plain-name", 5L, VaultFormat.Sealed)
+        assertTrue(VaultIndexStore(failing).replace(listOf(entry)))
+        File(context.filesDir, "vault2").apply { mkdirs() }.resolve(entry.fileName).writeBytes(byteArrayOf(1, 2, 3))
+        failing.failing = true
+
+        assertEquals(false, TestVault.open(context, VaultIndexStore(failing)).deletePermanent(entry))
+
+        assertEquals(listOf(entry.fileName), VaultIndexStore(failing).load().map { it.fileName })
+        assertContentEquals(byteArrayOf(1, 2, 3), File(context.filesDir, "vault2/${entry.fileName}").readBytes())
+    }
+
+    @Test
+    fun deletingAnOrphanKeepsTheFileWhenTheRecordCannotBeRemoved() {
+        val fileName = "orphan-name"
+        File(context.filesDir, "vault_index").apply { mkdirs() }.resolve(fileName).writeBytes(byteArrayOf(1, 2, 3))
+        File(context.filesDir, "vault2").apply { mkdirs() }.resolve(fileName).writeBytes(byteArrayOf(9))
+        withUnwritableIndex {
+            assertEquals(false, TestVault.open(context).deleteOrphan(fileName))
+        }
+
+        assertTrue(File(context.filesDir, "vault2/$fileName").exists())
+    }
+
+    @Test
+    fun aDamagedRecordOfAListedEntryIsNotAnOrphan() {
+        val entry = VaultEntry(MediaItem(1, "content://media/1", "a.jpg", "image/jpeg", 1L), "plain-name", 5L, VaultFormat.Sealed)
+        assertTrue(VaultIndexStore(context).replace(listOf(entry)))
+        File(context.filesDir, "vault_index").apply { mkdirs() }.resolve(entry.fileName).writeBytes(byteArrayOf(1, 2, 3))
+
+        val listing = TestVault.open(context).listing(TestVault.session)
+
+        assertEquals(listOf(entry.fileName), listing.entries.map { it.fileName })
+        assertTrue(listing.orphans.isEmpty())
+    }
+
+    @Test
+    fun deletingAnOrphanKeepsTheFileOfAListedEntry() {
+        val fileName = "orphan-name"
+        File(context.filesDir, "vault_index").apply { mkdirs() }.resolve(fileName).writeBytes(byteArrayOf(1, 2, 3))
+        val entry = VaultEntry(MediaItem(1, "content://media/1", "a.jpg", "image/jpeg", 1L), fileName, 5L, VaultFormat.Sealed)
+        assertTrue(VaultIndexStore(context).replace(listOf(entry)))
+        val file = File(context.filesDir, "vault2").apply { mkdirs() }.resolve(fileName).apply { writeBytes(byteArrayOf(9)) }
+
+        assertTrue(TestVault.open(context).deleteOrphan(fileName))
+
+        assertTrue(file.exists())
     }
 
     private val context = RuntimeEnvironment.getApplication()
@@ -297,6 +362,18 @@ class PrivateVaultTest {
     private fun tempOf(entry: VaultEntry) = File(context.filesDir, "vault2/${entry.fileName}.tmp")
 
     private fun vaultFiles() = File(context.filesDir, "vault2").list().orEmpty().toList()
+
+    /** Runs [block] with the record directory unwritable, as on a full disk, and restores it afterwards. */
+    private fun withUnwritableIndex(block: () -> Unit) {
+        val index = File(context.filesDir, "vault_index").apply { mkdirs() }
+        assertTrue(index.setWritable(false))
+        assumeFalse("Running as root", index.canWrite())
+        try {
+            block()
+        } finally {
+            index.setWritable(true)
+        }
+    }
 
     private fun sourceOf(open: () -> InputStream): MediaItem {
         val uri = Uri.parse("content://incoming/source.jpg")

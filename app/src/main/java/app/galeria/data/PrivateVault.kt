@@ -22,8 +22,8 @@ sealed interface VaultStatus {
 }
 
 /**
- * The files of the vault, their index and their keys. Reading a file needs the session that authenticating
- * gives, and adding one does not.
+ * The files of the vault, their index and their keys. Reading the index needs the session that authenticating
+ * gives, and adding a file does not.
  */
 class PrivateVault(
     private val context: Context,
@@ -31,6 +31,7 @@ class PrivateVault(
     private val index: VaultIndexStore,
     val keys: VaultKeyring,
     private val keystore: VaultKeystore,
+    private val records: VaultIndexRecords,
 ) {
     constructor(context: Context, keystore: VaultKeystore = AndroidVaultKeystore()) : this(
         context,
@@ -38,15 +39,44 @@ class PrivateVault(
         VaultIndexStore(context),
         VaultKeyring(context, keystore),
         keystore,
+        VaultIndexRecords(context),
     )
 
     private val resolver: ContentResolver = context.contentResolver
 
     init {
-        files.recoverTemps(index::mentions)
+        records.recoverTemps()
+        files.recoverTemps(::mentions)
     }
 
-    fun entries(): List<VaultEntry> = index.load()
+    /** The entries of the vault. Without a session, only the plaintext ones, which need no key to read. */
+    fun entries(session: VaultSession?): List<VaultEntry> = listing(session).entries
+
+    /** What cannot be decrypted, of an earlier vault or damaged, that the user may still delete. */
+    fun orphans(session: VaultSession?): List<VaultOrphan> = listing(session).orphans
+
+    fun listing(session: VaultSession?): VaultListing {
+        val plaintext = index.load()
+        if (session == null) return VaultListing(plaintext, emptyList(), complete = true)
+        val sealed = records.list(session)
+        val byName = LinkedHashMap<String, VaultEntry>()
+        sealed.entries.forEach { byName[it.fileName] = it }
+        for (entry in plaintext) {
+            // A non-sealed entry has not been converted yet: it wins over a record, which could be a leftover of
+            // a write whose directory sync failed. A sealed plaintext entry is stale, so its record wins.
+            if (entry.format != VaultFormat.Sealed || entry.fileName !in byName) byName[entry.fileName] = entry
+        }
+        val entries = byName.values.sortedWith(compareByDescending<VaultEntry> { it.importedAt }.thenBy { it.fileName })
+        // An orphan whose name a listed entry uses would be a second row with the same key.
+        val orphans = sealed.orphans.filter { orphan -> orphan.fileName !in byName }
+        return VaultListing(entries, orphans, sealed.complete)
+    }
+
+    /** Whether anything at all is kept, in any form. Used by the gates, which run before there is a session. */
+    fun hasEntries(): Boolean = index.load().isNotEmpty() || records.hasRecords()
+
+    /** Whether [fileName] names anything, in the plaintext document or in a record. No session. */
+    fun mentions(fileName: String): Boolean = index.mentions(fileName) || records.byName(fileName)
 
     /** Passing failures are thrown, so [VaultStatus.Lost] means that the keys are gone and not just out of reach. */
     fun status(): VaultStatus {
@@ -57,10 +87,13 @@ class PrivateVault(
         }
         return when {
             file != null -> if (keys.isAlive(file)) VaultStatus.Ready(file) else VaultStatus.Lost(file)
-            files.hasSealedFiles() || index.load().any { it.format == VaultFormat.Sealed } -> VaultStatus.Lost(null)
+            hasSealedEntries() -> VaultStatus.Lost(null)
             else -> VaultStatus.New
         }
     }
+
+    private fun hasSealedEntries(): Boolean =
+        files.hasSealedFiles() || records.hasRecords() || index.hasSealed()
 
     /**
      * What it takes to add files, after checking that they could be read again later. Throws
@@ -76,7 +109,10 @@ class PrivateVault(
         val entry = openSource(Uri.parse(item.uri)).use { files.write(item, it, target) }
         var saved = false
         try {
-            saved = updateIndex { listOf(entry) + it }
+            synchronized(IndexLock) { records.write(entry, target) }
+            saved = true
+        } catch (_: Exception) {
+            // The record did not reach the disk, so the file alone must not stay.
         } finally {
             if (!saved) files.delete(entry)
         }
@@ -90,7 +126,7 @@ class PrivateVault(
             files.openReader(entry, session)
         } catch (error: IOException) {
             // A migration may have moved it since the caller read the list, and even deleted the old key.
-            val current = index.load().find { it.fileName == entry.fileName && it.format != entry.format } ?: throw error
+            val current = entries(session).find { it.fileName == entry.fileName && it.format != entry.format } ?: throw error
             files.openReader(current, session)
         }
 
@@ -99,11 +135,32 @@ class PrivateVault(
 
     /**
      * Removes the entry and then its file. Returns false, with both untouched, if the index cannot be saved.
+     * The plaintext entry goes first, so what is left still names the file until the record is gone too.
      */
     fun rollback(entry: VaultEntry): Boolean {
-        if (!updateIndex { entries -> entries.filterNot { it.fileName == entry.fileName } }) return false
+        val removed = synchronized(IndexLock) {
+            val plaintext = index.load()
+            val plaintextRemoved = if (plaintext.any { it.fileName == entry.fileName }) {
+                index.replace(plaintext.filterNot { it.fileName == entry.fileName })
+            } else {
+                true
+            }
+            // If the record is still there, its file must stay too.
+            if (!plaintextRemoved) false else records.delete(entry.fileName)
+        }
+        if (!removed) return false
         VaultFormat.entries.forEach { files.delete(entry.stored(it)) }
         return true
+    }
+
+    /** Removes an orphan the index no longer lists, together with its file. */
+    fun deleteOrphan(fileName: String): Boolean = synchronized(IndexLock) {
+        if (!records.delete(fileName)) false
+        else {
+            // The file of a listed entry must stay, whatever a redundant record of that name held.
+            if (index.load().none { it.fileName == fileName }) files.deleteByName(fileName)
+            true
+        }
     }
 
     /**
@@ -119,13 +176,101 @@ class PrivateVault(
     fun deletePermanent(entry: VaultEntry): Boolean = rollback(entry)
 
     /**
-     * Moves the files in the old formats to the current one, each with its own key, and at the end deletes
-     * the old key. It can stop between any two files, or die at any point, and go on another day.
+     * Moves the plaintext index into sealed records, then the files in the old formats into the current one.
+     * The second half needs a whole, migrated index, so it runs only once the first has finished. Both stop
+     * between two steps, or die at any point, and go on another day.
      */
     fun migrate(session: VaultSession, goOn: () -> Boolean, onFile: (Int, Int) -> Unit = { _, _ -> }): VaultMigrationResult =
         synchronized(MigrationLock) {
-            VaultMigration(files, ::entries, ::updateIndex, keystore, ::sealingKey).run(session, goOn, onFile)
+            val indexMigration = VaultIndexMigration(
+                plaintextEntries = { index.load().filter { it.format == VaultFormat.Sealed } },
+                damagedDocuments = index::damagedDocuments,
+                unreadableDocument = index::unreadableDocument,
+                migrateEntry = { entry -> migrateIndexEntry(entry, session) },
+                removeEntries = { verified -> removeIndexEntries(verified) },
+                migrateDocument = { document -> migrateIndexDocument(document, session) },
+                migrateUnreadable = { document -> migrateUnreadableDocument(document, session) },
+            )
+            if (!indexMigration.run(goOn).finished) {
+                return VaultMigrationResult(kept = 0, unreadable = 0, finished = false)
+            }
+            VaultMigration(
+                files,
+                listing = { listing(session) },
+                isListed = { entry -> isListed(entry, session) },
+                updateIndex = { entry, sealed -> replaceFormat(entry, sealed, session) },
+                keystore,
+                ::sealingKey,
+            ).run(session, goOn, onFile)
         }
+
+    /** Writes and verifies the record of [entry]; false if a concurrent delete took the entry away. */
+    private fun migrateIndexEntry(entry: VaultEntry, session: VaultSession): Boolean {
+        synchronized(IndexLock) {
+            // Re-check under the lock: a concurrent restore or delete must never come back.
+            if (index.load().none { it.fileName == entry.fileName }) return false
+            val existing = try {
+                records.read(entry.fileName, session)
+            } catch (_: VaultDamagedException) {
+                null // Damaged or of an earlier vault: rewrite it from the plaintext entry.
+            }
+            if (existing == null || !sameEntry(existing, entry)) {
+                records.write(entry, session.sealingKey)
+                val reread = records.read(entry.fileName, session) ?: throw IOException("Unable to read back the vault index record")
+                if (!sameEntry(reread, entry)) {
+                    records.delete(entry.fileName)
+                    throw IOException("The vault index record does not match")
+                }
+            }
+            return true
+        }
+    }
+
+    /** Removes the verified entries from the plaintext document in one commit, only if they are still there. */
+    private fun removeIndexEntries(verified: Set<String>) = synchronized(IndexLock) {
+        if (!index.replace(index.load().filterNot { it.fileName in verified })) {
+            throw IOException("Unable to save the vault index")
+        }
+    }
+
+    private fun migrateIndexDocument(document: String, session: VaultSession) = synchronized(IndexLock) {
+        records.writeOpaque(document, session.sealingKey)
+        if (!index.removeDamagedDocuments(setOf(document))) throw IOException("Unable to save the vault index")
+    }
+
+    private fun migrateUnreadableDocument(document: String, session: VaultSession) = synchronized(IndexLock) {
+        records.writeOpaque(document, session.sealingKey)
+        if (!index.clearEntries()) throw IOException("Unable to save the vault index")
+    }
+
+    /** Whether [entry] is still in the plaintext document, as a non-sealed entry awaiting conversion. */
+    private fun isListed(entry: VaultEntry, session: VaultSession): Boolean =
+        index.load().any { it.fileName == entry.fileName && it.format == entry.format }
+
+    /**
+     * Replaces a non-sealed plaintext entry with its sealed copy: the record is written and read back before the
+     * plaintext entry goes, so a file never loses its index entry. Returns whether it was still listed.
+     */
+    private fun replaceFormat(entry: VaultEntry, sealed: VaultEntry, session: VaultSession): Boolean = synchronized(IndexLock) {
+        val plaintext = index.load()
+        if (plaintext.none { it.fileName == entry.fileName && it.format == entry.format }) {
+            false
+        } else {
+            records.write(sealed, session.sealingKey)
+            val reread = records.read(entry.fileName, session) ?: throw IOException("Unable to read back the vault index record")
+            if (!sameEntry(reread, sealed)) {
+                records.delete(entry.fileName)
+                throw IOException("The vault index record does not match")
+            }
+            if (!index.replace(plaintext.filterNot { it.fileName == entry.fileName })) {
+                throw IOException("Unable to save the vault index")
+            }
+            true
+        }
+    }
+
+    private fun sameEntry(a: VaultEntry, b: VaultEntry): Boolean =
+        a.item == b.item && a.fileName == b.fileName && a.importedAt == b.importedAt && a.format == b.format
 
     /** The source is deleted after the import, so it is read with its GPS tags when the app may see them. */
     private fun openSource(uri: Uri): InputStream {
@@ -141,11 +286,8 @@ class PrivateVault(
         return requireNotNull(source) { "Unable to open the source" }
     }
 
-    private fun updateIndex(change: (List<VaultEntry>) -> List<VaultEntry>): Boolean =
-        synchronized(IndexLock) { index.replace(change(index.load())) }
-
     private companion object {
-        // Shared by all instances: they write the same preferences.
+        // Shared by all instances: they write the same preferences and the same records.
         val IndexLock = Any()
         val MigrationLock = Any()
     }

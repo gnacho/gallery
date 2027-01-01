@@ -172,8 +172,9 @@ fun GalleryApp(
             externalRemoval?.let(onExternalRemoved)
             val renameFailed = pendingRename?.let { (item, newName) ->
                 runCatching { MediaStoreOperations.rename(resolver, item, newName) }.getOrDefault(0) == 0
-            } ?: false
+            } == true
             pendingRename = null
+            if (renameFailed) message = context.getString(R.string.rename_failed)
             if (moveBatch != null) {
                 scope.launch {
                     runCatching {
@@ -186,10 +187,9 @@ fun GalleryApp(
                         onReload()
                     }.onFailure { message = context.getString(R.string.move_failed) }
                 }
-            } else {
+            } else if (!renameFailed) {
                 selection = selection.clear()
-                if (renameFailed) message = context.getString(R.string.rename_failed)
-                else confirm(context.getString(R.string.operation_confirmed))
+                confirm(context.getString(R.string.operation_confirmed))
                 onReload()
             }
         } else {
@@ -1003,11 +1003,17 @@ private val PendingRenameSaver = listSaver<Pair<MediaItem, String>?, String>(
 )
 
 private val PendingMoveSaver = listSaver<Pair<List<MediaItem>, AlbumTransferPlan>?, String>(
-    save = { pending -> pending?.let { (items, plan) -> listOf(plan.albumName) + items.flatMap { it.saved() } }.orEmpty() },
+    save = { pending ->
+        pending?.takeIf { it.first.size <= MAX_SAVED_ITEMS }
+            ?.let { (items, plan) -> listOf(plan.albumName) + items.flatMap { it.saved() } }.orEmpty()
+    },
     restore = { saved -> saved.drop(1).chunked(SAVED_ITEM_FIELDS).map(::restoredItem) to AlbumTransferPlan(saved.first()) },
 )
 
 private const val SAVED_ITEM_FIELDS = 4
+
+/** The system closes an app that saves too much state. */
+private const val MAX_SAVED_ITEMS = 500
 
 private fun MediaItem.saved() = listOf(id.toString(), uri, displayName, mimeType)
 

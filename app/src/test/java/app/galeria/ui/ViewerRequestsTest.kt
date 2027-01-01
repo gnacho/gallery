@@ -88,11 +88,12 @@ class ViewerRequestsTest {
     }
 
     @Test
-    fun failedRenameIsNotConfirmed() {
+    fun grantedRenameThatFailsIsNotSaidToBeDone() {
         show(MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null))
         choose("Renombrar")
-        composeRule.onNode(hasSetTextAction()).performTextReplacement("a/b")
         composeRule.onNodeWithText("Guardar").performClick()
+        library.updateFailure = IllegalStateException("invalid name")
+
         composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
         composeRule.waitForIdle()
 
