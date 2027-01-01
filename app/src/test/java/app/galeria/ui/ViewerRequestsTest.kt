@@ -8,8 +8,10 @@ import androidx.activity.result.ActivityResult
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -86,6 +88,59 @@ class ViewerRequestsTest {
     }
 
     @Test
+    fun failedRenameIsNotConfirmed() {
+        show(MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null))
+        choose("Renombrar")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("a/b")
+        composeRule.onNodeWithText("Guardar").performClick()
+        composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("No se pudo renombrar").assertExists()
+        composeRule.onNodeWithText("Operación confirmada").assertDoesNotExist()
+    }
+
+    @Test
+    fun renameSurvivesARecreationWhileTheSystemAsks() {
+        val restoration = StateRestorationTester(composeRule)
+        show(
+            MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null),
+            setContent = restoration::setContent,
+        )
+        choose("Renombrar")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("beach")
+        composeRule.onNodeWithText("Guardar").performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("beach.jpg"), library.renamed.toList())
+    }
+
+    @Test
+    fun moveSurvivesARecreationWhileTheSystemAsks() {
+        val restoration = StateRestorationTester(composeRule)
+        show(
+            MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null),
+            open = false,
+            setContent = restoration::setContent,
+        )
+        composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Mover a álbum").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("Playa")
+        composeRule.onNodeWithText("Mover").performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
+        composeRule.waitUntil(20_000) { library.moved.isNotEmpty() }
+
+        assertEquals(listOf("Pictures/Playa/"), library.moved.toList())
+    }
+
+    @Test
     fun refusedMoveShowsAMessageAndIsNotDoneByALaterRequest() {
         show(MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null), open = false)
         composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").performTouchInput { longClick() }
@@ -158,14 +213,18 @@ class ViewerRequestsTest {
         composeRule.waitForIdle()
     }
 
-    private fun show(vararg items: MediaItem, open: Boolean = true) {
+    private fun show(
+        vararg items: MediaItem,
+        open: Boolean = true,
+        setContent: (@Composable () -> Unit) -> Unit = composeRule::setContent,
+    ) {
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = VaultTestSupport.viewModel() as T
         }
         composeRule.runOnUiThread { vault = ViewModelProvider(composeRule.activity, factory)[VaultViewModel::class.java] }
         val loaded = GalleryNavigation.mediaLoaded(GalleryNavigation.initial(), items.toList(), ZoneId.systemDefault())
-        composeRule.setContent {
+        setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
                 GalleryApp(
                     state = if (open) GalleryNavigation.openViewer(loaded, items.first()) else loaded,
