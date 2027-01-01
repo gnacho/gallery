@@ -12,6 +12,27 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+// The version code comes from the version name, so stable and dev builds of the package order
+// correctly: ((X * 100 + Y) * 1000 + Z) * 1000 + n, with n = 999 for the stable X.Y.Z and
+// n = 1..998 for X.Y.Z-dev.n. Versions up to 0.1.5 were published with codes 1 to 6.
+val stableBuild = 999
+
+fun versionCodeOf(version: String, n: Int): Int {
+    val (x, y, z) = version.split('.').map { it.toInt() }
+    require(y in 0..99 && z in 0..999 && n in 1..stableBuild) { "version $version build $n is out of range" }
+    return ((x * 100 + y) * 1000 + z) * 1000 + n
+}
+
+/** The version after a release: 0.1.5 -> 0.1.6. */
+fun nextVersion(version: String): String =
+    version.substringBeforeLast('.') + "." + (version.substringAfterLast('.').toInt() + 1)
+
+// -PdevBuild=n, which scripts/publish-dev.sh works out from the F-Droid repository.
+val devBuildNumber = (findProperty("devBuild") as String?)?.toInt()
+if (devBuildNumber == null && gradle.startParameter.taskNames.any { it.contains("Dev") }) {
+    throw GradleException("The dev build needs its number: ./gradlew :app:assembleDev -PdevBuild=N")
+}
+
 android {
     namespace = "app.galeria"
     compileSdk = 37
@@ -21,8 +42,8 @@ android {
         applicationId = "app.galeria"
         minSdk = 35
         targetSdk = 36
-        versionCode = 6
         versionName = "0.1.5"
+        versionCode = versionCodeOf(versionName!!, stableBuild)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -46,6 +67,11 @@ android {
             isShrinkResources = true
             signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // The release build with the name and code of a dev build of the next version.
+        create("dev") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
         }
     }
 
@@ -116,4 +142,15 @@ configurations.matching { it.name == "androidLintTool" }.configureEach {
         libs.commons.lang3,
         libs.httpclient,
     ).forEach { dependencyConstraints.add(project.dependencies.constraints.create(it.get())) }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("dev")) { variant ->
+        val next = nextVersion(android.defaultConfig.versionName!!)
+        val n = devBuildNumber ?: return@onVariants
+        variant.outputs.forEach {
+            it.versionName.set("$next-dev.$n")
+            it.versionCode.set(versionCodeOf(next, n))
+        }
+    }
 }
