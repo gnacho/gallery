@@ -11,6 +11,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaSelection
+import app.galeria.data.SortOrder
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,6 +97,31 @@ class AlbumsScreenTest {
         composeRule.onNodeWithText("Desanclar").assertExists()
     }
 
+    @Test
+    fun theSortButtonOfAnAlbumReordersIt() {
+        show()
+        thumbnail(1).performClick()
+        composeRule.onNodeWithContentDescription("Ordenar").performClick()
+
+        composeRule.onNodeWithText("Más antiguos primero").performClick()
+
+        composeRule.runOnIdle { assertEquals(SortOrder.DATE_ASC, sort) }
+        val newer = thumbnail(1).fetchSemanticsNode().positionInRoot.x
+        val older = thumbnail(2).fetchSemanticsNode().positionInRoot.x
+        assertTrue(older < newer)
+    }
+
+    @Test
+    fun theBackButtonOfAnAlbumGoesBackToTheAlbums() {
+        show()
+        thumbnail(1).performClick()
+
+        composeRule.onNodeWithContentDescription("Volver").performClick()
+
+        composeRule.onNodeWithText("Álbumes").assertExists()
+    }
+
+    private var sort by mutableStateOf<SortOrder?>(null)
     private var pinned by mutableStateOf(emptySet<Long>())
 
     private fun show() {
@@ -107,6 +135,7 @@ class AlbumsScreenTest {
                     onRenameAlbum = {}, onDeleteAlbum = {}, onPrivate = {}, onOpenPrivate = {}, onMap = {},
                     onPeople = {}, onSettings = {}, pinnedAlbums = pinned,
                     onTogglePin = { pinned = if (it in pinned) pinned - it else pinned + it },
+                    albumSort = sort, onAlbumSort = { sort = it },
                 )
             }
         }

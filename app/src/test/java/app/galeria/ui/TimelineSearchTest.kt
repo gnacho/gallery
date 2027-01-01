@@ -59,6 +59,7 @@ class TimelineSearchTest {
     }
     private var selection by mutableStateOf(MediaSelection())
     private var history by mutableStateOf(SearchHistory())
+    private val opened = mutableListOf<String>()
 
     // Either description, so that only the test about the description depends on it.
     private val searchButton = hasContentDescription("Buscar") or hasContentDescription("Cerrar búsqueda")
@@ -147,6 +148,27 @@ class TimelineSearchTest {
     }
 
     @Test
+    fun selectingOffersCompareOnlyForTwoAndEnlargeOpensWithoutLosingTheSelection() {
+        composeRule.setContent(timeline)
+        composeRule.onNodeWithContentDescription("Ampliar alpha-1.jpg").assertDoesNotExist()
+
+        thumbnail("alpha-1.jpg").performTouchInput { longClick() }
+
+        composeRule.onNodeWithText("1 seleccionado").assertExists()
+        composeRule.onNodeWithText("Comparar").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Ampliar beta-3.jpg").performClick()
+        composeRule.runOnIdle {
+            assertEquals(listOf("beta-3.jpg"), opened)
+            assertEquals(setOf(1L), selection.ids)
+        }
+        thumbnail("alpha-2.jpg").performClick()
+        composeRule.onNodeWithText("Comparar").assertIsEnabled()
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Detalles").assertDoesNotExist()
+        composeRule.onNodeWithText("Mover a álbum").assertExists()
+    }
+
+    @Test
     fun theButtonSaysWhatItDoes() {
         composeRule.setContent(timeline)
         composeRule.onNodeWithContentDescription("Buscar").performClick()
@@ -170,7 +192,9 @@ class TimelineSearchTest {
             }
         }
         composeRule.onNodeWithText("Favoritos").performClick()
-        search("alpha")
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Buscar").performClick()
+        composeRule.onNode(field).performTextInput("alpha")
         assertShown("alpha-1.jpg", "alpha-2.jpg")
 
         composeRule.onNode(searchButton).performClick()
@@ -183,7 +207,7 @@ class TimelineSearchTest {
         GalleryTheme(dynamicColor = false, darkTheme = true) {
             TimelineScreen(
                 title = "Fotos", items = items, expanded = true, selection = selection, history = history,
-                onHistory = { history = it }, onSelection = { selection = it }, onOpen = {}, onRetry = {},
+                onHistory = { history = it }, onSelection = { selection = it }, onOpen = { opened += it.displayName }, onRetry = {},
                 onShare = {}, onTrash = {}, onFavorite = {}, onDelete = {}, onCreateAlbum = {},
                 onMoveToAlbum = {}, onCopyToAlbum = {}, onPrivate = {}, onMap = {}, onPeople = {}, onSettings = {},
             )

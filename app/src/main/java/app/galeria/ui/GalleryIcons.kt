@@ -1,6 +1,7 @@
 package app.galeria.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Add
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.Place
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Slideshow
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Visibility
@@ -61,6 +64,9 @@ object GalleryIcons {
     val Delete = Icons.Outlined.Delete
     val SelectAll = Icons.Outlined.SelectAll
     val More = Icons.Outlined.MoreVert
+    val Sort = Icons.Outlined.SwapVert
+    val Enlarge = Icons.Outlined.OpenInFull
+    val Checked = Icons.Filled.CheckCircle
     val Details = Icons.Outlined.Info
     val Edit = Icons.Outlined.Edit
     val Slideshow = Icons.Outlined.Slideshow

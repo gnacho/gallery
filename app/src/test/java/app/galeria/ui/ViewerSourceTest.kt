@@ -254,7 +254,8 @@ class ViewerSourceTest {
     fun photoOpenedFromTheMapNeverSwipesIntoHiddenVideos() {
         library.locate()
         startWithoutVideos(Row(1), Row(2, video = true), Row(3))
-        composeRule.onNodeWithContentDescription("Mapa").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Mapa").performClick()
         val thumbnail = hasContentDescription("Miniatura de photo-1.jpg")
         waitUntil("the map") {
             composeRule.waitForIdle()
@@ -438,7 +439,8 @@ class ViewerSourceTest {
         composeRule.waitForIdle()
 
         library.refusal = IllegalArgumentException("refused")
-        composeRule.onNodeWithContentDescription("Favoritos").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Favoritos").performClick()
 
         assertRefused("No se pudo solicitar acceso de escritura")
     }
@@ -608,13 +610,28 @@ class ViewerSourceTest {
         back()
 
         assertFalse(controller.get().isFinishing)
-        composeRule.onNodeWithContentDescription("Personas").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Personas").performClick()
         composeRule.waitForIdle()
 
         back()
 
         assertFalse(controller.get().isFinishing)
         composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").assertExists()
+    }
+
+    @Test
+    fun backFromCreatingWithASelectionReturnsToTheOpenAlbum() {
+        start(Row(1, album = "Playa"), Row(2, album = "Ciudad"))
+        openAlbum("Playa")
+        composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Crear").performClick()
+        composeRule.waitForIdle()
+
+        back()
+
+        composeRule.onNodeWithText("1 seleccionado").assertExists()
+        composeRule.onNodeWithText("Ciudad").assertDoesNotExist()
     }
 
     @Test

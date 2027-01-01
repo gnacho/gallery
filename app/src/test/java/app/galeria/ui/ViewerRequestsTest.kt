@@ -154,7 +154,8 @@ class ViewerRequestsTest {
         composeRule.onNodeWithText("No se pudo solicitar acceso de escritura").assertExists()
 
         library.refusal = null
-        composeRule.onNodeWithContentDescription("Favoritos").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Favoritos").performClick()
         composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
         composeRule.waitForIdle()
 
