@@ -498,46 +498,48 @@ fun GalleryApp(
                 }
                 // Another app can open something else over an open viewer, which is then a new one.
                 key(state.viewerSource, opened.uri) {
-                    MediaViewer(
-                        items = viewerItems,
-                        initialItem = opened,
-                        onClose = onCloseViewer,
-                        onShare = share,
-                        onFavorite = favorite,
-                        onPrivate = movePrivate,
-                        onTrash = {
-                            // Restoring does not take the item away.
-                            if (!it.single().isTrashed) expectExternalRemoval(it)
-                            trash(it)
-                        },
-                        onDelete = {
-                            expectExternalRemoval(it)
-                            delete(it)
-                        },
-                        // The editor takes the place of the viewer, which comes back on the item it is opened with.
-                        onEdit = {
-                            onOpen(ViewerRequest(it, state.viewerSource))
-                            editingItem = it
-                        },
-                        onEditVideo = {
-                            onOpen(ViewerRequest(it, state.viewerSource))
-                            videoEditingItem = it
-                        },
-                        onDuplicate = duplicate,
-                        onExportHdr = exportHdr,
-                        onRename = rename,
-                        onMessage = { message = it },
-                        slideshowSeconds = settings.slideshowSeconds,
-                        // What the library shows is always there. Another app may hand over anything.
-                        isInMediaStore = { state.viewerSource != ViewerSource.External || it.isInMediaStore },
-                        slideshowPaused = confirmingPrivate != null || vault.importing != null,
-                        notes = notes,
-                        onSaveNote = { item, note ->
-                            notesStore.set(item.uri, note)
-                            notes = notesStore.all()
-                            confirm(context.getString(if (note.isBlank()) R.string.note_deleted else R.string.note_saved))
-                        },
-                    )
+                    OnDark {
+                        MediaViewer(
+                            items = viewerItems,
+                            initialItem = opened,
+                            onClose = onCloseViewer,
+                            onShare = share,
+                            onFavorite = favorite,
+                            onPrivate = movePrivate,
+                            onTrash = {
+                                // Restoring does not take the item away.
+                                if (!it.single().isTrashed) expectExternalRemoval(it)
+                                trash(it)
+                            },
+                            onDelete = {
+                                expectExternalRemoval(it)
+                                delete(it)
+                            },
+                            // The editor takes the place of the viewer, which comes back on the item it is opened with.
+                            onEdit = {
+                                onOpen(ViewerRequest(it, state.viewerSource))
+                                editingItem = it
+                            },
+                            onEditVideo = {
+                                onOpen(ViewerRequest(it, state.viewerSource))
+                                videoEditingItem = it
+                            },
+                            onDuplicate = duplicate,
+                            onExportHdr = exportHdr,
+                            onRename = rename,
+                            onMessage = { message = it },
+                            slideshowSeconds = settings.slideshowSeconds,
+                            // What the library shows is always there. Another app may hand over anything.
+                            isInMediaStore = { state.viewerSource != ViewerSource.External || it.isInMediaStore },
+                            slideshowPaused = confirmingPrivate != null || vault.importing != null,
+                            notes = notes,
+                            onSaveNote = { item, note ->
+                                notesStore.set(item.uri, note)
+                                notes = notesStore.all()
+                                confirm(context.getString(if (note.isBlank()) R.string.note_deleted else R.string.note_saved))
+                            },
+                        )
+                    }
                 }
             }
             else -> browsing.SaveableStateProvider("library") {

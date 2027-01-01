@@ -9,11 +9,11 @@ type scale, and a left navigation rail.
 
 ## Color
 
-Two static fallback schemes plus Material You dynamic color.
+Two static schemes, black and blue like the reference gallery, used by default. Material You dynamic color is opt-in from Settings.
 
 - Dynamic color (Android 12+): derived from the user wallpaper via
   `dynamicDarkColorScheme` / `dynamicLightColorScheme`.
-- Static fallback (dynamic color off):
+- Static schemes (default):
 
   | Role | Dark | Light |
   |---|---|---|

@@ -114,7 +114,9 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
     val grid = rememberLazyGridState()
     val idle = vault.operation == null
     vault.preview?.let {
-        VaultPreviewScreen(it, vault)
+        OnDark {
+            VaultPreviewScreen(it, vault)
+        }
         return
     }
     BackHandler(onBack = vault::lock)

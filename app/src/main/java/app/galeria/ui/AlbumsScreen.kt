@@ -1,5 +1,7 @@
 package app.galeria.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.activity.compose.BackHandler
@@ -183,34 +185,28 @@ internal fun AlbumsScreen(
             }
         } else {
             items(albums, key = { it.id }) { album ->
-                Box {
-                    MediaGridCell(album.cover, onClick = { opened = AlbumDetail(album.name, ViewerSource.Album(album.id)) })
-                    if (album.name in customAlbumNames) {
-                        Row(modifier = Modifier.align(Alignment.TopStart).background(Color(0x88000000))) {
-                            IconButton(onClick = { onRenameAlbum(album.name) }) {
-                                Icon(GalleryIcons.Edit, contentDescription = stringResource(R.string.rename_album, album.name))
-                            }
-                            IconButton(onClick = { onDeleteAlbum(album.name) }) {
-                                Icon(GalleryIcons.Delete, contentDescription = stringResource(R.string.delete_album_named, album.name))
+                val open = { opened = AlbumDetail(album.name, ViewerSource.Album(album.id)) }
+                Column(modifier = Modifier.clickable(onClick = open)) {
+                    Box {
+                        MediaGridCell(album.cover, onClick = open)
+                        if (album.name in customAlbumNames) {
+                            Row(modifier = Modifier.align(Alignment.TopStart).background(Color(0x88000000))) {
+                                IconButton(onClick = { onRenameAlbum(album.name) }) {
+                                    Icon(GalleryIcons.Edit, tint = Color.White, contentDescription = stringResource(R.string.rename_album, album.name))
+                                }
+                                IconButton(onClick = { onDeleteAlbum(album.name) }) {
+                                    Icon(GalleryIcons.Delete, tint = Color.White, contentDescription = stringResource(R.string.delete_album_named, album.name))
+                                }
                             }
                         }
+                        IconButton(
+                            onClick = { onHideAlbum(album.id) },
+                            modifier = Modifier.align(Alignment.TopEnd).background(Color(0x88000000), CircleShape),
+                        ) {
+                            Icon(GalleryIcons.VisibilityOff, tint = Color.White, contentDescription = stringResource(R.string.hide_album, album.name))
+                        }
                     }
-                    IconButton(
-                        onClick = { onHideAlbum(album.id) },
-                        modifier = Modifier.align(Alignment.TopEnd),
-                    ) {
-                        Icon(GalleryIcons.VisibilityOff, contentDescription = stringResource(R.string.hide_album, album.name))
-                    }
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .background(Color(0xAA000000))
-                            .padding(10.dp),
-                    ) {
-                        Text(album.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(pluralStringResource(R.plurals.album_items, album.count, album.count), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    AlbumLabel(album.name, album.count)
                 }
             }
         }
@@ -224,27 +220,29 @@ private fun SpecialAlbumCard(
     icon: ImageVector,
     onClick: () -> Unit,
 ) {
-    Column {
+    Column(modifier = Modifier.clickable(onClick = onClick)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp))
-                .clickable(onClick = onClick),
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)),
             contentAlignment = Alignment.Center,
         ) {
             items.firstOrNull()?.let { MediaImage(it, Modifier.fillMaxSize()) }
             if (items.isEmpty()) Icon(icon, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .background(Color(0xAA000000))
-                    .padding(10.dp),
-            ) {
-                Text(title, fontWeight = FontWeight.SemiBold)
-                Text(pluralStringResource(R.plurals.album_items, items.size, items.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
+        AlbumLabel(title, items.size)
+    }
+}
+
+@Composable
+private fun AlbumLabel(name: String, count: Int) {
+    Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+        Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            pluralStringResource(R.plurals.album_items, count, count),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
