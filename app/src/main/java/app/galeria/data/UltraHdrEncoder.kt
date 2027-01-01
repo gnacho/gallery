@@ -42,7 +42,7 @@ object UltraHdrEncoder {
     /**
      * Builds the MPF APP2 segment (CIPA DC-007-2009). The MP entry values are
      * [primaryImageSize], [primaryImageOffset] (0), [gainMapSize],
-     * [gainMapOffset].
+     * [gainMapOffset], which counts from the byte order mark of this segment.
      */
     fun mpfApp2Segment(
         primaryImageSize: Int,
@@ -52,7 +52,7 @@ object UltraHdrEncoder {
     ): ByteArray {
         val payload = ByteArrayOutputStream()
         payload.write(MPF_SIG.toByteArray(Charsets.US_ASCII))
-        payload.write(byteArrayOf(0x49, 0x49, 0x2A, 0x00)) // "II" + magic 0x002A
+        payload.write(byteArrayOf(0x4D, 0x4D, 0x00, 0x2A)) // "MM" (big-endian) + magic 0x002A
         payload.writeU32BE(8) // index IFD offset
         payload.writeU16BE(3) // entry count
         // MPF Version (0xB000, UNDEFINED, count 4, "0100")
@@ -103,9 +103,10 @@ object UltraHdrEncoder {
         // Primary image: GContainer XMP + MPF right after its SOI.
         val container = GainMapContainer(gainMapWithXmp.size)
         val primaryXmp = xmpApp1Segment(container.toXmp())
-        val mpfSize = 2 + 86 // APP2 marker (2) + length (2) + fixed 86-byte payload
+        val mpfSize = 2 + 2 + 86 // APP2 marker (2) + length (2) + fixed 86-byte payload
         val primaryImageSize = baseJpeg.size + primaryXmp.size + mpfSize
-        val gainMapOffset = primaryImageSize
+        // Marker, length and signature go before the byte order mark.
+        val gainMapOffset = primaryImageSize - (SOI.size + primaryXmp.size + 8)
         val mpf = mpfApp2Segment(primaryImageSize, 0, gainMapWithXmp.size, gainMapOffset)
 
         val header = SOI + primaryXmp + mpf

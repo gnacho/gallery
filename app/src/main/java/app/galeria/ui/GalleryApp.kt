@@ -44,6 +44,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -145,7 +146,7 @@ fun GalleryApp(
     }
     // Saved, because the system dialog that decides about it can outlive this activity.
     var pendingExternalRemoval by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingRename by remember { mutableStateOf<Pair<MediaItem, String>?>(null) }
+    var pendingRename by rememberSaveable(stateSaver = PendingRenameSaver) { mutableStateOf(null) }
     var albumDialogVisible by remember { mutableStateOf(false) }
     var albumName by remember { mutableStateOf("") }
     var renamingAlbum by remember { mutableStateOf<String?>(null) }
@@ -153,7 +154,7 @@ fun GalleryApp(
     var transferDialogVisible by remember { mutableStateOf(false) }
     var transferIsMove by remember { mutableStateOf(false) }
     var transferAlbumName by remember { mutableStateOf("") }
-    var pendingMove by remember { mutableStateOf<Pair<List<MediaItem>, AlbumTransferPlan>?>(null) }
+    var pendingMove by rememberSaveable(stateSaver = PendingMoveSaver) { mutableStateOf(null) }
     var settingsVisible by remember { mutableStateOf(false) }
     var mapVisible by remember { mutableStateOf(false) }
     var peopleVisible by remember { mutableStateOf(false) }
@@ -249,13 +250,10 @@ fun GalleryApp(
             scope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) {
-                        val source = android.graphics.ImageDecoder.createSource(resolver, Uri.parse(item.uri))
-                        val bitmap = android.graphics.ImageDecoder.decodeBitmap(source)
-                        val bytes = UltraHdrExport.encode(bitmap)
-                        MediaStoreOperations.importBytes(
+                        UltraHdrExport.save(
                             resolver,
                             item.copy(displayName = hdrName(item.displayName), mimeType = "image/jpeg"),
-                            bytes,
+                            OriginalMedia.canReadLocation(context),
                         )
                     }
                 }.onSuccess {
@@ -1001,3 +999,26 @@ private fun hdrName(name: String): String {
     val dot = name.lastIndexOf('.')
     return if (dot > 0) "${name.substring(0, dot)}-hdr${name.substring(dot)}" else "$name-hdr.jpg"
 }
+
+// Both wait for an answer of the system, and the activity can be recreated in the meantime.
+private val PendingRenameSaver = listSaver<Pair<MediaItem, String>?, String>(
+    save = { pending -> pending?.let { (item, newName) -> item.saved() + newName }.orEmpty() },
+    restore = { saved -> restoredItem(saved) to saved.last() },
+)
+
+private val PendingMoveSaver = listSaver<Pair<List<MediaItem>, AlbumTransferPlan>?, String>(
+    save = { pending ->
+        pending?.takeIf { it.first.size <= MAX_SAVED_ITEMS }
+            ?.let { (items, plan) -> listOf(plan.albumName) + items.flatMap { it.saved() } }.orEmpty()
+    },
+    restore = { saved -> saved.drop(1).chunked(SAVED_ITEM_FIELDS).map(::restoredItem) to AlbumTransferPlan(saved.first()) },
+)
+
+private const val SAVED_ITEM_FIELDS = 4
+
+/** The system closes an app that saves too much state. */
+private const val MAX_SAVED_ITEMS = 500
+
+private fun MediaItem.saved() = listOf(id.toString(), uri, displayName, mimeType)
+
+private fun restoredItem(saved: List<String>) = MediaItem(saved[0].toLong(), saved[1], saved[2], saved[3], null)
