@@ -169,11 +169,11 @@ fun GalleryApp(
         pendingExternalRemoval = null
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             externalRemoval?.let(onExternalRemoved)
-            pendingRename?.let { (item, newName) ->
-                runCatching { MediaStoreOperations.rename(resolver, item, newName) }
-                    .onFailure { message = context.getString(R.string.rename_failed) }
-            }
+            val renameFailed = pendingRename?.let { (item, newName) ->
+                runCatching { MediaStoreOperations.rename(resolver, item, newName) }.getOrDefault(0) == 0
+            } == true
             pendingRename = null
+            if (renameFailed) message = context.getString(R.string.rename_failed)
             if (moveBatch != null) {
                 scope.launch {
                     runCatching {
@@ -186,7 +186,7 @@ fun GalleryApp(
                         onReload()
                     }.onFailure { message = context.getString(R.string.move_failed) }
                 }
-            } else {
+            } else if (!renameFailed) {
                 selection = selection.clear()
                 confirm(context.getString(R.string.operation_confirmed))
                 onReload()
