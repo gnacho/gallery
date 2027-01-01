@@ -1,5 +1,8 @@
 package app.galeria.ui
 
+import kotlin.test.assertFalse
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
@@ -585,6 +588,72 @@ class ViewerSourceTest {
     private fun choose(action: String) {
         composeRule.onNodeWithText("Más").performClick()
         composeRule.onNodeWithText(action).performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun backLeavesSettingsAndPeopleButNotTheApp() {
+        start(Row(1))
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Ajustes").performClick()
+        composeRule.waitForIdle()
+
+        back()
+
+        assertFalse(controller.get().isFinishing)
+        composeRule.onNodeWithContentDescription("Personas").performClick()
+        composeRule.waitForIdle()
+
+        back()
+
+        assertFalse(controller.get().isFinishing)
+        composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").assertExists()
+    }
+
+    @Test
+    fun closingTheViewerReturnsToTheOpenAlbum() {
+        start(Row(1, album = "Playa"), Row(2, album = "Ciudad"))
+        openAlbum("Playa")
+        tap(1)
+
+        back()
+
+        composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").assertExists()
+        composeRule.onNodeWithText("Ciudad").assertDoesNotExist()
+    }
+
+    @Test
+    fun closingTheViewerKeepsTheSearch() {
+        start(Row(1), Row(2))
+        composeRule.onNodeWithContentDescription("Buscar").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("photo-1")
+        tap(1)
+
+        back()
+
+        composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").assertExists()
+        composeRule.onNodeWithContentDescription("Miniatura de photo-2.jpg").assertDoesNotExist()
+    }
+
+    @Test
+    fun theTrashOffersNoAlbumActions() {
+        start(Row(1), Row(5, trashed = true))
+        openAlbum("Eliminados")
+        composeRule.onNodeWithContentDescription("Miniatura de photo-5.jpg").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Cancelar selección").assertExists()
+
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Borrar definitivamente").assertExists()
+        composeRule.onNodeWithText("Crear álbum").assertDoesNotExist()
+        composeRule.onNodeWithText("Mover a álbum").assertDoesNotExist()
+        composeRule.onNodeWithText("Copiar a álbum").assertDoesNotExist()
+    }
+
+    private fun back() {
+        composeRule.runOnUiThread { controller.get().onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
     }
 

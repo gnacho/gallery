@@ -1,5 +1,6 @@
 package app.galeria
 
+import app.galeria.data.LibraryOrganizerStore
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -20,7 +21,9 @@ class GalleryWidgetProvider : AppWidgetProvider() {
             try {
                 val views = RemoteViews(applicationContext.packageName, R.layout.widget_gallery)
                 try {
-                    val item = WidgetMediaSelection.latestImage(MediaStoreRepository(applicationContext).load())
+                    val item = WidgetMediaSelection.latestImage(
+                        LibraryOrganizerStore(applicationContext).load().shown(MediaStoreRepository(applicationContext).load()),
+                    )
                     if (item == null) {
                         views.setTextViewText(R.id.widget_title, applicationContext.getString(R.string.widget_no_photos))
                     } else {

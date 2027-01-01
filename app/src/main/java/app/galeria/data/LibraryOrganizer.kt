@@ -14,6 +14,13 @@ data class LibraryOrganizer(
         if (album == null) item else item.copy(bucketId = album.hashCode().toLong(), bucketName = album)
     }
 
+    /** What the library shows, under its own albums. Both the folder of an item and its own album can be hidden. */
+    fun shown(items: List<MediaItem>): List<MediaItem> = visible(withCustomAlbums(visible(items)))
+
+    /** Takes [items] out of the own albums, as when their files move to another folder. */
+    fun unassign(items: List<MediaItem>): LibraryOrganizer =
+        copy(customAlbums = customAlbums - items.map { it.uri }.toSet())
+
     fun toggleHidden(bucketId: Long): LibraryOrganizer = copy(
         hiddenBuckets = if (bucketId in hiddenBuckets) hiddenBuckets - bucketId else hiddenBuckets + bucketId,
     )

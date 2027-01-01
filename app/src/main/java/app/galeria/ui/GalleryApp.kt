@@ -1,5 +1,6 @@
 package app.galeria.ui
 
+import app.galeria.GalleryWidgetProvider
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
@@ -120,7 +121,7 @@ fun GalleryApp(
     var organizer by remember { mutableStateOf(organizerStore.load()) }
     val rawItems = remember(state.sections) { state.sections.flatMap { it.items } }
     val views = remember(rawItems, organizer, settings.showVideos) {
-        GalleryContentFilter.views(organizer.withCustomAlbums(organizer.visible(rawItems)), settings.showVideos)
+        GalleryContentFilter.views(organizer.shown(rawItems), settings.showVideos)
     }
     val items = views.library
     val timelineItems = views.timeline
@@ -186,6 +187,8 @@ fun GalleryApp(
                             moveBatch.first.sumOf { MediaStoreOperations.moveToAlbum(resolver, it, moveBatch.second) }
                         }
                     }.onSuccess { changed ->
+                        organizer = organizer.unassign(moveBatch.first)
+                        organizerStore.save(organizer)
                         selection = selection.clear()
                         confirm(resources.getQuantityString(R.plurals.moved_to_album, changed, changed, moveBatch.second.albumName.trim()))
                         onReload()
@@ -388,7 +391,11 @@ fun GalleryApp(
     val updateOrganizer: (LibraryOrganizer) -> Unit = {
         organizer = it
         organizerStore.save(it)
+        // It follows what is hidden.
+        GalleryWidgetProvider.requestRefresh(context)
     }
+    // Keeps where the user was (open album, search) while a viewer or another screen takes the place of the library.
+    val browsing = rememberSaveableStateHolder()
 
     // Before the content, so that the window is already secure when the vault is first drawn.
     SecureWindow(vault.unlocked || vault.gate != null)
@@ -402,29 +409,38 @@ fun GalleryApp(
         val selectedItems = items.filter { selection.contains(it.id) }
         when {
             vault.unlocked -> PrivateVaultScreen(vault)
-            peopleVisible -> PeopleScreen(
-                items = items,
-                onClose = { peopleVisible = false },
-                onOpen = {
-                    peopleVisible = false
-                    onOpen(libraryRequest(it, timelineItems))
-                },
-            )
-            mapVisible -> MapScreen(
-                items = items,
-                onClose = { mapVisible = false },
-                onOpen = {
-                    mapVisible = false
-                    onOpen(libraryRequest(it, timelineItems))
-                },
-            )
-            settingsVisible -> SettingsScreen(
-                settings = settings,
-                hiddenAlbums = organizer.hiddenBuckets,
-                onSettings = onSettings,
-                onUnhideAlbum = { updateOrganizer(organizer.toggleHidden(it)) },
-                onClose = { settingsVisible = false },
-            )
+            peopleVisible -> {
+                BackHandler { peopleVisible = false }
+                PeopleScreen(
+                    items = items,
+                    onClose = { peopleVisible = false },
+                    onOpen = {
+                        peopleVisible = false
+                        onOpen(libraryRequest(it, timelineItems))
+                    },
+                )
+            }
+            mapVisible -> {
+                BackHandler { mapVisible = false }
+                MapScreen(
+                    items = items,
+                    onClose = { mapVisible = false },
+                    onOpen = {
+                        mapVisible = false
+                        onOpen(libraryRequest(it, timelineItems))
+                    },
+                )
+            }
+            settingsVisible -> {
+                BackHandler { settingsVisible = false }
+                SettingsScreen(
+                    settings = settings,
+                    hiddenAlbums = organizer.hiddenBuckets,
+                    onSettings = onSettings,
+                    onUnhideAlbum = { updateOrganizer(organizer.toggleHidden(it)) },
+                    onClose = { settingsVisible = false },
+                )
+            }
             videoEditingItem != null -> VideoEditorScreen(
                 item = requireNotNull(videoEditingItem),
                 onClose = { videoEditingItem = null },
@@ -524,83 +540,85 @@ fun GalleryApp(
                     )
                 }
             }
-            else -> Row(modifier = Modifier.fillMaxSize()) {
-                GalleryRail(
-                    selected = state.destination,
-                    expanded = expanded,
-                    onDestination = onDestination,
-                    modifier = Modifier.width(if (expanded) 160.dp else 80.dp),
-                )
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    val contentState = when {
-                        state.permissionDenied -> 0
-                        isLoading -> 1
-                        loadError != null -> 2
-                        else -> 3
-                    }
-                    Crossfade(targetState = contentState, label = "content") { cs ->
-                        when (cs) {
-                            0 -> PermissionState(onRetry)
-                            1 -> LoadingState()
-                            2 -> ErrorState(loadError ?: "", onRetry)
-                            else -> GalleryContent(
-                            state = state,
-                            items = items,
-                            notes = notes,
-                            timelineItems = timelineItems,
-                            favoriteItems = favoriteItems,
-                            trashItems = trashItems,
-                            expanded = expanded,
-                            selection = selection,
-                            selectedItems = selectedItems,
-                            history = history,
-                            onHistory = { history = it },
-                            onSelection = { selection = it },
-                            onOpen = onOpen,
-                            onRetry = onRetry,
-                            onShare = share,
-                            onTrash = trash,
-                            onFavorite = favorite,
-                            onDelete = delete,
-                            onCreateAlbum = {
-                                renamingAlbum = null
-                                albumName = ""
-                                albumDialogVisible = true
-                            },
-                            onMoveToAlbum = {
-                                transferIsMove = true
-                                transferAlbumName = ""
-                                transferDialogVisible = true
-                            },
-                            onCopyToAlbum = {
-                                transferIsMove = false
-                                transferAlbumName = ""
-                                transferDialogVisible = true
-                            },
-                            onEdit = { editingItem = it },
-                            onEditVideo = { videoEditingItem = it },
-                            onReload = onReload,
-                            onMessage = {
-                                // Collage and video come from the same callback as their failures.
-                                val saved = it == context.getString(R.string.collage_saved) ||
-                                    it == context.getString(R.string.video_saved)
-                                if (saved) confirm(it) else message = it
-                            },
-                            slideshowSeconds = settings.slideshowSeconds,
-                            onHideAlbum = { updateOrganizer(organizer.toggleHidden(it)) },
-                            customAlbumNames = organizer.customAlbums.values.toSet(),
-                            onRenameAlbum = {
-                                renamingAlbum = it
-                                albumName = it
-                                albumDialogVisible = true
-                            },
-                            onDeleteAlbum = { albumPendingDeletion = it },
-                            onPrivate = movePrivate,
-                            onOpenPrivate = openPrivate,
-                            onMap = { mapVisible = true },
-                            onPeople = { peopleVisible = true },
-                            onSettings = { settingsVisible = true },
-                        )
+            else -> browsing.SaveableStateProvider("library") {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    GalleryRail(
+                        selected = state.destination,
+                        expanded = expanded,
+                        onDestination = onDestination,
+                        modifier = Modifier.width(if (expanded) 160.dp else 80.dp),
+                    )
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        val contentState = when {
+                            state.permissionDenied -> 0
+                            isLoading -> 1
+                            loadError != null -> 2
+                            else -> 3
+                        }
+                        Crossfade(targetState = contentState, label = "content") { cs ->
+                            when (cs) {
+                                0 -> PermissionState(onRetry)
+                                1 -> LoadingState()
+                                2 -> ErrorState(loadError ?: "", onRetry)
+                                else -> GalleryContent(
+                                state = state,
+                                items = items,
+                                notes = notes,
+                                timelineItems = timelineItems,
+                                favoriteItems = favoriteItems,
+                                trashItems = trashItems,
+                                expanded = expanded,
+                                selection = selection,
+                                selectedItems = selectedItems,
+                                history = history,
+                                onHistory = { history = it },
+                                onSelection = { selection = it },
+                                onOpen = onOpen,
+                                onRetry = onRetry,
+                                onShare = share,
+                                onTrash = trash,
+                                onFavorite = favorite,
+                                onDelete = delete,
+                                onCreateAlbum = {
+                                    renamingAlbum = null
+                                    albumName = ""
+                                    albumDialogVisible = true
+                                },
+                                onMoveToAlbum = {
+                                    transferIsMove = true
+                                    transferAlbumName = ""
+                                    transferDialogVisible = true
+                                },
+                                onCopyToAlbum = {
+                                    transferIsMove = false
+                                    transferAlbumName = ""
+                                    transferDialogVisible = true
+                                },
+                                onEdit = { editingItem = it },
+                                onEditVideo = { videoEditingItem = it },
+                                onReload = onReload,
+                                onMessage = {
+                                    // Collage and video come from the same callback as their failures.
+                                    val saved = it == context.getString(R.string.collage_saved) ||
+                                        it == context.getString(R.string.video_saved)
+                                    if (saved) confirm(it) else message = it
+                                },
+                                slideshowSeconds = settings.slideshowSeconds,
+                                onHideAlbum = { updateOrganizer(organizer.toggleHidden(it)) },
+                                customAlbumNames = organizer.customAlbums.values.toSet(),
+                                onRenameAlbum = {
+                                    renamingAlbum = it
+                                    albumName = it
+                                    albumDialogVisible = true
+                                },
+                                onDeleteAlbum = { albumPendingDeletion = it },
+                                onPrivate = movePrivate,
+                                onOpenPrivate = openPrivate,
+                                onMap = { mapVisible = true },
+                                onPeople = { peopleVisible = true },
+                                onSettings = { settingsVisible = true },
+                            )
+                            }
                         }
                     }
                 }

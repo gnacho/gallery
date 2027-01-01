@@ -1,5 +1,7 @@
 package app.galeria.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +47,26 @@ import app.galeria.data.SearchHistory
 
 private data class AlbumDetail(val name: String, val source: ViewerSource, val hadItems: Boolean = true)
 
+private val AlbumDetailSaver = listSaver<AlbumDetail?, Any>(
+    save = { detail ->
+        if (detail == null) return@listSaver emptyList()
+        val source: Any = when (val from = detail.source) {
+            is ViewerSource.Album -> from.id
+            ViewerSource.Trash -> "trash"
+            else -> "favorites"
+        }
+        listOf(detail.name, source, detail.hadItems)
+    },
+    restore = { saved ->
+        val source = when (val from = saved[1]) {
+            is Long -> ViewerSource.Album(from)
+            "trash" -> ViewerSource.Trash
+            else -> ViewerSource.Favorites
+        }
+        AlbumDetail(saved[0] as String, source, saved[2] as Boolean)
+    },
+)
+
 @Composable
 internal fun AlbumsScreen(
     items: List<MediaItem>,
@@ -76,7 +98,7 @@ internal fun AlbumsScreen(
     val favoritesName = stringResource(R.string.album_favorites)
     val trashName = stringResource(R.string.album_trash)
     val albums = remember(items) { AlbumGrouper.group(items, unnamedAlbumName) }
-    var opened by remember { mutableStateOf<AlbumDetail?>(null) }
+    var opened by rememberSaveable(stateSaver = AlbumDetailSaver) { mutableStateOf<AlbumDetail?>(null) }
     val detail = opened
     val detailItems = when (val source = detail?.source) {
         ViewerSource.Favorites -> favoriteItems
