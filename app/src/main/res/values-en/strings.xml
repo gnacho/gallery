@@ -378,4 +378,10 @@
     <string name="hide">Hide</string>
     <string name="album_actions">Actions for %1$s</string>
     <string name="albums_other">Other albums</string>
+    <string name="compare">Compare</string>
+    <string name="enlarge">Enlarge %1$s</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d item selected</item>
+        <item quantity="other">%1$d items selected</item>
+    </plurals>
 </resources>

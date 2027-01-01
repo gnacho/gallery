@@ -52,6 +52,8 @@ import app.galeria.data.AlbumGrouper
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaSelection
 import app.galeria.data.SearchHistory
+import app.galeria.data.SortOrder
+import app.galeria.data.sortMediaItems
 
 private data class AlbumDetail(val name: String, val source: ViewerSource, val hadItems: Boolean = true)
 
@@ -107,6 +109,11 @@ internal fun AlbumsScreen(
     onNewAlbum: () -> Unit = {},
     pinnedAlbums: Set<Long> = emptySet(),
     onTogglePin: (Long) -> Unit = {},
+    selectionActions: SelectionActions = SelectionActions(),
+    /** The order picked for the open album, none while it follows [defaultSort]. */
+    albumSort: SortOrder? = null,
+    defaultSort: SortOrder = SortOrder.DATE_DESC,
+    onAlbumSort: (SortOrder) -> Unit = {},
 ) {
     val unnamedAlbumName = stringResource(R.string.unnamed_album)
     val favoritesName = stringResource(R.string.album_favorites)
@@ -132,38 +139,47 @@ internal fun AlbumsScreen(
     LaunchedEffect(closed) { if (closed) opened = null }
     if (detail != null && !closed) {
         BackHandler { opened = null }
-        Column {
-            if (detail.source == ViewerSource.Trash && detailItems.isNotEmpty()) {
-                TextButton(
-                    onClick = { onDelete(detailItems) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.empty_trash)) }
-            }
-            Box(modifier = Modifier.weight(1f)) {
-                TimelineScreen(
-                    title = detail.name,
-                    items = detailItems,
-                    expanded = expanded,
-                    selection = selection,
-                    history = SearchHistory(),
-                    onHistory = {},
-                    onSelection = onSelection,
-                    onOpen = { onOpen(ViewerRequest(it, detail.source)) },
-                    onRetry = onRetry,
-                    onShare = onShare,
-                    onTrash = onTrash,
-                    onFavorite = onFavorite,
-                    onDelete = onDelete,
-                    onCreateAlbum = onCreateAlbum,
-                    onMoveToAlbum = onMoveToAlbum,
-                    onCopyToAlbum = onCopyToAlbum,
-                    onPrivate = onPrivate,
-                    onMap = onMap,
-                    onPeople = onPeople,
-                    onSettings = onSettings,
-                )
-            }
-        }
+        // Favorites and the trash are read newest first, whatever the setting says.
+        val sort = albumSort ?: if (detail.source is ViewerSource.Album) defaultSort else SortOrder.DATE_DESC
+        val sorted = remember(detailItems, albumSort) { albumSort?.let { sortMediaItems(detailItems, it) } ?: detailItems }
+        TimelineScreen(
+            title = detail.name,
+            items = sorted,
+            expanded = expanded,
+            selection = selection,
+            history = SearchHistory(),
+            onHistory = {},
+            onSelection = onSelection,
+            onOpen = { onOpen(ViewerRequest(it, detail.source)) },
+            onRetry = onRetry,
+            onShare = onShare,
+            onTrash = onTrash,
+            onFavorite = onFavorite,
+            onDelete = onDelete,
+            onCreateAlbum = onCreateAlbum,
+            onMoveToAlbum = onMoveToAlbum,
+            onCopyToAlbum = onCopyToAlbum,
+            onPrivate = onPrivate,
+            onMap = onMap,
+            onPeople = onPeople,
+            onSettings = onSettings,
+            selectionActions = selectionActions,
+            album = AlbumHeader(
+                onBack = { opened = null },
+                sort = sort,
+                onSort = onAlbumSort,
+                banner = if (detail.source == ViewerSource.Trash && detailItems.isNotEmpty()) {
+                    {
+                        TextButton(
+                            onClick = { onDelete(detailItems) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.empty_trash)) }
+                    }
+                } else {
+                    null
+                },
+            ),
+        )
         return
     }
     // The pinned albums go first, in large covers. While none is pinned, all of them are large.

@@ -344,12 +344,7 @@ internal fun MediaViewer(
                             leadingIcon = { Icon(GalleryIcons.Print, null) },
                             onClick = {
                                 moreVisible = false
-                                runCatching {
-                                    PrintHelper(context).apply {
-                                        scaleMode = PrintHelper.SCALE_MODE_FIT
-                                        printBitmap(item.displayName, Uri.parse(item.uri))
-                                    }
-                                }.onFailure { onMessage(context.getString(R.string.print_failed)) }
+                                printImage(context, item).onFailure { onMessage(context.getString(R.string.print_failed)) }
                             },
                         )
                         DropdownMenuItem(
@@ -513,6 +508,28 @@ private class ViewerPages(initialItems: List<MediaItem>, private val initialPage
 
 /** Exposes the zoom of an image page to UI tests. Accessibility services ignore custom keys. */
 internal val ViewerTransformKey = SemanticsPropertyKey<ViewerTransform>("ViewerTransform")
+
+internal fun printImage(context: Context, item: MediaItem) = runCatching {
+    PrintHelper(context).apply {
+        scaleMode = PrintHelper.SCALE_MODE_FIT
+        printBitmap(item.displayName, Uri.parse(item.uri))
+    }
+}
+
+/** Two items picked in a grid, side by side, each with its own zoom. */
+@Composable
+internal fun CompareScreen(first: MediaItem, second: MediaItem, onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ComparePane(first, 0.dp) }
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ComparePane(second, 0.dp) }
+        }
+        IconButton(onClick = onClose, modifier = Modifier.padding(10.dp)) {
+            Icon(GalleryIcons.Close, stringResource(R.string.end_compare), tint = Color.White)
+        }
+    }
+}
 
 @Composable
 private fun ComparePane(item: MediaItem, actionBarHeight: Dp) {
@@ -747,7 +764,7 @@ private fun AnimatedImage(item: MediaItem, onDecoded: (Size) -> Unit) {
 }
 
 @Composable
-private fun MediaDetailsPanel(item: MediaItem) {
+internal fun MediaDetailsPanel(item: MediaItem) {
     val context = LocalContext.current
     val details by produceState<MediaDetails?>(initialValue = null, item.uri) {
         value = runCatching {

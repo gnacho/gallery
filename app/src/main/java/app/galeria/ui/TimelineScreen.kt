@@ -30,7 +30,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,17 +52,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.galeria.R
+import app.galeria.data.TimelineSection
+import app.galeria.data.SortOrder
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaSearch
 import app.galeria.data.MediaSelection
 import app.galeria.data.SearchHistory
 import app.galeria.data.TimelineGrouper
-import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalFoundationApi::class)
+/** What a selection can do besides acting on the library. */
+internal data class SelectionActions(
+    val onCompare: (List<MediaItem>) -> Unit = {},
+    val onCreate: () -> Unit = {},
+    val onPrint: (MediaItem) -> Unit = {},
+    val onSelecting: (Boolean) -> Unit = {},
+)
+
+/** What makes a grid the view of one album. */
+internal class AlbumHeader(
+    val onBack: () -> Unit,
+    val sort: SortOrder,
+    val onSort: (SortOrder) -> Unit,
+    val banner: (@Composable () -> Unit)? = null,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TimelineScreen(
     title: String,
@@ -90,22 +121,31 @@ internal fun TimelineScreen(
     searchInHeader: Boolean = true,
     searchRequested: Boolean = false,
     onSearchRequestHandled: () -> Unit = {},
+    selectionActions: SelectionActions = SelectionActions(),
+    album: AlbumHeader? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var searchVisible by rememberSaveable { mutableStateOf(false) }
-    var columns by rememberSaveable { mutableIntStateOf(if (expanded) 5 else 4) }
-    var moreVisible by remember { mutableStateOf(false) }
-    var settingsMenuVisible by remember { mutableStateOf(false) }
+    // None until the user pinches, so that unfolding the screen still changes the number of columns.
+    var pinchedColumns by rememberSaveable { mutableIntStateOf(0) }
+    val columns = if (pinchedColumns > 0) pinchedColumns else if (expanded) 5 else 4
+    var detailsItem by remember { mutableStateOf<MediaItem?>(null) }
     val zone = remember { ZoneId.systemDefault() }
     // A bundle saved by an older version can hold a query with the bar closed: a filter nobody can see.
     val activeQuery = if (searchVisible) query else ""
     val filtered = remember(items, activeQuery, notes) { MediaSearch.filter(items, activeQuery, zone, notes) }
-    val sections = remember(filtered) { TimelineGrouper.group(filtered, zone) }
+    // By name the dates are not in order, so they head nothing.
+    val byName = album?.sort == SortOrder.NAME_ASC
+    val sections = remember(filtered, byName) {
+        if (byName) listOf(TimelineSection(null, filtered)) else TimelineGrouper.group(filtered, zone)
+    }
     val selectedItems = items.filter { selection.contains(it.id) }
+    val selecting = selection.count > 0
     val gridState = rememberLazyGridState()
     // The app's language, not a fixed one: "Dec 25, 2026" in English, "25 dic 2026" in Spanish.
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    val undated = stringResource(R.string.undated)
 
     LaunchedEffect(searchRequested) {
         if (!searchRequested) return@LaunchedEffect
@@ -113,202 +153,338 @@ internal fun TimelineScreen(
         gridState.scrollToItem(0)
         onSearchRequestHandled()
     }
+    val onSelecting by rememberUpdatedState(selectionActions.onSelecting)
+    DisposableEffect(selecting) {
+        onSelecting(selecting)
+        onDispose { onSelecting(false) }
+    }
+    BackHandler(enabled = selecting) { onSelection(selection.clear()) }
+    val toggleSearch = {
+        query = ""
+        searchVisible = !searchVisible
+    }
 
-    if (items.isEmpty()) {
+    if (items.isEmpty() && album == null) {
         EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_message), onRetry)
         return
+    }
+    // The date of what is at the top. A header in sight there still belongs to the photos below it.
+    val dates = remember(sections, formatter, undated) {
+        buildMap {
+            var previous: String? = null
+            sections.forEach { section ->
+                val label = section.date?.format(formatter) ?: undated
+                put("date-${section.date}", previous ?: label)
+                section.items.forEach { put(it.uri, label) }
+                previous = label
+            }
+        }
+    }
+    val topDate by remember(dates) {
+        derivedStateOf {
+            gridState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { dates[it.key] }
+                ?: sections.firstOrNull()?.items?.firstOrNull()?.let { dates[it.uri] }
+        }
     }
     Box(
         modifier = Modifier.fillMaxSize().pointerInput(columns) {
             detectTransformGestures { _, _, zoom, _ ->
-                if (zoom > 1.08f) columns = (columns - 1).coerceAtLeast(2)
-                if (zoom < 0.92f) columns = (columns + 1).coerceAtMost(8)
+                if (zoom > 1.08f) pinchedColumns = (columns - 1).coerceAtLeast(2)
+                if (zoom < 0.92f) pinchedColumns = (columns + 1).coerceAtMost(8)
             }
         },
     ) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            state = gridState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.weight(1f)) { DestinationTitle(title) }
-                    if (selection.count == 0) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when {
+                    selecting -> {
+                        RoundButton(GalleryIcons.Close, stringResource(R.string.cancel_selection)) {
+                            onSelection(selection.clear())
+                        }
+                        HeaderTitle(pluralStringResource(R.plurals.selected_count, selection.count, selection.count))
+                        RoundButton(GalleryIcons.SelectAll, stringResource(R.string.select_all)) {
+                            onSelection(selection.selectAll(filtered.map { it.id }))
+                        }
+                        SelectionMenu(
+                            selected = selectedItems,
+                            onCreateAlbum = onCreateAlbum,
+                            onMoveToAlbum = onMoveToAlbum,
+                            onCopyToAlbum = onCopyToAlbum,
+                            onFavorite = onFavorite,
+                            onPrivate = onPrivate,
+                            onPrint = selectionActions.onPrint,
+                            onDetails = { detailsItem = it },
+                            onDelete = onDelete,
+                        )
+                    }
+                    album != null -> {
+                        RoundButton(GalleryIcons.Back, stringResource(R.string.back), onClick = album.onBack)
+                        HeaderTitle(title)
+                        if (searchVisible) {
+                            RoundButton(GalleryIcons.Close, stringResource(R.string.close_search), onClick = toggleSearch)
+                        }
+                        SortMenu(album.sort, album.onSort)
+                        OverflowMenu { close ->
+                            if (!searchVisible) {
+                                MenuAction(R.string.search, GalleryIcons.Search) { close(); toggleSearch() }
+                            }
+                            MenuAction(R.string.map, GalleryIcons.Map) { close(); onMap() }
+                            MenuAction(R.string.people, GalleryIcons.Person) { close(); onPeople() }
+                            MenuAction(R.string.settings, GalleryIcons.Settings) { close(); onSettings() }
+                        }
+                    }
+                    else -> {
+                        HeaderTitle(topDate ?: title)
+                        // On a narrow screen search starts in the bottom bar.
                         if (searchInHeader || searchVisible) {
                             RoundButton(
                                 if (searchVisible) GalleryIcons.Close else GalleryIcons.Search,
                                 stringResource(if (searchVisible) R.string.close_search else R.string.search),
-                            ) {
-                                query = ""
-                                searchVisible = !searchVisible
-                            }
+                                onClick = toggleSearch,
+                            )
                         }
-                        // A narrow header has no room for these next to the button that closes the search.
-                        if (searchInHeader || !searchVisible) {
-                            RoundButton(GalleryIcons.Map, stringResource(R.string.map), onClick = onMap)
-                            RoundButton(GalleryIcons.Person, stringResource(R.string.people), onClick = onPeople)
-                        }
-                        Box {
-                            RoundButton(GalleryIcons.More, stringResource(R.string.more)) { settingsMenuVisible = true }
-                            DropdownMenu(expanded = settingsMenuVisible, onDismissRequest = { settingsMenuVisible = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.settings)) },
-                                    leadingIcon = { Icon(GalleryIcons.Settings, null) },
-                                    onClick = {
-                                        settingsMenuVisible = false
-                                        onSettings()
-                                    },
-                                )
-                            }
+                        OverflowMenu { close ->
+                            MenuAction(R.string.map, GalleryIcons.Map) { close(); onMap() }
+                            MenuAction(R.string.people, GalleryIcons.Person) { close(); onPeople() }
+                            MenuAction(R.string.settings, GalleryIcons.Settings) { close(); onSettings() }
                         }
                     }
                 }
             }
+            if (!selecting) album?.banner?.invoke()
             if (searchVisible) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column {
-                        TextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            // Another query could hide items that are selected, and the actions would still take them.
-                            enabled = selection.count == 0,
-                            singleLine = true,
-                            placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                            leadingIcon = { Icon(GalleryIcons.Search, null) },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { onHistory(history.record(query)) }),
-                        )
-                        if (selection.count == 0 && query.isBlank() && history.entries.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                history.entries.forEach { entry ->
-                                    TextButton(onClick = { query = entry }) { Text(entry) }
-                                }
+                Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        // Another query could hide items that are selected, and the actions would still take them.
+                        enabled = !selecting,
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.search_placeholder)) },
+                        leadingIcon = { Icon(GalleryIcons.Search, null) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onHistory(history.record(query)) }),
+                    )
+                    if (!selecting && query.isBlank() && history.entries.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            history.entries.forEach { entry ->
+                                TextButton(onClick = { query = entry }) { Text(entry) }
                             }
                         }
                     }
                 }
             }
-            if (selection.count > 0) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { onSelection(selection.clear()) }) {
-                            Icon(GalleryIcons.Close, stringResource(R.string.cancel_selection))
-                        }
-                        Text(selection.count.toString(), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        IconButton(onClick = { onSelection(selection.selectAll(filtered.map { it.id })) }) {
-                            Icon(GalleryIcons.SelectAll, stringResource(R.string.select_all))
-                        }
-                        IconButton(onClick = { onShare(selectedItems) }) { Icon(GalleryIcons.Share, stringResource(R.string.share)) }
-                        IconButton(onClick = { onFavorite(selectedItems) }) { Icon(GalleryIcons.Favorite, stringResource(R.string.favorites)) }
-                        IconButton(onClick = { onTrash(selectedItems) }) { Icon(GalleryIcons.Delete, stringResource(R.string.move_to_trash)) }
-                        Box {
-                            IconButton(onClick = { moreVisible = true }) { Icon(GalleryIcons.More, stringResource(R.string.more)) }
-                            DropdownMenu(expanded = moreVisible, onDismissRequest = { moreVisible = false }) {
-                                // Albums are of the library, and what is in the trash is not in it.
-                                if (selectedItems.none { it.isTrashed }) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.create_album)) },
-                                        leadingIcon = { Icon(GalleryIcons.Album, null) },
-                                        onClick = {
-                                            moreVisible = false
-                                            onCreateAlbum()
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.move_to_album)) },
-                                        leadingIcon = { Icon(GalleryIcons.Album, null) },
-                                        onClick = {
-                                            moreVisible = false
-                                            onMoveToAlbum()
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.copy_to_album)) },
-                                        leadingIcon = { Icon(GalleryIcons.Copy, null) },
-                                        onClick = {
-                                            moreVisible = false
-                                            onCopyToAlbum()
-                                        },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.move_to_private)) },
-                                    leadingIcon = { Icon(GalleryIcons.Private, null) },
-                                    onClick = {
-                                        moreVisible = false
-                                        onPrivate(selectedItems)
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.delete_permanently)) },
-                                    onClick = {
-                                        moreVisible = false
-                                        onDelete(selectedItems)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            if (filtered.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    MessageDestination(stringResource(R.string.no_results_title), stringResource(R.string.no_results_message))
-                }
+            if (items.isEmpty()) {
+                EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_message), onRetry)
+            } else if (filtered.isEmpty()) {
+                MessageDestination(stringResource(R.string.no_results_title), stringResource(R.string.no_results_message))
             } else {
-                sections.forEach { section ->
-                    item(key = "date-${section.date}", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            section.date?.format(formatter) ?: stringResource(R.string.undated),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 22.dp, bottom = 10.dp),
-                        )
-                    }
-                    items(section.items, key = { it.uri }) { item ->
-                        MediaGridCell(
-                            item = item,
-                            selected = selection.contains(item.id),
-                            onClick = {
-                                if (selection.count > 0) onSelection(selection.toggle(item.id)) else onOpen(item)
-                            },
-                            onLongClick = { onSelection(selection.toggle(item.id)) },
-                        )
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    state = gridState,
+                    // Room to scroll the last row above the floating bar.
+                    contentPadding = PaddingValues(bottom = if (selecting) 104.dp else 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) {
+                    sections.forEachIndexed { index, section ->
+                        // The header of the Photos screen already says the first date.
+                        if (!byName && (album != null || index > 0)) {
+                            item(key = "date-${section.date}", span = { GridItemSpan(maxLineSpan) }) {
+                                Text(
+                                    section.date?.format(formatter) ?: undated,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp),
+                                )
+                            }
+                        }
+                        items(section.items, key = { it.uri }) { item ->
+                            MediaGridCell(
+                                item = item,
+                                selected = selection.contains(item.id),
+                                onClick = { if (selecting) onSelection(selection.toggle(item.id)) else onOpen(item) },
+                                onLongClick = { onSelection(selection.toggle(item.id)) },
+                                onEnlarge = if (selecting) {
+                                    { onOpen(item) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
-        if (gridState.isScrollInProgress) {
-            // By key: the grid also counts the title, the search bar and the date headers.
-            val byUri = remember(filtered) { filtered.associateBy { it.uri } }
-            val item by remember(byUri) {
-                derivedStateOf { gridState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { byUri[it.key] } }
-            }
-            val date = item?.dateTakenMillis?.let {
-                Instant.ofEpochMilli(it).atZone(zone).toLocalDate().format(formatter)
-            } ?: stringResource(R.string.undated)
-            Text(
-                date,
-                color = Color.White,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(24.dp)
-                    .background(Color(0xCC17243A), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+        if (selecting) {
+            SelectionBar(
+                selected = selectedItems,
+                onShare = onShare,
+                onCompare = selectionActions.onCompare,
+                onCreate = selectionActions.onCreate,
+                onTrash = onTrash,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+    }
+    detailsItem?.let { item ->
+        ModalBottomSheet(onDismissRequest = { detailsItem = null }) { MediaDetailsPanel(item) }
+    }
+}
+
+@Composable
+private fun RowScope.HeaderTitle(text: String) {
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.onBackground,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+    )
+}
+
+@Composable
+private fun OverflowMenu(content: @Composable (close: () -> Unit) -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    Box {
+        RoundButton(GalleryIcons.More, stringResource(R.string.more)) { visible = true }
+        DropdownMenu(expanded = visible, onDismissRequest = { visible = false }) { content { visible = false } }
+    }
+}
+
+@Composable
+private fun MenuAction(label: Int, icon: ImageVector? = null, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = icon?.let { { Icon(it, null) } },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun SortMenu(sort: SortOrder, onSort: (SortOrder) -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    Box {
+        RoundButton(GalleryIcons.Sort, stringResource(R.string.sort_order)) { visible = true }
+        DropdownMenu(expanded = visible, onDismissRequest = { visible = false }) {
+            SortOrder.entries.forEach { order ->
+                val label = when (order) {
+                    SortOrder.DATE_DESC -> R.string.sort_date_desc
+                    SortOrder.DATE_ASC -> R.string.sort_date_asc
+                    SortOrder.NAME_ASC -> R.string.sort_name_asc
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    trailingIcon = if (order == sort) {
+                        { Icon(GalleryIcons.Checked, stringResource(R.string.item_selected)) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        visible = false
+                        onSort(order)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionMenu(
+    selected: List<MediaItem>,
+    onCreateAlbum: () -> Unit,
+    onMoveToAlbum: () -> Unit,
+    onCopyToAlbum: () -> Unit,
+    onFavorite: (List<MediaItem>) -> Unit,
+    onPrivate: (List<MediaItem>) -> Unit,
+    onPrint: (MediaItem) -> Unit,
+    onDetails: (MediaItem) -> Unit,
+    onDelete: (List<MediaItem>) -> Unit,
+) {
+    // Albums are of the library, and what is in the trash is not in it.
+    val inLibrary = selected.none { it.isTrashed }
+    val single = selected.singleOrNull()?.takeIf { inLibrary }
+    OverflowMenu { close ->
+        if (inLibrary) {
+            MenuAction(R.string.move_to_album, GalleryIcons.Album) { close(); onMoveToAlbum() }
+            MenuAction(R.string.copy_to_album, GalleryIcons.Copy) { close(); onCopyToAlbum() }
+            MenuAction(R.string.create_album, GalleryIcons.Album) { close(); onCreateAlbum() }
+        }
+        val allFavorite = selected.isNotEmpty() && selected.all { it.isFavorite }
+        MenuAction(
+            if (allFavorite) R.string.remove_favorite else R.string.favorites,
+            if (allFavorite) GalleryIcons.Favorite else GalleryIcons.FavoriteBorder,
+        ) { close(); onFavorite(selected) }
+        MenuAction(R.string.move_to_private, GalleryIcons.Private) { close(); onPrivate(selected) }
+        if (single != null) {
+            if (single.mimeType.startsWith("image/")) {
+                MenuAction(R.string.print, GalleryIcons.Print) { close(); onPrint(single) }
+            }
+            MenuAction(R.string.details, GalleryIcons.Details) { close(); onDetails(single) }
+        }
+        MenuAction(R.string.delete_permanently) { close(); onDelete(selected) }
+    }
+}
+
+/** The floating actions of a selection. What is in the trash can only be shared or restored from here. */
+@Composable
+private fun SelectionBar(
+    selected: List<MediaItem>,
+    onShare: (List<MediaItem>) -> Unit,
+    onCompare: (List<MediaItem>) -> Unit,
+    onCreate: () -> Unit,
+    onTrash: (List<MediaItem>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val inLibrary = selected.none { it.isTrashed }
+    val restores = selected.isNotEmpty() && selected.all { it.isTrashed }
+    Row(
+        modifier = modifier
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .widthIn(max = 420.dp)
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+            .padding(6.dp),
+    ) {
+        BarAction(GalleryIcons.Share, stringResource(R.string.share)) { onShare(selected) }
+        if (inLibrary) {
+            BarAction(GalleryIcons.Compare, stringResource(R.string.compare), enabled = selected.size == 2) {
+                onCompare(selected)
+            }
+            BarAction(GalleryIcons.Create, stringResource(R.string.create), onClick = onCreate)
+        }
+        BarAction(
+            if (restores) GalleryIcons.Restore else GalleryIcons.Delete,
+            stringResource(if (restores) R.string.restore else R.string.delete),
+        ) { onTrash(selected) }
+    }
+}
+
+@Composable
+private fun RowScope.BarAction(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f)
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
+        Text(label, color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -319,6 +495,8 @@ internal fun MediaGridCell(
     selected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    /** Given while selecting, when a tap no longer opens the item. */
+    onEnlarge: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -327,29 +505,44 @@ internal fun MediaGridCell(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         MediaImage(item = item, modifier = Modifier.fillMaxSize())
-        if (selected) {
-            Box(modifier = Modifier.fillMaxSize().background(Color(0x66000000)))
-            Icon(
-                GalleryIcons.SelectAll,
-                stringResource(R.string.item_selected),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp),
-            )
-        }
+        if (selected) Box(modifier = Modifier.fillMaxSize().background(Color(0x66000000)))
         if (item.mimeType.startsWith("video/")) {
             Row(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
                     .background(Color(0x99000000), RoundedCornerShape(10.dp))
                     .padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(GalleryIcons.Video, stringResource(R.string.video_duration), tint = Color.White)
+                Icon(GalleryIcons.Video, stringResource(R.string.video_duration), tint = Color.White, modifier = Modifier.size(16.dp))
                 item.durationMillis?.let {
                     Text(formatDuration(it), style = MaterialTheme.typography.labelSmall, color = Color.White)
                 }
             }
+        }
+        if (onEnlarge != null) {
+            val label = stringResource(R.string.enlarge, item.displayName)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .size(40.dp)
+                    .clickable(role = Role.Button, onClick = onEnlarge)
+                    .padding(6.dp)
+                    .background(Color(0x99000000), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(GalleryIcons.Enlarge, label, tint = Color.White, modifier = Modifier.size(16.dp)) }
+        }
+        val mark = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(24.dp)
+        if (selected) {
+            Icon(
+                GalleryIcons.Checked,
+                stringResource(R.string.item_selected),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = mark.background(Color.White, CircleShape),
+            )
+        } else if (onEnlarge != null) {
+            Box(modifier = mark.background(Color(0x66FFFFFF), CircleShape).border(1.5.dp, Color.White, CircleShape))
         }
     }
 }
