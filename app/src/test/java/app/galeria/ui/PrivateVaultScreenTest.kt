@@ -257,36 +257,29 @@ class PrivateVaultScreenTest {
 
     @Test
     fun anItemOfAnEarlierVaultSaysSoAndCanOnlyBeDeleted() {
-        val entry = storedInAnEarlierVault("a.jpg")
+        storedInAnEarlierVault("a.jpg")
         val model = show()
         unlock(model)
         waitForText(EarlierVault)
-        composeRule.onNodeWithText("a.jpg").assertExists()
         composeRule.onNodeWithText("Restaurar").assertDoesNotExist()
 
-        composeRule.runOnUiThread { model.openPreview(entry) }
-        waitForText(EarlierVault)
-        composeRule.onNodeWithText("Restaurar").assertDoesNotExist()
-        composeRule.onNodeWithText("Reintentar").assertDoesNotExist()
-
-        composeRule.onNodeWithContentDescription("Cerrar").performClick()
         composeRule.onNodeWithText("Borrar").performClick()
         composeRule.onNodeWithText("Borrar definitivamente").assertExists()
-        assertEquals(setOf(entry.fileName), files())
+        assertEquals(1, files().size)
+        composeRule.onNodeWithText("Cancelar").performClick()
+        composeRule.onNodeWithText("Borrar definitivamente").assertDoesNotExist()
+        assertEquals(1, files().size)
+
+        composeRule.onNodeWithText("Borrar").performClick()
         composeRule.onAllNodesWithText("Borrar").onLast().performClick()
         waitUntilIdleAnd { files().isEmpty() }
     }
 
     @Test
     fun aVideoOfAnEarlierVaultSaysSoAndIsNotRestored() {
-        val entry = storedInAnEarlierVault("a.mp4", "video/mp4")
+        storedInAnEarlierVault("a.mp4", "video/mp4")
         val model = show()
         unlock(model)
-        waitForText(EarlierVault)
-        composeRule.onNodeWithText("Restaurar").assertDoesNotExist()
-
-        composeRule.runOnUiThread { model.openPreview(entry) }
-
         waitForText(EarlierVault)
         composeRule.onNodeWithText("Restaurar").assertDoesNotExist()
     }

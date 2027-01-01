@@ -23,6 +23,7 @@ import app.galeria.data.VaultKeyLostException
 import app.galeria.data.VaultKeysChangedException
 import app.galeria.data.VaultNewKeys
 import app.galeria.data.VaultNotSetUpException
+import app.galeria.data.VaultOrphan
 import app.galeria.data.VaultPromptExpiredException
 import app.galeria.data.VaultReader
 import app.galeria.data.VaultRecoveryCode
@@ -133,6 +134,11 @@ internal class VaultViewModel(
         private set
     var content by mutableStateOf<VaultContent>(VaultContent.Loading)
         private set
+
+    /** Records of an earlier vault, or damaged ones, that can only be deleted. */
+    var orphans by mutableStateOf<List<VaultOrphan>>(emptyList())
+        private set
+
     var preview by mutableStateOf<VaultPreview?>(null)
         private set
     var operation by mutableStateOf<VaultOperation?>(null)
@@ -450,7 +456,7 @@ internal class VaultViewModel(
 
     private suspend fun newVaultGate(): VaultGate {
         // Only decides whether there is one more thing to explain.
-        val hasFiles = withContext(io) { runCatching { vault.entries().isNotEmpty() }.getOrDefault(false) }
+        val hasFiles = withContext(io) { runCatching { vault.hasEntries() }.getOrDefault(false) }
         return VaultGate.SetUp(if (hasFiles) VaultSetUp.Upgrade else VaultSetUp.Empty)
     }
 
@@ -473,7 +479,7 @@ internal class VaultViewModel(
     /** This device cannot create the new keys, but whoever has files in the old vault must still reach them. */
     private suspend fun openWithTheOldKey() {
         val hasOldFiles = try {
-            withContext(io) { vault.status() == VaultStatus.New && vault.entries().isNotEmpty() }
+            withContext(io) { vault.status() == VaultStatus.New && vault.hasEntries() }
         } catch (_: Exception) {
             false
         }
@@ -585,6 +591,7 @@ internal class VaultViewModel(
         unlocked = false
         preview = null
         content = VaultContent.Loading
+        orphans = emptyList()
         thumbnails.evictAll()
     }
 
@@ -597,14 +604,19 @@ internal class VaultViewModel(
     }
 
     private suspend fun loadEntries() {
+        val open = session
         val loaded = try {
-            VaultContent.Loaded(withContext(io) { vault.entries() })
+            val listing = withContext(io) { vault.listing(open) }
+            Pair(VaultContent.Loaded(listing.entries), listing.orphans)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            VaultContent.Failed
+            Pair(VaultContent.Failed, emptyList())
         }
-        if (unlocked) content = loaded
+        if (unlocked) {
+            content = loaded.first
+            orphans = loaded.second
+        }
     }
 
     fun openPreview(entry: VaultEntry) {
@@ -656,7 +668,7 @@ internal class VaultViewModel(
         val message = try {
             val kept = withContext(io) {
                 vault.restore(entry, open)
-                vault.entries().any { it.fileName == entry.fileName }
+                vault.entries(open).any { it.fileName == entry.fileName }
             }
             if (preview?.entry?.fileName == entry.fileName) preview = null
             if (kept) R.string.vault_restored_kept else R.string.vault_item_restored
@@ -678,6 +690,18 @@ internal class VaultViewModel(
     fun delete(entry: VaultEntry) = start(VaultOperation.Deleting) {
         val deleted = try {
             withContext(io) { vault.deletePermanent(entry) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        refresh()
+        VaultEvent(if (deleted) R.string.vault_item_deleted else R.string.vault_delete_failed)
+    }
+
+    fun deleteOrphan(fileName: String) = start(VaultOperation.Deleting) {
+        val deleted = try {
+            withContext(io) { vault.deleteOrphan(fileName) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

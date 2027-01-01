@@ -22,6 +22,7 @@ internal object TestVault {
             index,
             VaultKeyring(context, keystore),
             keystore,
+            VaultIndexRecords(context),
         )
     }
 
@@ -49,3 +50,5 @@ internal fun VaultFileStore.openReader(entry: VaultEntry) = openReader(entry, Te
 internal fun VaultFileStore.openStream(entry: VaultEntry): InputStream = VaultInputStream(openReader(entry))
 internal fun PrivateVault.openStream(entry: VaultEntry) = openStream(entry, TestVault.session)
 internal fun PrivateVault.restore(entry: VaultEntry) = restore(entry, TestVault.session)
+internal fun PrivateVault.entries() = entries(TestVault.session)
+internal fun PrivateVault.orphans() = orphans(TestVault.session)

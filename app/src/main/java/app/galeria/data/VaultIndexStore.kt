@@ -6,6 +6,63 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
+/** One entry as JSON, the same shape in the plaintext document and inside a sealed index record. */
+internal fun vaultEntryToJson(entry: VaultEntry): JSONObject {
+    val item = entry.item
+    return JSONObject()
+        .put("id", item.id)
+        .put("uri", item.uri)
+        .put("name", item.displayName)
+        .put("mime", item.mimeType)
+        .put("date", item.dateTakenMillis ?: JSONObject.NULL)
+        .put("width", item.width)
+        .put("height", item.height)
+        .put("size", item.sizeBytes)
+        .put("bucket_id", item.bucketId)
+        .put("bucket", item.bucketName ?: JSONObject.NULL)
+        .put("duration", item.durationMillis ?: JSONObject.NULL)
+        .put("favorite", item.isFavorite)
+        .put("trashed", item.isTrashed)
+        .put("file", entry.fileName)
+        .put("imported", entry.importedAt)
+        .put("format", entry.format.id)
+}
+
+/** Parses [value] back, or throws [JSONException] for anything that is not one whole entry. */
+internal fun parseVaultEntry(value: JSONObject): VaultEntry {
+    val item = MediaItem(
+        id = value.getLong("id"),
+        uri = value.getString("uri"),
+        displayName = value.getString("name"),
+        mimeType = value.getString("mime"),
+        dateTakenMillis = value.nullableLong("date"),
+        width = value.optInt("width"),
+        height = value.optInt("height"),
+        sizeBytes = value.optLong("size"),
+        bucketId = value.optLong("bucket_id"),
+        bucketName = if (value.isNull("bucket")) null else value.optString("bucket"),
+        durationMillis = value.nullableLong("duration"),
+        isFavorite = value.optBoolean("favorite"),
+        isTrashed = value.optBoolean("trashed"),
+    )
+    val fileName = value.getString("file")
+    // A name with a path would reach files outside the vault.
+    if (fileName in setOf("", ".", "..") || fileName != File(fileName).name) {
+        throw JSONException("Invalid vault file name")
+    }
+    return VaultEntry(item, fileName, value.getLong("imported"), formatOf(value))
+}
+
+private fun formatOf(value: JSONObject): VaultFormat {
+    // Entries saved before the chunked format have no such field.
+    if (!value.has("format")) return VaultFormat.Legacy
+    val id = value.getInt("format")
+    return VaultFormat.entries.find { it.id == id } ?: throw JSONException("Unknown vault format $id")
+}
+
+private fun JSONObject.nullableLong(key: String): Long? = if (isNull(key)) null else optLong(key)
+
+/** The plaintext document SharedPreferences kept up to 0.1.5, and that migration turns into records. */
 class VaultIndexStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("private_vault", Context.MODE_PRIVATE)
 
@@ -35,6 +92,32 @@ class VaultIndexStore(context: Context) {
         return documents.any { "\"$fileName\"" in it }
     }
 
+    /** Whether the plaintext document holds any entry in the sealed format. */
+    fun hasSealed(): Boolean = load().any { it.format == VaultFormat.Sealed }
+
+    /** Raw documents that could not be parsed, kept so their file names still count in [mentions]. */
+    fun damagedDocuments(): Set<String> = preferences.getStringSet(DamagedKey, null).orEmpty()
+
+    /** Drops [documents] from the damaged set. Returns whether the commit reached the disk. */
+    fun removeDamagedDocuments(documents: Set<String>): Boolean {
+        val remaining = preferences.getStringSet(DamagedKey, null).orEmpty() - documents
+        if (remaining == preferences.getStringSet(DamagedKey, null).orEmpty()) return true
+        return preferences.edit().putStringSet(DamagedKey, remaining).commit()
+    }
+
+    /**
+     * The raw entries document when it holds entries but none can be read: migration must seal it whole instead
+     * of leaving it in the clear. Null when the document is absent, empty, or has readable entries.
+     */
+    fun unreadableDocument(): String? {
+        val document = preferences.getString(EntriesKey, null) ?: return null
+        val parsed = parse(document)
+        return if (parsed.entries.isEmpty() && parsed.damaged) document else null
+    }
+
+    /** Clears the entries document. Returns whether the commit reached the disk. */
+    fun clearEntries(): Boolean = preferences.edit().remove(EntriesKey).commit()
+
     private class Parsed(val entries: List<VaultEntry>, val damaged: Boolean)
 
     private fun parse(document: String?): Parsed {
@@ -46,7 +129,7 @@ class VaultIndexStore(context: Context) {
         }
         val entries = (0 until array.length()).mapNotNull { index ->
             try {
-                parseEntry(array.getJSONObject(index))
+                parseVaultEntry(array.getJSONObject(index))
             } catch (_: JSONException) {
                 null
             }
@@ -54,63 +137,11 @@ class VaultIndexStore(context: Context) {
         return Parsed(entries, damaged = entries.size < array.length())
     }
 
-    private fun parseEntry(value: JSONObject): VaultEntry {
-        val item = MediaItem(
-            id = value.getLong("id"),
-            uri = value.getString("uri"),
-            displayName = value.getString("name"),
-            mimeType = value.getString("mime"),
-            dateTakenMillis = value.nullableLong("date"),
-            width = value.optInt("width"),
-            height = value.optInt("height"),
-            sizeBytes = value.optLong("size"),
-            bucketId = value.optLong("bucket_id"),
-            bucketName = if (value.isNull("bucket")) null else value.optString("bucket"),
-            durationMillis = value.nullableLong("duration"),
-            isFavorite = value.optBoolean("favorite"),
-            isTrashed = value.optBoolean("trashed"),
-        )
-        val fileName = value.getString("file")
-        // A name with a path would reach files outside the vault.
-        if (fileName in setOf("", ".", "..") || fileName != File(fileName).name) {
-            throw JSONException("Invalid vault file name")
-        }
-        return VaultEntry(item, fileName, value.getLong("imported"), formatOf(value))
-    }
-
-    private fun formatOf(value: JSONObject): VaultFormat {
-        // Entries saved before the chunked format have no such field.
-        if (!value.has("format")) return VaultFormat.Legacy
-        val id = value.getInt("format")
-        return VaultFormat.entries.find { it.id == id } ?: throw JSONException("Unknown vault format $id")
-    }
-
     private fun serialize(entries: List<VaultEntry>): String {
         val array = JSONArray()
-        entries.forEach { entry ->
-            val item = entry.item
-            array.put(JSONObject()
-                .put("id", item.id)
-                .put("uri", item.uri)
-                .put("name", item.displayName)
-                .put("mime", item.mimeType)
-                .put("date", item.dateTakenMillis ?: JSONObject.NULL)
-                .put("width", item.width)
-                .put("height", item.height)
-                .put("size", item.sizeBytes)
-                .put("bucket_id", item.bucketId)
-                .put("bucket", item.bucketName ?: JSONObject.NULL)
-                .put("duration", item.durationMillis ?: JSONObject.NULL)
-                .put("favorite", item.isFavorite)
-                .put("trashed", item.isTrashed)
-                .put("file", entry.fileName)
-                .put("imported", entry.importedAt)
-                .put("format", entry.format.id))
-        }
+        entries.forEach { entry -> array.put(vaultEntryToJson(entry)) }
         return array.toString()
     }
-
-    private fun JSONObject.nullableLong(key: String): Long? = if (isNull(key)) null else optLong(key)
 
     private companion object {
         const val EntriesKey = "entries"
