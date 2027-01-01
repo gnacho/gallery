@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +87,9 @@ internal fun TimelineScreen(
     onPeople: () -> Unit,
     onSettings: () -> Unit,
     notes: Map<String, String> = emptyMap(),
+    searchInHeader: Boolean = true,
+    searchRequested: Boolean = false,
+    onSearchRequestHandled: () -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var searchVisible by rememberSaveable { mutableStateOf(false) }
@@ -102,6 +106,13 @@ internal fun TimelineScreen(
     // The app's language, not a fixed one: "Dec 25, 2026" in English, "25 dic 2026" in Spanish.
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+
+    LaunchedEffect(searchRequested) {
+        if (!searchRequested) return@LaunchedEffect
+        searchVisible = true
+        gridState.scrollToItem(0)
+        onSearchRequestHandled()
+    }
 
     if (items.isEmpty()) {
         EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_message), onRetry)
@@ -127,23 +138,22 @@ internal fun TimelineScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.weight(1f)) { DestinationTitle(title) }
                     if (selection.count == 0) {
-                        IconButton(
-                            onClick = {
-                                query = ""
-                                searchVisible = !searchVisible
-                            },
-                        ) {
-                            Icon(
+                        if (searchInHeader || searchVisible) {
+                            RoundButton(
                                 if (searchVisible) GalleryIcons.Close else GalleryIcons.Search,
                                 stringResource(if (searchVisible) R.string.close_search else R.string.search),
-                            )
-                        }
-                        IconButton(onClick = onMap) { Icon(GalleryIcons.Map, stringResource(R.string.map)) }
-                        IconButton(onClick = onPeople) { Icon(GalleryIcons.Person, stringResource(R.string.people)) }
-                        Box {
-                            IconButton(onClick = { settingsMenuVisible = true }) {
-                                Icon(GalleryIcons.More, stringResource(R.string.more))
+                            ) {
+                                query = ""
+                                searchVisible = !searchVisible
                             }
+                        }
+                        // A narrow header has no room for these next to the button that closes the search.
+                        if (searchInHeader || !searchVisible) {
+                            RoundButton(GalleryIcons.Map, stringResource(R.string.map), onClick = onMap)
+                            RoundButton(GalleryIcons.Person, stringResource(R.string.people), onClick = onPeople)
+                        }
+                        Box {
+                            RoundButton(GalleryIcons.More, stringResource(R.string.more)) { settingsMenuVisible = true }
                             DropdownMenu(expanded = settingsMenuVisible, onDismissRequest = { settingsMenuVisible = false }) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.settings)) },

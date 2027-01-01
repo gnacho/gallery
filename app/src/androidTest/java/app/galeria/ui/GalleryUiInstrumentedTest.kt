@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -92,13 +93,12 @@ class GalleryUiInstrumentedTest {
         compose.onNode(hasSetTextAction()).performTextReplacement(item.displayName)
         compose.onNodeWithContentDescription(thumbnailDescription()).assertIsDisplayed()
 
-        compose.onNodeWithContentDescription("Álbumes").performClick()
-        compose.onNodeWithText("Galeria").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Crear").performClick()
+        compose.onNodeWithTag("nav_Create").performClick()
         compose.onNodeWithText("Imagen a vídeo").assertIsDisplayed()
         compose.onNodeWithText("Collage").assertIsDisplayed()
-        capture("04-create.png")
-        compose.onNodeWithContentDescription("Recuerdos").performClick()
+
+        compose.onNodeWithTag("nav_Albums").performClick()
+        compose.onNodeWithText("Recuerdos").performClick()
         compose.onNodeWithText("Resumen anual").assertIsDisplayed()
     }
 

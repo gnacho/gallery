@@ -17,7 +17,8 @@
     <string name="photo_thumbnail">Miniatura de %1$s</string>
     <string name="video_duration">Duración del vídeo</string>
     <string name="photos">Fotos</string>
-    <string name="gallery">Galería</string>
+    <string name="collapse_panel">Plegar el panel</string>
+    <string name="expand_panel">Desplegar el panel</string>
     <string name="memories">Recuerdos</string>
     <string name="create">Crear</string>
     <string name="albums">Álbumes</string>

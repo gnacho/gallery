@@ -10,17 +10,16 @@ class GalleryNavigationTest {
     }
 
     @Test
-    fun exposesTheOriginalRailOrder() {
+    fun offersPhotosAlbumsAndCreate() {
         assertEquals(
-            listOf(
-                GalleryDestination.Gallery,
-                GalleryDestination.Photos,
-                GalleryDestination.Memories,
-                GalleryDestination.Create,
-                GalleryDestination.Albums,
-            ),
-            GalleryDestination.entries,
+            listOf(GalleryDestination.Photos, GalleryDestination.Albums, GalleryDestination.Create),
+            GalleryDestination.navigation,
         )
+    }
+
+    @Test
+    fun memoriesBelongToTheAlbums() {
+        assertEquals(GalleryDestination.Albums, GalleryDestination.Memories.section)
     }
 
     @Test

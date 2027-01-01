@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -61,9 +62,9 @@ class GalleryVisualTest {
     fun photosCaptureContainsReferenceNavigation() {
         render(GalleryNavigation.initial(), "01-photos.png")
         composeRule.onNodeWithText("Galería").assertExists()
-        composeRule.onNodeWithText("Recuerdos").assertExists()
-        composeRule.onNodeWithText("Crear").assertExists()
-        composeRule.onNodeWithText("Álbumes").assertExists()
+        composeRule.onNodeWithTag("nav_Photos").assertExists()
+        composeRule.onNodeWithTag("nav_Albums").assertExists()
+        composeRule.onNodeWithTag("nav_Create").assertExists()
         composeRule.onNodeWithContentDescription("Buscar").assertExists()
     }
 

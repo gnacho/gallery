@@ -53,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -543,14 +542,14 @@ fun GalleryApp(
                 }
             }
             else -> browsing.SaveableStateProvider("library") {
-                Row(modifier = Modifier.fillMaxSize()) {
-                    GalleryRail(
-                        selected = state.destination,
-                        expanded = expanded,
-                        onDestination = onDestination,
-                        modifier = Modifier.width(if (expanded) 160.dp else 80.dp),
-                    )
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                var panelOpen by rememberSaveable { mutableStateOf(true) }
+                var searchRequested by rememberSaveable { mutableStateOf(false) }
+                var requestedAlbum by rememberSaveable { mutableStateOf<Long?>(null) }
+                if (state.destination == GalleryDestination.Memories) {
+                    BackHandler { onDestination(GalleryDestination.Albums) }
+                }
+                val library: @Composable (Modifier) -> Unit = { modifier ->
+                    Box(modifier = modifier) {
                         val contentState = when {
                             state.permissionDenied -> 0
                             isLoading -> 1
@@ -619,9 +618,43 @@ fun GalleryApp(
                                 onMap = { mapVisible = true },
                                 onPeople = { peopleVisible = true },
                                 onSettings = { settingsVisible = true },
+                                onMemories = { onDestination(GalleryDestination.Memories) },
+                                searchRequested = searchRequested,
+                                onSearchRequestHandled = { searchRequested = false },
+                                requestedAlbum = requestedAlbum,
+                                onAlbumRequestHandled = { requestedAlbum = null },
                             )
                             }
                         }
+                    }
+                }
+                if (expanded) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        val unnamed = stringResource(R.string.unnamed_album)
+                        GallerySidePanel(
+                            selected = state.destination.section,
+                            open = panelOpen,
+                            albums = remember(items, unnamed) { AlbumGrouper.group(items, unnamed) },
+                            onToggle = { panelOpen = !panelOpen },
+                            onDestination = onDestination,
+                            onAlbum = {
+                                requestedAlbum = it
+                                onDestination(GalleryDestination.Albums)
+                            },
+                        )
+                        library(Modifier.weight(1f).fillMaxHeight())
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        library(Modifier.weight(1f).fillMaxWidth())
+                        GalleryBottomBar(
+                            selected = state.destination.section,
+                            onDestination = onDestination,
+                            onSearch = {
+                                searchRequested = true
+                                onDestination(GalleryDestination.Photos)
+                            },
+                        )
                     }
                 }
             }
@@ -825,10 +858,19 @@ private fun GalleryContent(
     onMap: () -> Unit,
     onPeople: () -> Unit,
     onSettings: () -> Unit,
+    onMemories: () -> Unit,
+    searchRequested: Boolean,
+    onSearchRequestHandled: () -> Unit,
+    requestedAlbum: Long?,
+    onAlbumRequestHandled: () -> Unit,
 ) {
     when (state.destination) {
-        GalleryDestination.Gallery, GalleryDestination.Photos -> TimelineScreen(
-            title = if (state.destination == GalleryDestination.Gallery) stringResource(R.string.gallery) else stringResource(R.string.photos),
+        GalleryDestination.Photos -> TimelineScreen(
+            title = stringResource(R.string.photos),
+            // On a narrow screen the bottom bar is where search starts.
+            searchInHeader = expanded,
+            searchRequested = searchRequested,
+            onSearchRequestHandled = onSearchRequestHandled,
             items = timelineItems,
             notes = notes,
             expanded = expanded,
@@ -875,6 +917,9 @@ private fun GalleryContent(
             onMap = onMap,
             onPeople = onPeople,
             onSettings = onSettings,
+            onMemories = onMemories,
+            requestedAlbum = requestedAlbum,
+            onAlbumRequestHandled = onAlbumRequestHandled,
         )
         GalleryDestination.Memories -> MemoriesScreen(items, { onOpen(libraryRequest(it, timelineItems)) }, slideshowSeconds)
         GalleryDestination.Create -> CreateScreen(
@@ -888,65 +933,14 @@ private fun GalleryContent(
 }
 
 @Composable
-private fun GalleryRail(
-    selected: GalleryDestination,
-    expanded: Boolean,
-    onDestination: (GalleryDestination) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 10.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        GalleryDestination.entries.forEach { destination ->
-            RailItem(destination, destination == selected, expanded) { onDestination(destination) }
-        }
-    }
-}
-
-@Composable
-private fun RailItem(
-    destination: GalleryDestination,
-    selected: Boolean,
-    showLabel: Boolean,
-    onClick: () -> Unit,
-) {
-    val color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (showLabel) Arrangement.Start else Arrangement.Center,
-    ) {
-        Icon(destination.icon(), stringResource(destination.labelRes), tint = color, modifier = Modifier.size(24.dp))
-        if (showLabel) {
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                stringResource(destination.labelRes),
-                color = color,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
 internal fun DestinationTitle(title: String) {
     Text(
         text = title,
         color = MaterialTheme.colorScheme.onBackground,
         style = MaterialTheme.typography.headlineLarge,
         fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 18.dp, bottom = 12.dp),
     )
 }
@@ -1005,14 +999,6 @@ internal fun MessageDestination(
             }
         }
     }
-}
-
-private fun GalleryDestination.icon(): ImageVector = when (this) {
-    GalleryDestination.Gallery -> GalleryIcons.Gallery
-    GalleryDestination.Photos -> GalleryIcons.Photos
-    GalleryDestination.Memories -> GalleryIcons.Memories
-    GalleryDestination.Create -> GalleryIcons.Create
-    GalleryDestination.Albums -> GalleryIcons.Albums
 }
 
 private fun hdrName(name: String): String {
