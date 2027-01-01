@@ -54,7 +54,7 @@ class VaultIndexRecordsTest {
         records.write(older, TestVault.session.sealingKey)
         records.write(newer, TestVault.session.sealingKey)
 
-        assertEquals(listOf(newer.fileName, older.fileName), records.list(TestVault.session).entries.map { it.fileName })
+        assertEquals(listOf(newer.fileName, older.fileName), TestVault.open(context).listing(TestVault.session).entries.map { it.fileName })
     }
 
     @Test
