@@ -270,6 +270,7 @@ private fun ItemEditor(
             if (tool != EditorTool.NONE) {
                 Text(
                     if (tool == EditorTool.DRAW) stringResource(R.string.draw_red_hint) else stringResource(R.string.mosaic_hint),
+                    color = Color.White,
                     modifier = Modifier.align(Alignment.BottomCenter).background(Color(0xAA000000)).padding(12.dp),
                 )
             }

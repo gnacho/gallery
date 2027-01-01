@@ -69,8 +69,10 @@ internal fun MemoriesScreen(items: List<MediaItem>, onOpen: (MediaItem) -> Unit,
         return
     }
     if (playing != null) {
-        Slideshow(items = requireNotNull(playing).items, title = stringResource(R.string.memory_of_year, requireNotNull(playing).year), slideshowSeconds = slideshowSeconds) {
-            playing = null
+        OnDark {
+            Slideshow(items = requireNotNull(playing).items, title = stringResource(R.string.memory_of_year, requireNotNull(playing).year), slideshowSeconds = slideshowSeconds) {
+                playing = null
+            }
         }
         return
     }
@@ -159,7 +161,9 @@ internal fun CreateScreen(
     var slideshow by remember { mutableStateOf(false) }
     val images = selectedItems.filter { it.mimeType.startsWith("image/") }
     if (slideshow && selectedItems.isNotEmpty()) {
-        Slideshow(selectedItems, stringResource(R.string.instant_movie)) { slideshow = false }
+        OnDark {
+            Slideshow(selectedItems, stringResource(R.string.instant_movie)) { slideshow = false }
+        }
         return
     }
     LazyColumn(

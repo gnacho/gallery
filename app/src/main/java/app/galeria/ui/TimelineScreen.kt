@@ -291,6 +291,7 @@ internal fun TimelineScreen(
             } ?: stringResource(R.string.undated)
             Text(
                 date,
+                color = Color.White,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(24.dp)
