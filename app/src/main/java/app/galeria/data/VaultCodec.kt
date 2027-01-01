@@ -71,6 +71,15 @@ private const val ChunkOverhead = IvSize + TagSize
 private const val SealedChunkSize = ChunkSize + ChunkOverhead
 private const val Transformation = "AES/GCM/NoPadding"
 
+// One sealed index record per vault entry. The header ends where the wrapped key of the record's
+// body begins; the additional authenticated data is the header plus the record's file name, so a
+// record can never be renamed or exchanged between entries without failing authentication.
+private const val RecordMagic = 0x47564C49
+private const val RecordVersion = 1
+private const val RecordHeaderSize = 44
+private const val RecordFlagsOpaque = 1
+private const val RecordTotalHeaderSize = RecordHeaderSize + WrappedKeySize
+
 class VaultPayload(
     val iv: ByteArray,
     val cipherText: ByteArray,
@@ -80,6 +89,9 @@ open class VaultDamagedException(message: String, cause: Throwable? = null) : IO
 
 /** The file may be fine, but it was encrypted for a vault that has since been left behind. */
 class VaultEarlierVaultException : VaultDamagedException("Vault file belongs to another vault")
+
+/** What an index record says without decrypting it: enough to tell an entry from an earlier vault or an opaque one. */
+class RecordHeader(val fileId: UUID, val vaultId: UUID, val opaque: Boolean)
 
 /** Random access to the plaintext of a vault file. Safe to call from several threads. */
 interface VaultReader : Closeable {
@@ -94,7 +106,7 @@ interface VaultReader : Closeable {
     fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int
 }
 
-class VaultCodec {
+open class VaultCodec {
     /** Writes [source] as version 2, for a file of the vault of [target] named [fileId]. Closes neither stream. */
     fun seal(source: InputStream, output: OutputStream, target: VaultSealingKey, fileId: UUID) {
         val fileKey = cipherOrIoError { target.newFileKey() }
@@ -177,7 +189,63 @@ class VaultCodec {
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, payload.iv))
         return cipher.doFinal(payload.cipherText)
     }
+
+    /** Writes one sealed index record for [fileName], whose body is [body]. Closes neither stream. */
+    fun sealRecord(body: ByteArray, output: OutputStream, target: VaultSealingKey, fileName: String, opaque: Boolean = false) {
+        val fileKey = cipherOrIoError { target.newFileKey() }
+        val header = ByteBuffer.allocate(RecordTotalHeaderSize)
+            .putInt(RecordMagic)
+            .putInt(RecordVersion)
+            .putInt(if (opaque) RecordFlagsOpaque else 0)
+            .putLong(recordFileId(fileName).mostSignificantBits)
+            .putLong(recordFileId(fileName).leastSignificantBits)
+            .putLong(target.vaultId.mostSignificantBits)
+            .putLong(target.vaultId.leastSignificantBits)
+            .put(fileKey.wrapped)
+            .array()
+        val sealed = cipherOrIoError {
+            val cipher = Cipher.getInstance(Transformation)
+            cipher.init(Cipher.ENCRYPT_MODE, fileKey.key)
+            check(cipher.iv.size == IvSize) { "Unexpected IV size ${cipher.iv.size}" }
+            cipher.updateAAD(header + fileName.encodeToByteArray())
+            VaultPayload(cipher.iv, cipher.doFinal(body))
+        }
+        output.write(header)
+        output.write(sealed.iv)
+        output.write(sealed.cipherText)
+    }
+
+    /** The header of an index record, readable without a session. */
+    fun recordHeader(bytes: ByteArray): RecordHeader {
+        if (bytes.size < RecordHeaderSize) throw VaultDamagedException("Vault record is too short")
+        val fields = ByteBuffer.wrap(bytes)
+        if (fields.getInt() != RecordMagic) throw VaultDamagedException("Not a vault index record")
+        if (fields.getInt() != RecordVersion) throw VaultDamagedException("Unsupported vault index record version")
+        val flags = fields.getInt()
+        val fileId = UUID(fields.getLong(), fields.getLong())
+        val vaultId = UUID(fields.getLong(), fields.getLong())
+        return RecordHeader(fileId, vaultId, flags and RecordFlagsOpaque != 0)
+    }
+
+    /** Decrypts the body of the record named [fileName], which [session] must be able to open. */
+    open fun openRecord(bytes: ByteArray, session: VaultSession, fileName: String): ByteArray {
+        if (bytes.size < RecordTotalHeaderSize + IvSize + TagSize) throw VaultDamagedException("Vault record is too short")
+        val header = recordHeader(bytes)
+        if (header.vaultId != session.sealingKey.vaultId) throw VaultEarlierVaultException()
+        val wrapped = bytes.copyOfRange(RecordHeaderSize, RecordTotalHeaderSize)
+        val key = session.fileKey(wrapped)
+        return cipherOrIoError {
+            val cipher = Cipher.getInstance(Transformation)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagSize * 8, bytes, RecordTotalHeaderSize, IvSize))
+            cipher.updateAAD(bytes.copyOf(RecordTotalHeaderSize) + fileName.encodeToByteArray())
+            cipher.doFinal(bytes, RecordTotalHeaderSize + IvSize, bytes.size - RecordTotalHeaderSize - IvSize)
+        }
+    }
 }
+
+/** The record is named by its entry's file name; only a well formed one is a UUID, the rest still name a record. */
+private fun recordFileId(fileName: String): UUID =
+    runCatching { UUID.fromString(fileName) }.getOrElse { UUID.nameUUIDFromBytes(fileName.encodeToByteArray()) }
 
 /** Cipher failures as [IOException], which is what stream and media APIs expect from a source. */
 internal inline fun <T> cipherOrIoError(block: () -> T): T =

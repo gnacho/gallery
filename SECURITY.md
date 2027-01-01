@@ -35,6 +35,9 @@ from a known limit.
 - Each file is encrypted with its own key, and that key with the public key of
   the vault. The private key of the vault is stored encrypted twice: for a key
   pair in the Android Keystore, and for the recovery code.
+- The index is encrypted too: each entry's name, album, type, dates, dimensions
+  and size live in a sealed record, one per entry, that only an open vault can
+  read.
 - Opening the vault takes one use of the Keystore pair, and the Keystore only
   allows it after a strong biometric or the screen lock credential, every
   time. Weak biometrics do not count.
@@ -51,8 +54,12 @@ from a known limit.
   someone else, their originals would be deleted, and nobody would notice until
   the next time the vault is opened. No check before that would help, as such
   code could satisfy it too.
-- The index of the vault is not encrypted. Names, albums, types, dates and sizes
-  can be read by whoever can read the app's storage (issue #61).
+- The index still leaks a little: how many entries there are, the size of each
+  encrypted file, when each file and record was last written, the length of a
+  file's name and album, and, for records left behind by an earlier vault, the
+  id of that vault (which only says they cannot be opened here). A record's
+  size follows the length of the entry it seals, so a name or an album is only
+  hidden by its letters, not by its length.
 - Once open, the vault is as safe as the unlocked device. Android offers no way
   to erase a private key from memory: it goes some time after the vault locks.
 
@@ -81,6 +88,10 @@ from a known limit.
   for no authentication. Those files are converted the next time the vault is
   opened, and that key is deleted when none is left. Until then, code running
   as the app can decrypt them without the user.
+- Their index entries stay in the plaintext document until then too: the name,
+  album, type, dates and size of a file that has not been converted can be read
+  without opening the vault. The conversion runs on the first open after the
+  upgrade, and the plaintext entry stays if it does not finish.
 - The old key stays for as long as anything is left in the old folder. A
   damaged file, or one that the app does not list, keeps it there for good, and
   the app has no way to delete a file that it does not list. Files already

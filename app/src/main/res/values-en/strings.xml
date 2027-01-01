@@ -180,6 +180,7 @@
     <string name="vault_empty_message">Move items here from the selection or the viewer.</string>
     <string name="vault_private_video">Private video</string>
     <string name="vault_delete_confirm">The only encrypted copy of %1$s will be deleted.</string>
+    <string name="vault_delete_unreadable_confirm">The only encrypted copy of this item will be deleted.</string>
     <string name="vault_item_restored">Item restored</string>
     <string name="vault_restore_failed">Could not complete the restore. The item is still in the vault, and there may also be a copy in the gallery.</string>
     <string name="vault_delete">Delete</string>

@@ -110,6 +110,11 @@ class VaultFileStore(
     /** Returns whether the file is gone. */
     fun delete(entry: VaultEntry): Boolean = fileOf(entry).let { it.delete() || !it.exists() }
 
+    /** Deletes a file of [fileName] in every format's folder, for an orphan the index no longer lists. */
+    fun deleteByName(fileName: String) {
+        VaultFormat.entries.forEach { format -> File(folderOf(format), fileName).delete() }
+    }
+
     fun exists(entry: VaultEntry): Boolean = fileOf(entry).exists()
 
     fun hasSealedFiles(): Boolean = directory.exists() && !isEmpty(directory)
