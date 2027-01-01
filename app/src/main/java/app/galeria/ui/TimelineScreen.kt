@@ -1,5 +1,6 @@
 package app.galeria.ui
 
+import androidx.compose.runtime.derivedStateOf
 import java.time.format.FormatStyle
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -204,30 +205,33 @@ internal fun TimelineScreen(
                         Box {
                             IconButton(onClick = { moreVisible = true }) { Icon(GalleryIcons.More, stringResource(R.string.more)) }
                             DropdownMenu(expanded = moreVisible, onDismissRequest = { moreVisible = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.create_album)) },
-                                    leadingIcon = { Icon(GalleryIcons.Album, null) },
-                                    onClick = {
-                                        moreVisible = false
-                                        onCreateAlbum()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.move_to_album)) },
-                                    leadingIcon = { Icon(GalleryIcons.Album, null) },
-                                    onClick = {
-                                        moreVisible = false
-                                        onMoveToAlbum()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.copy_to_album)) },
-                                    leadingIcon = { Icon(GalleryIcons.Copy, null) },
-                                    onClick = {
-                                        moreVisible = false
-                                        onCopyToAlbum()
-                                    },
-                                )
+                                // Albums are of the library, and what is in the trash is not in it.
+                                if (selectedItems.none { it.isTrashed }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.create_album)) },
+                                        leadingIcon = { Icon(GalleryIcons.Album, null) },
+                                        onClick = {
+                                            moreVisible = false
+                                            onCreateAlbum()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.move_to_album)) },
+                                        leadingIcon = { Icon(GalleryIcons.Album, null) },
+                                        onClick = {
+                                            moreVisible = false
+                                            onMoveToAlbum()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.copy_to_album)) },
+                                        leadingIcon = { Icon(GalleryIcons.Copy, null) },
+                                        onClick = {
+                                            moreVisible = false
+                                            onCopyToAlbum()
+                                        },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.move_to_private)) },
                                     leadingIcon = { Icon(GalleryIcons.Private, null) },
@@ -277,7 +281,11 @@ internal fun TimelineScreen(
             }
         }
         if (gridState.isScrollInProgress) {
-            val item = filtered.getOrNull(gridState.firstVisibleItemIndex)
+            // By key: the grid also counts the title, the search bar and the date headers.
+            val byUri = remember(filtered) { filtered.associateBy { it.uri } }
+            val item by remember(byUri) {
+                derivedStateOf { gridState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { byUri[it.key] } }
+            }
             val date = item?.dateTakenMillis?.let {
                 Instant.ofEpochMilli(it).atZone(zone).toLocalDate().format(formatter)
             } ?: stringResource(R.string.undated)
