@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 
 object GalleryIcons {
     val Back = Icons.AutoMirrored.Outlined.ArrowBack
+    val Pin = Icons.Outlined.PushPin
     val Panel = Icons.Outlined.Menu
     val Photos = Icons.Outlined.Photo
     val Memories = Icons.Outlined.History

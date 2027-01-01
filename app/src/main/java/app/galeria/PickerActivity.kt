@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -123,7 +124,8 @@ class PickerActivity : ComponentActivity() {
                                 }
                             },
                             enabled = selected.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            // The activity draws edge to edge: without this the button is under the system navigation.
+                            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                         ) { Text(if (selected.isEmpty()) stringResource(R.string.picker_select_continue) else stringResource(R.string.picker_confirm, selected.size)) }
                     },
                 ) { padding ->

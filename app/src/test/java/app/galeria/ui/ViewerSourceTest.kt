@@ -106,7 +106,7 @@ class ViewerSourceTest {
     @Test
     fun restoredItemGivesItsPlaceToTheNextInTheTrash() {
         start(Row(1), Row(2), Row(5, trashed = true), Row(6, trashed = true))
-        openAlbum("Eliminados")
+        openAlbum("Eliminados recientemente")
         tap(5)
 
         reload(Row(1), Row(2), Row(5), Row(6, trashed = true))
@@ -180,7 +180,7 @@ class ViewerSourceTest {
     @Test
     fun photoEditorReturnsToTheTrashItWasOpenedFrom() {
         start(Row(1), Row(5, trashed = true), Row(6, trashed = true))
-        openAlbum("Eliminados")
+        openAlbum("Eliminados recientemente")
         tap(5)
 
         editPhoto()
@@ -645,7 +645,7 @@ class ViewerSourceTest {
     @Test
     fun theTrashOffersNoAlbumActions() {
         start(Row(1), Row(5, trashed = true))
-        openAlbum("Eliminados")
+        openAlbum("Eliminados recientemente")
         composeRule.onNodeWithContentDescription("Miniatura de photo-5.jpg").performTouchInput { longClick() }
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Cancelar selección").assertExists()

@@ -51,12 +51,9 @@
     <!-- Álbumes -->
     <string name="album_favorites">Favoritos</string>
     <string name="album_private">Privado</string>
-    <string name="album_trash">Eliminados</string>
+    <string name="album_trash">Eliminados recientemente</string>
     <string name="album">Álbum</string>
     <string name="empty_trash">Vaciar papelera</string>
-    <string name="rename_album">Renombrar %1$s</string>
-    <string name="delete_album_named">Eliminar álbum %1$s</string>
-    <string name="hide_album">Ocultar %1$s</string>
     <string name="unnamed_album">Sin álbum</string>
     <string name="no_albums_title">Sin álbumes</string>
     <string name="no_albums_message">Los álbumes se crean a partir de tus carpetas de imágenes y vídeos.</string>
@@ -376,4 +373,9 @@
     <string name="vault_migration_no_key">Algunos elementos antiguos ya no se pueden abrir porque su clave no existe. No se ha borrado nada</string>
     <string name="vault_item_no_key">Ya no se puede abrir: su clave no existe</string>
     <string name="vault_item_earlier_vault">Es de un cofre anterior. Esta app ya no puede abrirlo</string>
+    <string name="pin_album">Anclar</string>
+    <string name="unpin_album">Desanclar</string>
+    <string name="hide">Ocultar</string>
+    <string name="album_actions">Acciones de %1$s</string>
+    <string name="albums_other">Otros álbumes</string>
 </resources>

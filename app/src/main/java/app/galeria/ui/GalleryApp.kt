@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
+import app.galeria.PickerActivity
 import app.galeria.R
 import app.galeria.data.AlbumGrouper
 import app.galeria.data.AlbumTransferPlan
@@ -393,6 +394,22 @@ fun GalleryApp(
         // It follows what is hidden.
         GalleryWidgetProvider.requestRefresh(context)
     }
+    // A new album starts empty: its name is asked first, and then its photos in the picker of the app.
+    var newAlbumFromPicker by remember { mutableStateOf(false) }
+    var pendingAlbum by rememberSaveable { mutableStateOf<String?>(null) }
+    val albumPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val name = pendingAlbum
+        pendingAlbum = null
+        val data = result.data
+        if (name == null || data == null) return@rememberLauncherForActivityResult
+        val picked = data.clipData?.let { clip -> (0 until clip.itemCount).map { clip.getItemAt(it).uri.toString() } }
+            ?: listOfNotNull(data.data?.toString())
+        val chosen = items.filter { it.uri in picked }
+        if (chosen.isNotEmpty()) {
+            updateOrganizer(organizer.assign(chosen, name))
+            confirm(context.getString(R.string.album_updated))
+        }
+    }
     // Keeps where the user was (open album, search) while a viewer or another screen takes the place of the library.
     val browsing = rememberSaveableStateHolder()
 
@@ -580,7 +597,16 @@ fun GalleryApp(
                                 onTrash = trash,
                                 onFavorite = favorite,
                                 onDelete = delete,
+                                onNewAlbum = {
+                                    newAlbumFromPicker = true
+                                    renamingAlbum = null
+                                    albumName = ""
+                                    albumDialogVisible = true
+                                },
+                                pinnedAlbums = organizer.pinnedBuckets,
+                                onTogglePin = { updateOrganizer(organizer.togglePinned(it)) },
                                 onCreateAlbum = {
+                                    newAlbumFromPicker = false
                                     renamingAlbum = null
                                     albumName = ""
                                     albumDialogVisible = true
@@ -634,7 +660,11 @@ fun GalleryApp(
                         GallerySidePanel(
                             selected = state.destination.section,
                             open = panelOpen,
-                            albums = remember(items, unnamed) { AlbumGrouper.group(items, unnamed) },
+                            // The pinned ones, or all of them while none is.
+                            albums = remember(items, unnamed, organizer.pinnedBuckets) {
+                                val all = AlbumGrouper.group(items, unnamed)
+                                all.filter { it.id in organizer.pinnedBuckets }.ifEmpty { all }
+                            },
                             onToggle = { panelOpen = !panelOpen },
                             onDestination = onDestination,
                             onAlbum = {
@@ -704,15 +734,24 @@ fun GalleryApp(
                         enabled = albumName.isNotBlank(),
                         onClick = {
                             val previousName = renamingAlbum
-                            updateOrganizer(
-                                if (previousName == null) organizer.assign(selectedItems, albumName)
-                                else organizer.renameAlbum(previousName, albumName),
-                            )
-                            selection = selection.clear()
+                            if (previousName == null && newAlbumFromPicker) {
+                                pendingAlbum = albumName.trim()
+                                albumPicker.launch(
+                                    Intent(context, PickerActivity::class.java)
+                                        .setType("*/*")
+                                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+                                )
+                            } else {
+                                updateOrganizer(
+                                    if (previousName == null) organizer.assign(selectedItems, albumName)
+                                    else organizer.renameAlbum(previousName, albumName),
+                                )
+                                selection = selection.clear()
+                                confirm(context.getString(R.string.album_updated))
+                            }
                             albumName = ""
                             renamingAlbum = null
                             albumDialogVisible = false
-                            confirm(context.getString(R.string.album_updated))
                         },
                     ) { Text(stringResource(if (renamingAlbum == null) R.string.create else R.string.save)) }
                 },
@@ -863,6 +902,9 @@ private fun GalleryContent(
     onSearchRequestHandled: () -> Unit,
     requestedAlbum: Long?,
     onAlbumRequestHandled: () -> Unit,
+    onNewAlbum: () -> Unit,
+    pinnedAlbums: Set<Long>,
+    onTogglePin: (Long) -> Unit,
 ) {
     when (state.destination) {
         GalleryDestination.Photos -> TimelineScreen(
@@ -920,6 +962,9 @@ private fun GalleryContent(
             onMemories = onMemories,
             requestedAlbum = requestedAlbum,
             onAlbumRequestHandled = onAlbumRequestHandled,
+            onNewAlbum = onNewAlbum,
+            pinnedAlbums = pinnedAlbums,
+            onTogglePin = onTogglePin,
         )
         GalleryDestination.Memories -> MemoriesScreen(items, { onOpen(libraryRequest(it, timelineItems)) }, slideshowSeconds)
         GalleryDestination.Create -> CreateScreen(
