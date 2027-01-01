@@ -86,6 +86,20 @@ class ViewerRequestsTest {
     }
 
     @Test
+    fun grantedRenameThatFailsIsNotSaidToBeDone() {
+        show(MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null))
+        choose("Renombrar")
+        composeRule.onNodeWithText("Guardar").performClick()
+        library.updateFailure = IllegalStateException("invalid name")
+
+        composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("No se pudo renombrar").assertExists()
+        composeRule.onNodeWithText("Operación confirmada").assertDoesNotExist()
+    }
+
+    @Test
     fun refusedMoveShowsAMessageAndIsNotDoneByALaterRequest() {
         show(MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null), open = false)
         composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").performTouchInput { longClick() }

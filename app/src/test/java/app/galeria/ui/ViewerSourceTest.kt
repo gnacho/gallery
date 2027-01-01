@@ -627,6 +627,9 @@ class ViewerSourceTest {
         @Volatile
         var refusal: RuntimeException? = null
         val renamed = mutableListOf<String>()
+        /** What an update ends in, once access has been granted. */
+        @Volatile
+        var updateFailure: RuntimeException? = null
         val moved = mutableListOf<String>()
         /** The favorite value of each consent request for one. */
         val favoriteRequests = mutableListOf<Int>()
@@ -702,6 +705,7 @@ class ViewerSourceTest {
         }
 
         override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?): Int {
+            updateFailure?.let { throw it }
             values?.getAsString(MediaStore.MediaColumns.DISPLAY_NAME)?.let(renamed::add)
             values?.getAsString(MediaStore.MediaColumns.RELATIVE_PATH)?.let(moved::add)
             return 1
