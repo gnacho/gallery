@@ -144,6 +144,10 @@ internal class VaultViewModel(
     var operation by mutableStateOf<VaultOperation?>(null)
         private set
 
+    /** Goes up when notes, people or own albums change here, so that whoever holds them reads them again. */
+    var extrasVersion by mutableStateOf(0)
+        private set
+
     /** A finished import whose originals still have to be deleted. */
     var pendingImport by mutableStateOf<VaultImport?>(null)
         private set
@@ -524,8 +528,26 @@ internal class VaultViewModel(
         deleteStalePreviews()
         viewModelScope.launch {
             loadEntries()
-            if (opened != null && session === opened && content is VaultContent.Loaded) migrate(opened)
+            if (opened != null && session === opened && content is VaultContent.Loaded) {
+                migrate(opened)
+                adoptExtras(opened)
+            }
         }
+    }
+
+    private suspend fun adoptExtras(open: VaultSession) {
+        if (session !== open) return
+        val adopted = try {
+            withContext(io) { vault.adoptExtras(open) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // It is tried again the next time the vault opens.
+            false
+        }
+        if (!adopted) return
+        extrasVersion++
+        if (session === open) refresh()
     }
 
     /** Goes on with what is left from the old formats. After a lock, only until the file it is on is done. */
@@ -670,6 +692,7 @@ internal class VaultViewModel(
                 vault.restore(entry, open)
                 vault.entries(open).any { it.fileName == entry.fileName }
             }
+            extrasVersion++
             if (preview?.entry?.fileName == entry.fileName) preview = null
             if (kept) R.string.vault_restored_kept else R.string.vault_item_restored
         } catch (cancelled: CancellationException) {
@@ -762,7 +785,14 @@ internal class VaultViewModel(
     fun deleteRequestFinished(confirmed: Boolean) {
         val finished = requestedImport ?: return
         requestedImport = null
-        if (!confirmed) rollBack(finished, R.string.operation_cancelled_no_move)
+        if (!confirmed) {
+            rollBack(finished, R.string.operation_cancelled_no_move)
+            return
+        }
+        viewModelScope.launch {
+            withContext(NonCancellable + io) { vault.forgetExtras(finished.items) }
+            extrasVersion++
+        }
     }
 
     /** The request never reached the user. */

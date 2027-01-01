@@ -23,6 +23,7 @@ class VaultEntry(
     val fileName: String,
     val importedAt: Long,
     val format: VaultFormat,
+    val extras: ItemExtras = ItemExtras(),
 )
 
 /** The old key is gone, and with it the only way to read the files in the old formats. */
@@ -62,12 +63,16 @@ class VaultFileStore(
     }
 
     /** Encrypts [source] into a new file, which exists under its final name only once complete. */
-    fun write(item: MediaItem, source: InputStream, target: VaultSealingKey): VaultEntry =
-        write(VaultEntry(item, UUID.randomUUID().toString(), System.currentTimeMillis(), VaultFormat.Sealed), source, target)
+    fun write(item: MediaItem, source: InputStream, target: VaultSealingKey, extras: ItemExtras = ItemExtras()): VaultEntry =
+        write(
+            VaultEntry(item, UUID.randomUUID().toString(), System.currentTimeMillis(), VaultFormat.Sealed, extras),
+            source,
+            target,
+        )
 
     /** Encrypts [clear], the content of the old [entry], into the file that replaces it. The old one stays. */
     fun rewrite(entry: VaultEntry, clear: InputStream, target: VaultSealingKey): VaultEntry =
-        write(VaultEntry(entry.item, entry.fileName, entry.importedAt, VaultFormat.Sealed), clear, target)
+        write(VaultEntry(entry.item, entry.fileName, entry.importedAt, VaultFormat.Sealed, entry.extras), clear, target)
 
     private fun write(entry: VaultEntry, source: InputStream, target: VaultSealingKey): VaultEntry {
         // mkdirs() also returns false when another import has just created it.
