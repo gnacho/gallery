@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -127,7 +128,7 @@ fun GalleryApp(
     }
     val items = views.library
     val timelineItems = views.timeline
-    var selection by remember { mutableStateOf(MediaSelection()) }
+    var selection by rememberSaveable(stateSaver = MediaSelectionSaver) { mutableStateOf(MediaSelection()) }
     var history by remember { mutableStateOf(SearchHistory()) }
     var editingItem by remember { mutableStateOf<MediaItem?>(null) }
     var videoEditingItem by remember { mutableStateOf<MediaItem?>(null) }
@@ -163,7 +164,9 @@ fun GalleryApp(
     var peopleVisible by remember { mutableStateOf(false) }
     // Whether a grid on screen is in selection mode, which takes the place of the bottom bar.
     var selecting by remember { mutableStateOf(false) }
-    var comparison by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    // By uri and saved, so that it survives folding the phone.
+    var comparedUris by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    val comparison = comparedUris.mapNotNull { uri -> items.firstOrNull { it.uri == uri } }
     // Where the selection was left from to create something with it.
     var createdFrom by rememberSaveable { mutableStateOf<GalleryDestination?>(null) }
     var albumSort by rememberSaveable { mutableStateOf<SortOrder?>(null) }
@@ -434,7 +437,7 @@ fun GalleryApp(
         when {
             vault.unlocked -> PrivateVaultScreen(vault)
             comparison.size == 2 -> OnDark {
-                CompareScreen(comparison[0], comparison[1]) { comparison = emptyList() }
+                CompareScreen(comparison[0], comparison[1]) { comparedUris = emptyList() }
             }
             peopleVisible -> {
                 BackHandler { peopleVisible = false }
@@ -670,7 +673,7 @@ fun GalleryApp(
                                 searchRequested = searchRequested,
                                 onSearchRequestHandled = { searchRequested = false },
                                 selectionActions = SelectionActions(
-                                    onCompare = { comparison = it },
+                                    onCompare = { selected -> comparedUris = selected.map { it.uri } },
                                     onCreate = {
                                         createdFrom = state.destination
                                         onDestination(GalleryDestination.Create)
@@ -861,6 +864,13 @@ internal fun MessageBar(message: String, fades: Boolean, onDismiss: () -> Unit, 
 private const val MESSAGE_MILLIS = 4_000L
 
 private const val ALBUMS_STATE = "albums"
+
+/** Folding the phone recreates the activity. A huge selection is dropped: the saved state has a size limit. */
+internal val MediaSelectionSaver = Saver<MediaSelection, LongArray>(
+    save = { selection -> selection.ids.takeIf { it.size <= MAX_SAVED_SELECTION }?.toLongArray() },
+    restore = { MediaSelection(it.toSet()) },
+)
+private const val MAX_SAVED_SELECTION = 10_000
 
 private val VaultConfirmations =
     setOf(R.string.vault_item_deleted, R.string.vault_item_restored, R.string.vault_code_replaced)

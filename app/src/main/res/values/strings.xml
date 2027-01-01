@@ -381,7 +381,7 @@
     <string name="compare">Comparar</string>
     <string name="enlarge">Ampliar %1$s</string>
     <plurals name="selected_count">
-        <item quantity="one">%1$d elemento seleccionado</item>
-        <item quantity="other">%1$d elementos seleccionados</item>
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="other">%1$d seleccionados</item>
     </plurals>
 </resources>

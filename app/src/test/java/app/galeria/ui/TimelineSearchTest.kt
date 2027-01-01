@@ -154,7 +154,7 @@ class TimelineSearchTest {
 
         thumbnail("alpha-1.jpg").performTouchInput { longClick() }
 
-        composeRule.onNodeWithText("1 elemento seleccionado").assertExists()
+        composeRule.onNodeWithText("1 seleccionado").assertExists()
         composeRule.onNodeWithText("Comparar").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("Ampliar beta-3.jpg").performClick()
         composeRule.runOnIdle {

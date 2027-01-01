@@ -630,7 +630,7 @@ class ViewerSourceTest {
 
         back()
 
-        composeRule.onNodeWithText("1 elemento seleccionado").assertExists()
+        composeRule.onNodeWithText("1 seleccionado").assertExists()
         composeRule.onNodeWithText("Ciudad").assertDoesNotExist()
     }
 

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import app.galeria.R
 import app.galeria.data.TimelineSection
 import app.galeria.data.SortOrder
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.pluralStringResource
@@ -204,7 +205,11 @@ internal fun TimelineScreen(
                         RoundButton(GalleryIcons.Close, stringResource(R.string.cancel_selection)) {
                             onSelection(selection.clear())
                         }
-                        HeaderTitle(pluralStringResource(R.plurals.selected_count, selection.count, selection.count))
+                        // One line on a folded phone, or the grid would move when selecting.
+                        HeaderTitle(
+                            pluralStringResource(R.plurals.selected_count, selection.count, selection.count),
+                            MaterialTheme.typography.titleMedium,
+                        )
                         RoundButton(GalleryIcons.SelectAll, stringResource(R.string.select_all)) {
                             onSelection(selection.selectAll(filtered.map { it.id }))
                         }
@@ -342,11 +347,11 @@ internal fun TimelineScreen(
 }
 
 @Composable
-private fun RowScope.HeaderTitle(text: String) {
+private fun RowScope.HeaderTitle(text: String, style: TextStyle = MaterialTheme.typography.titleLarge) {
     Text(
         text,
         color = MaterialTheme.colorScheme.onBackground,
-        style = MaterialTheme.typography.titleLarge,
+        style = style,
         fontWeight = FontWeight.SemiBold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
