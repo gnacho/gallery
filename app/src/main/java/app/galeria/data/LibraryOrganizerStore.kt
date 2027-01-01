@@ -17,6 +17,9 @@ class LibraryOrganizerStore(context: Context) {
             },
             privateUris = preferences.getStringSet("private_uris", emptySet()).orEmpty(),
             customAlbums = customAlbums,
+            pinnedBuckets = preferences.getStringSet("pinned_buckets", emptySet()).orEmpty().mapNotNullTo(mutableSetOf()) {
+                it.toLongOrNull()
+            },
         )
     }
 
@@ -27,6 +30,7 @@ class LibraryOrganizerStore(context: Context) {
             .putStringSet("hidden_buckets", organizer.hiddenBuckets.mapTo(mutableSetOf()) { it.toString() })
             .putStringSet("private_uris", organizer.privateUris)
             .putString("custom_albums", customJson.toString())
+            .putStringSet("pinned_buckets", organizer.pinnedBuckets.mapTo(mutableSetOf()) { it.toString() })
             .apply()
     }
 }

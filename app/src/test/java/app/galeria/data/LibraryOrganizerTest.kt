@@ -43,4 +43,15 @@ class LibraryOrganizerTest {
         assertEquals("Viajes", albums.single().name)
         assertEquals(2, albums.single().count)
     }
+
+    @Test
+    fun aPinFollowsItsAlbumWhenRenamedAndGoesWhenDeleted() {
+        val organizer = LibraryOrganizer(customAlbums = mapOf("uri" to "Viaje"))
+            .togglePinned("Viaje".hashCode().toLong())
+
+        val renamed = organizer.renameAlbum("Viaje", "Sierra")
+
+        assertEquals(setOf("Sierra".hashCode().toLong()), renamed.pinnedBuckets)
+        assertEquals(emptySet(), renamed.deleteAlbum("Sierra").pinnedBuckets)
+    }
 }

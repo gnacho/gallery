@@ -1,5 +1,7 @@
 package app.galeria.ui
 
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -60,7 +62,7 @@ class AlbumsScreenTest {
     @Test
     fun emptiedTrashGoesBackToTheAlbums() {
         show()
-        composeRule.onNodeWithText("Eliminados").performClick()
+        composeRule.onNodeWithText("Eliminados recientemente").performClick()
         composeRule.onNodeWithText("Vaciar papelera").assertExists()
 
         composeRule.runOnIdle { trash = emptyList() }
@@ -74,10 +76,25 @@ class AlbumsScreenTest {
         trash = emptyList()
         show()
 
-        composeRule.onNodeWithText("Eliminados").performClick()
+        composeRule.onNodeWithText("Eliminados recientemente").performClick()
 
         composeRule.onNodeWithText("Álbumes").assertDoesNotExist()
     }
+
+    @Test
+    fun longPressPinsAnAlbumAndTheOthersGoBelow() {
+        show()
+        composeRule.onNodeWithText("Otros álbumes").assertDoesNotExist()
+
+        thumbnail(3).performTouchInput { longClick() }
+        composeRule.onNodeWithText("Anclar").performClick()
+
+        composeRule.onNodeWithText("Otros álbumes").assertExists()
+        thumbnail(3).performTouchInput { longClick() }
+        composeRule.onNodeWithText("Desanclar").assertExists()
+    }
+
+    private var pinned by mutableStateOf(emptySet<Long>())
 
     private fun show() {
         composeRule.setContent {
@@ -88,7 +105,8 @@ class AlbumsScreenTest {
                     onShare = {}, onTrash = {}, onFavorite = {}, onDelete = {}, onCreateAlbum = {},
                     onMoveToAlbum = {}, onCopyToAlbum = {}, onHideAlbum = {}, customAlbumNames = emptySet(),
                     onRenameAlbum = {}, onDeleteAlbum = {}, onPrivate = {}, onOpenPrivate = {}, onMap = {},
-                    onPeople = {}, onSettings = {},
+                    onPeople = {}, onSettings = {}, pinnedAlbums = pinned,
+                    onTogglePin = { pinned = if (it in pinned) pinned - it else pinned + it },
                 )
             }
         }

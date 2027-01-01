@@ -4,6 +4,7 @@ data class LibraryOrganizer(
     val hiddenBuckets: Set<Long> = emptySet(),
     val privateUris: Set<String> = emptySet(),
     val customAlbums: Map<String, String> = emptyMap(),
+    val pinnedBuckets: Set<Long> = emptySet(),
 ) {
     fun visible(items: List<MediaItem>): List<MediaItem> = items.filter {
         it.bucketId !in hiddenBuckets && it.uri !in privateUris && !it.isTrashed
@@ -25,6 +26,10 @@ data class LibraryOrganizer(
         hiddenBuckets = if (bucketId in hiddenBuckets) hiddenBuckets - bucketId else hiddenBuckets + bucketId,
     )
 
+    fun togglePinned(bucketId: Long): LibraryOrganizer = copy(
+        pinnedBuckets = if (bucketId in pinnedBuckets) pinnedBuckets - bucketId else pinnedBuckets + bucketId,
+    )
+
     fun assign(items: List<MediaItem>, album: String): LibraryOrganizer {
         val cleanName = album.trim()
         require(cleanName.isNotEmpty()) { "Album name cannot be blank" }
@@ -34,10 +39,16 @@ data class LibraryOrganizer(
     fun renameAlbum(oldName: String, newName: String): LibraryOrganizer {
         val cleanName = newName.trim()
         require(cleanName.isNotEmpty()) { "Album name cannot be blank" }
-        return copy(customAlbums = customAlbums.mapValues { (_, album) -> if (album == oldName) cleanName else album })
+        val oldId = oldName.hashCode().toLong()
+        return copy(
+            customAlbums = customAlbums.mapValues { (_, album) -> if (album == oldName) cleanName else album },
+            // The pin follows the album to its new name.
+            pinnedBuckets = if (oldId in pinnedBuckets) pinnedBuckets - oldId + cleanName.hashCode().toLong() else pinnedBuckets,
+        )
     }
 
     fun deleteAlbum(name: String): LibraryOrganizer = copy(
         customAlbums = customAlbums.filterValues { it != name },
+        pinnedBuckets = pinnedBuckets - name.hashCode().toLong(),
     )
 }

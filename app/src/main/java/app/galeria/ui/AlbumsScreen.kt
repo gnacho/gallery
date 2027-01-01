@@ -1,7 +1,13 @@
 package app.galeria.ui
 
+import app.galeria.data.AlbumSummary
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.activity.compose.BackHandler
@@ -23,7 +29,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.galeria.R
 import app.galeria.data.AlbumGrouper
@@ -98,6 +104,9 @@ internal fun AlbumsScreen(
     onMemories: () -> Unit = {},
     requestedAlbum: Long? = null,
     onAlbumRequestHandled: () -> Unit = {},
+    onNewAlbum: () -> Unit = {},
+    pinnedAlbums: Set<Long> = emptySet(),
+    onTogglePin: (Long) -> Unit = {},
 ) {
     val unnamedAlbumName = stringResource(R.string.unnamed_album)
     val favoritesName = stringResource(R.string.album_favorites)
@@ -157,111 +166,204 @@ internal fun AlbumsScreen(
         }
         return
     }
+    // The pinned albums go first, in large covers. While none is pinned, all of them are large.
+    val pinned = albums.filter { it.id in pinnedAlbums }
+    val large = pinned.ifEmpty { albums }
+    val rest = if (pinned.isEmpty()) emptyList() else albums - pinned.toSet()
+    val largeSpan = if (expanded) ALBUM_SPANS / 3 else ALBUM_SPANS / 2
+    val smallSpan = if (expanded) ALBUM_SPANS / 4 else ALBUM_SPANS / 3
+    var menuVisible by remember { mutableStateOf(false) }
+
+    @Composable
+    fun cover(album: AlbumSummary, big: Boolean) {
+        var actions by remember { mutableStateOf(false) }
+        Box {
+            AlbumCover(
+                name = album.name,
+                count = album.count,
+                item = album.cover,
+                inside = big,
+                onClick = { opened = AlbumDetail(album.name, ViewerSource.Album(album.id)) },
+                onLongClick = { actions = true },
+                longClickLabel = stringResource(R.string.album_actions, album.name),
+            )
+            DropdownMenu(expanded = actions, onDismissRequest = { actions = false }) {
+                fun choose(action: () -> Unit) = {
+                    actions = false
+                    action()
+                }
+                AlbumAction(R.string.share, GalleryIcons.Share, choose { onShare(album.items) })
+                AlbumAction(
+                    if (album.id in pinnedAlbums) R.string.unpin_album else R.string.pin_album,
+                    GalleryIcons.Pin,
+                    choose { onTogglePin(album.id) },
+                )
+                if (album.name in customAlbumNames) {
+                    AlbumAction(R.string.rename, GalleryIcons.Edit, choose { onRenameAlbum(album.name) })
+                    AlbumAction(R.string.delete_album, GalleryIcons.Delete, choose { onDeleteAlbum(album.name) })
+                }
+                AlbumAction(R.string.hide, GalleryIcons.VisibilityOff, choose { onHideAlbum(album.id) })
+            }
+        }
+    }
+
     LazyVerticalGrid(
-        columns = GridCells.Fixed(if (expanded) 4 else 2),
+        columns = GridCells.Fixed(ALBUM_SPANS),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) { DestinationTitle(stringResource(R.string.albums)) }
-        item {
-            SpecialAlbumCard(
-                title = favoritesName,
-                items = favoriteItems,
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) { DestinationTitle(stringResource(R.string.albums)) }
+                RoundButton(GalleryIcons.Create, stringResource(R.string.new_album), onClick = onNewAlbum)
+                Box {
+                    RoundButton(GalleryIcons.More, stringResource(R.string.more)) { menuVisible = true }
+                    DropdownMenu(expanded = menuVisible, onDismissRequest = { menuVisible = false }) {
+                        AlbumAction(R.string.settings, GalleryIcons.Settings) {
+                            menuVisible = false
+                            onSettings()
+                        }
+                    }
+                }
+            }
+        }
+        item(span = { GridItemSpan(largeSpan) }) {
+            AlbumCover(
+                name = favoritesName,
+                count = favoriteItems.size,
+                item = favoriteItems.firstOrNull(),
                 icon = GalleryIcons.Favorite,
                 onClick = { opened = AlbumDetail(favoritesName, ViewerSource.Favorites, favoriteItems.isNotEmpty()) },
             )
         }
-        item {
-            SpecialAlbumCard(
-                title = stringResource(R.string.album_private),
-                items = emptyList(),
-                icon = GalleryIcons.Private,
-                onClick = onOpenPrivate,
-            )
-        }
-        item {
-            SpecialAlbumCard(
-                title = trashName,
-                items = trashItems,
-                icon = GalleryIcons.Delete,
-                onClick = { opened = AlbumDetail(trashName, ViewerSource.Trash, trashItems.isNotEmpty()) },
-            )
-        }
-        item {
-            SpecialAlbumCard(
-                title = stringResource(R.string.memories),
-                items = emptyList(),
-                icon = GalleryIcons.Memories,
-                onClick = onMemories,
-                counted = false,
-            )
-        }
+        items(large, key = { it.id }, span = { GridItemSpan(largeSpan) }) { cover(it, big = true) }
         if (albums.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 MessageDestination(stringResource(R.string.no_albums_title), stringResource(R.string.no_albums_message))
             }
-        } else {
-            items(albums, key = { it.id }) { album ->
-                val open = { opened = AlbumDetail(album.name, ViewerSource.Album(album.id)) }
-                Column(modifier = Modifier.clickable(onClick = open)) {
-                    Box {
-                        MediaGridCell(album.cover, onClick = open)
-                        if (album.name in customAlbumNames) {
-                            Row(modifier = Modifier.align(Alignment.TopStart).background(Color(0x88000000))) {
-                                IconButton(onClick = { onRenameAlbum(album.name) }) {
-                                    Icon(GalleryIcons.Edit, tint = Color.White, contentDescription = stringResource(R.string.rename_album, album.name))
-                                }
-                                IconButton(onClick = { onDeleteAlbum(album.name) }) {
-                                    Icon(GalleryIcons.Delete, tint = Color.White, contentDescription = stringResource(R.string.delete_album_named, album.name))
-                                }
-                            }
-                        }
-                        IconButton(
-                            onClick = { onHideAlbum(album.id) },
-                            modifier = Modifier.align(Alignment.TopEnd).background(Color(0x88000000), CircleShape),
-                        ) {
-                            Icon(GalleryIcons.VisibilityOff, tint = Color.White, contentDescription = stringResource(R.string.hide_album, album.name))
-                        }
+        }
+        if (rest.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.albums_other)) }
+            items(rest, key = { it.id }, span = { GridItemSpan(smallSpan) }) { cover(it, big = false) }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            ListCard { ListRow(GalleryIcons.Memories, stringResource(R.string.memories), onClick = onMemories) }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                SectionTitle(stringResource(R.string.more))
+                ListCard {
+                    ListRow(GalleryIcons.Delete, trashName, trashItems.size) {
+                        opened = AlbumDetail(trashName, ViewerSource.Trash, trashItems.isNotEmpty())
                     }
-                    AlbumLabel(album.name, album.count)
+                    ListRow(GalleryIcons.Private, stringResource(R.string.album_private), onClick = onOpenPrivate)
                 }
             }
         }
     }
 }
 
+private const val ALBUM_SPANS = 12
+
+/** A rounded cover. A large one has its name and count inside, a small one below. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SpecialAlbumCard(
-    title: String,
-    items: List<MediaItem>,
-    icon: ImageVector,
+private fun AlbumCover(
+    name: String,
+    count: Int,
+    item: MediaItem?,
     onClick: () -> Unit,
-    counted: Boolean = true,
+    inside: Boolean = true,
+    icon: ImageVector? = null,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
 ) {
-    Column(modifier = Modifier.clickable(onClick = onClick)) {
+    val shape = RoundedCornerShape(if (inside) 24.dp else 16.dp)
+    Column(
+        modifier = Modifier
+            .clip(shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = longClickLabel),
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)),
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
-            items.firstOrNull()?.let { MediaImage(it, Modifier.fillMaxSize()) }
-            if (items.isEmpty()) Icon(icon, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (item != null) MediaImage(item, Modifier.fillMaxSize())
+            if (item == null && icon != null) {
+                Icon(icon, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (inside) {
+                // Over a photo the text is white on a shade, over the empty tile it follows the theme.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .then(
+                            if (item == null) Modifier
+                            // The shade starts above the name, which stays readable over a white photo.
+                            else Modifier
+                                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000), Color(0xCC000000))))
+                                .padding(top = 28.dp),
+                        ),
+                ) {
+                    AlbumLabel(name, count, if (item == null) MaterialTheme.colorScheme.onSurface else Color.White)
+                }
+            }
         }
-        AlbumLabel(title, items.size.takeIf { counted })
+        if (!inside) AlbumLabel(name, count, MaterialTheme.colorScheme.onSurface, inset = 4.dp)
     }
 }
 
 @Composable
-private fun AlbumLabel(name: String, count: Int?) {
-    Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-        Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (count != null) Text(
+private fun AlbumLabel(name: String, count: Int, color: Color, inset: Dp = 12.dp) {
+    Column(modifier = Modifier.padding(horizontal = inset, vertical = 8.dp)) {
+        Text(name, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
             pluralStringResource(R.plurals.album_items, count, count),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = color.copy(alpha = 0.8f),
         )
+    }
+}
+
+@Composable
+private fun AlbumAction(label: Int, icon: ImageVector, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(stringResource(label)) }, leadingIcon = { Icon(icon, null) }, onClick = onClick)
+}
+
+@Composable
+private fun SectionTitle(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun ListCard(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer),
+    ) { content() }
+}
+
+@Composable
+private fun ListRow(icon: ImageVector, label: String, count: Int? = null, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null)
+        Text(label, modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
+        if (count != null) Text(count.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

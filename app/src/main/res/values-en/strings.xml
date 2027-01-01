@@ -51,12 +51,9 @@
     <!-- Albums -->
     <string name="album_favorites">Favorites</string>
     <string name="album_private">Private</string>
-    <string name="album_trash">Trash</string>
+    <string name="album_trash">Recently deleted</string>
     <string name="album">Album</string>
     <string name="empty_trash">Empty trash</string>
-    <string name="rename_album">Rename %1$s</string>
-    <string name="delete_album_named">Delete album %1$s</string>
-    <string name="hide_album">Hide %1$s</string>
     <string name="unnamed_album">No album</string>
     <string name="no_albums_title">No albums</string>
     <string name="no_albums_message">Albums are created from your image and video folders.</string>
@@ -376,4 +373,9 @@
     <string name="vault_migration_no_key">Some old items can no longer be opened because their key is gone. Nothing was deleted</string>
     <string name="vault_item_no_key">It can no longer be opened: its key is gone</string>
     <string name="vault_item_earlier_vault">This is from an earlier vault. This app can no longer open it</string>
+    <string name="pin_album">Pin</string>
+    <string name="unpin_album">Unpin</string>
+    <string name="hide">Hide</string>
+    <string name="album_actions">Actions for %1$s</string>
+    <string name="albums_other">Other albums</string>
 </resources>
