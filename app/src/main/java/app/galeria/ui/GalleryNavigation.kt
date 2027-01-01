@@ -8,11 +8,19 @@ import app.galeria.data.TimelineSection
 import java.time.ZoneId
 
 enum class GalleryDestination(@StringRes val labelRes: Int) {
-    Gallery(R.string.gallery),
     Photos(R.string.photos),
-    Memories(R.string.memories),
-    Create(R.string.create),
     Albums(R.string.albums),
+    Create(R.string.create),
+    Memories(R.string.memories),
+    ;
+
+    /** The entry of the navigation that is marked for this destination. Memories are a part of the albums. */
+    val section: GalleryDestination get() = if (this == Memories) Albums else this
+
+    companion object {
+        /** What the bottom bar and the side panel offer, in their order. */
+        val navigation get() = listOf(Photos, Albums, Create)
+    }
 }
 
 /** Where a viewer was opened from. It decides which list the viewer pages through, until it is closed. */

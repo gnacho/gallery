@@ -17,10 +17,10 @@ import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Photo
@@ -41,7 +41,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 
 object GalleryIcons {
     val Back = Icons.AutoMirrored.Outlined.ArrowBack
-    val Gallery = Icons.Outlined.GridView
+    val Panel = Icons.Outlined.Menu
     val Photos = Icons.Outlined.Photo
     val Memories = Icons.Outlined.History
     val Create = Icons.Outlined.Add

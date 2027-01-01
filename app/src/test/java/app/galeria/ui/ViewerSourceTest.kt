@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -268,7 +269,7 @@ class ViewerSourceTest {
     fun hiddenVideoOpensFromMemoriesAndStaysInItsListWhenItLeaves() {
         val rows = arrayOf(Row(1, aged = true), Row(2, video = true, aged = true), Row(3, video = true, aged = true), Row(4, aged = true))
         startWithoutVideos(*rows)
-        composeRule.onNodeWithContentDescription("Recuerdos").performClick()
+        openMemories()
         tap(2)
         assertShowing(2)
 
@@ -283,7 +284,7 @@ class ViewerSourceTest {
     fun photoOpenedFromMemoriesStaysInItsListWhenItLeaves() {
         val rows = arrayOf(Row(1, aged = true), Row(2, video = true, aged = true), Row(3, aged = true))
         startWithoutVideos(*rows)
-        composeRule.onNodeWithContentDescription("Recuerdos").performClick()
+        openMemories()
         tap(1)
 
         reload(rows[1], rows[2])
@@ -559,7 +560,13 @@ class ViewerSourceTest {
     }
 
     private fun openAlbums() {
-        composeRule.onNodeWithContentDescription("Álbumes").performClick()
+        composeRule.onNodeWithTag("nav_Albums").performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun openMemories() {
+        openAlbums()
+        composeRule.onNodeWithText("Recuerdos").performClick()
         composeRule.waitForIdle()
     }
 

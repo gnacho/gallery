@@ -95,12 +95,21 @@ internal fun AlbumsScreen(
     onMap: () -> Unit,
     onPeople: () -> Unit,
     onSettings: () -> Unit,
+    onMemories: () -> Unit = {},
+    requestedAlbum: Long? = null,
+    onAlbumRequestHandled: () -> Unit = {},
 ) {
     val unnamedAlbumName = stringResource(R.string.unnamed_album)
     val favoritesName = stringResource(R.string.album_favorites)
     val trashName = stringResource(R.string.album_trash)
     val albums = remember(items) { AlbumGrouper.group(items, unnamedAlbumName) }
     var opened by rememberSaveable(stateSaver = AlbumDetailSaver) { mutableStateOf<AlbumDetail?>(null) }
+    // Picked in the side panel.
+    LaunchedEffect(requestedAlbum) {
+        val id = requestedAlbum ?: return@LaunchedEffect
+        albums.firstOrNull { it.id == id }?.let { opened = AlbumDetail(it.name, ViewerSource.Album(id)) }
+        onAlbumRequestHandled()
+    }
     val detail = opened
     val detailItems = when (val source = detail?.source) {
         ViewerSource.Favorites -> favoriteItems
@@ -179,6 +188,15 @@ internal fun AlbumsScreen(
                 onClick = { opened = AlbumDetail(trashName, ViewerSource.Trash, trashItems.isNotEmpty()) },
             )
         }
+        item {
+            SpecialAlbumCard(
+                title = stringResource(R.string.memories),
+                items = emptyList(),
+                icon = GalleryIcons.Memories,
+                onClick = onMemories,
+                counted = false,
+            )
+        }
         if (albums.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 MessageDestination(stringResource(R.string.no_albums_title), stringResource(R.string.no_albums_message))
@@ -219,27 +237,28 @@ private fun SpecialAlbumCard(
     items: List<MediaItem>,
     icon: ImageVector,
     onClick: () -> Unit,
+    counted: Boolean = true,
 ) {
     Column(modifier = Modifier.clickable(onClick = onClick)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)),
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center,
         ) {
             items.firstOrNull()?.let { MediaImage(it, Modifier.fillMaxSize()) }
             if (items.isEmpty()) Icon(icon, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        AlbumLabel(title, items.size)
+        AlbumLabel(title, items.size.takeIf { counted })
     }
 }
 
 @Composable
-private fun AlbumLabel(name: String, count: Int) {
+private fun AlbumLabel(name: String, count: Int?) {
     Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
         Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
+        if (count != null) Text(
             pluralStringResource(R.plurals.album_items, count, count),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
