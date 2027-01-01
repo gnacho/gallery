@@ -32,7 +32,8 @@ The app ships as `app.galeria`, minSdk 35, targetSdk 36.
 - **APK**: download it from [the latest release](https://github.com/gnacho/gallery/releases/latest).
 
 Both are the same APK signed with the same key, so you can move from one to the
-other without reinstalling. Requires Android 15 or newer.
+other without reinstalling. The repository also has dev builds (`X.Y.Z-dev.N`)
+of `main`, which the client only offers if you turn on beta versions. Requires Android 15 or newer.
 
 ## Build
 
