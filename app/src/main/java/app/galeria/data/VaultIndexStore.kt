@@ -26,6 +26,11 @@ internal fun vaultEntryToJson(entry: VaultEntry): JSONObject {
         .put("file", entry.fileName)
         .put("imported", entry.importedAt)
         .put("format", entry.format.id)
+        .apply {
+            entry.extras.note?.let { put("note", it) }
+            entry.extras.album?.let { put("album", it) }
+            if (entry.extras.people.isNotEmpty()) put("people", JSONArray(entry.extras.people.toList()))
+        }
 }
 
 /** Parses [value] back, or throws [JSONException] for anything that is not one whole entry. */
@@ -50,7 +55,13 @@ internal fun parseVaultEntry(value: JSONObject): VaultEntry {
     if (fileName in setOf("", ".", "..") || fileName != File(fileName).name) {
         throw JSONException("Invalid vault file name")
     }
-    return VaultEntry(item, fileName, value.getLong("imported"), formatOf(value))
+    val people = value.optJSONArray("people")
+    val extras = ItemExtras(
+        note = if (value.has("note")) value.getString("note") else null,
+        people = (0 until (people?.length() ?: 0)).mapTo(mutableSetOf()) { people!!.getString(it) },
+        album = if (value.has("album")) value.getString("album") else null,
+    )
+    return VaultEntry(item, fileName, value.getLong("imported"), formatOf(value), extras)
 }
 
 private fun formatOf(value: JSONObject): VaultFormat {

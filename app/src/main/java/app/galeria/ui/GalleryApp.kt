@@ -158,6 +158,10 @@ fun GalleryApp(
     var mapVisible by remember { mutableStateOf(false) }
     var peopleVisible by remember { mutableStateOf(false) }
     val vault = remember { ViewModelProvider(context as ComponentActivity)[VaultViewModel::class.java] }
+    LaunchedEffect(vault.extrasVersion) {
+        notes = notesStore.all()
+        organizer = organizerStore.load()
+    }
     var confirmingPrivate by remember { mutableStateOf<List<MediaItem>?>(null) }
     val scope = rememberCoroutineScope()
     val requestLauncher = rememberLauncherForActivityResult(

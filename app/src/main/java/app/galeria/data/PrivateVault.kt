@@ -43,6 +43,7 @@ class PrivateVault(
     )
 
     private val resolver: ContentResolver = context.contentResolver
+    private val extras = ItemExtrasStore(context)
 
     init {
         records.recoverTemps()
@@ -106,7 +107,7 @@ class PrivateVault(
     }
 
     fun importItem(item: MediaItem, target: VaultSealingKey = sealingKey()): VaultEntry {
-        val entry = openSource(Uri.parse(item.uri)).use { files.write(item, it, target) }
+        val entry = openSource(Uri.parse(item.uri)).use { files.write(item, it, target, extras.read(item.uri)) }
         var saved = false
         try {
             synchronized(IndexLock) { records.write(entry, target) }
@@ -169,11 +170,51 @@ class PrivateVault(
      */
     fun restore(entry: VaultEntry, session: VaultSession?): Uri {
         val restored = openStream(entry, session).use { MediaStoreOperations.importStream(resolver, entry.item, it) }
+        extras.write(restored.toString(), entry.extras)
         rollback(entry)
         return restored
     }
 
     fun deletePermanent(entry: VaultEntry): Boolean = rollback(entry)
+
+    /** Once the originals are gone, what was kept about them is only in their records. */
+    fun forgetExtras(items: List<MediaItem>) = items.forEach { extras.remove(it.uri) }
+
+    /**
+     * Moves into the records what is still kept outside about items whose original is gone: those moved by an
+     * earlier version, or by a process that died before the delete request was answered. Returns whether any was.
+     */
+    fun adoptExtras(session: VaultSession): Boolean {
+        var adopted = false
+        for (entry in entries(session)) {
+            if (entry.format != VaultFormat.Sealed) continue
+            val left = extras.read(entry.item.uri)
+            if (left.isEmpty || !isGone(Uri.parse(entry.item.uri))) continue
+            val merged = ItemExtras(
+                note = left.note ?: entry.extras.note,
+                people = entry.extras.people + left.people,
+                album = left.album ?: entry.extras.album,
+            )
+            synchronized(IndexLock) {
+                // A concurrent restore or delete must not come back.
+                if (records.byName(entry.fileName)) {
+                    val updated = VaultEntry(entry.item, entry.fileName, entry.importedAt, entry.format, merged)
+                    records.write(updated, session.sealingKey)
+                    val reread = records.read(entry.fileName, session)
+                    if (reread != null && sameEntry(reread, updated)) {
+                        extras.remove(entry.item.uri)
+                        adopted = true
+                    }
+                }
+            }
+        }
+        return adopted
+    }
+
+    /** Only an answer without rows says so. No answer at all leaves things as they are. */
+    private fun isGone(uri: Uri): Boolean =
+        runCatching { resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.count == 0 } }
+            .getOrNull() == true
 
     /**
      * Moves the plaintext index into sealed records, then the files in the old formats into the current one.
@@ -270,7 +311,8 @@ class PrivateVault(
     }
 
     private fun sameEntry(a: VaultEntry, b: VaultEntry): Boolean =
-        a.item == b.item && a.fileName == b.fileName && a.importedAt == b.importedAt && a.format == b.format
+        a.item == b.item && a.fileName == b.fileName && a.importedAt == b.importedAt && a.format == b.format &&
+            a.extras == b.extras
 
     /** The source is deleted after the import, so it is read with its GPS tags when the app may see them. */
     private fun openSource(uri: Uri): InputStream {

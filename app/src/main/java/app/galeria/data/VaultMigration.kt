@@ -17,7 +17,7 @@ class VaultMigrationResult(val kept: Int, val unreadable: Int, val finished: Boo
 private class VaultReadException(cause: Throwable) : IOException("The old file could not be read", cause)
 
 /** The same item kept in another format. */
-internal fun VaultEntry.stored(format: VaultFormat) = VaultEntry(item, fileName, importedAt, format)
+internal fun VaultEntry.stored(format: VaultFormat) = VaultEntry(item, fileName, importedAt, format, extras)
 
 /**
  * Each file goes through these steps, and the old copy is deleted only in the last one:

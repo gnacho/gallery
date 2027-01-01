@@ -28,7 +28,19 @@ class PeopleStore(context: Context, preferencesName: String = "gallery_people") 
     fun assign(name: String, items: List<MediaItem>) {
         val cleanName = name.trim()
         if (cleanName.isEmpty() || items.isEmpty()) return
-        val updated = preferences.getStringSet(cleanName, emptySet()).orEmpty() + items.map { it.uri }
-        preferences.edit().putStringSet(cleanName, updated).apply()
+        items.forEach { assign(cleanName, it.uri) }
+    }
+
+    fun assign(name: String, uri: String) {
+        preferences.edit().putStringSet(name, preferences.getStringSet(name, emptySet()).orEmpty() + uri).apply()
+    }
+
+    /** Takes [uri] out of every person. A person left with nothing goes too, as the name says something. */
+    fun unassign(uri: String) {
+        val editor = preferences.edit()
+        assignments().filterValues { uri in it }.forEach { (name, uris) ->
+            if (uris.size == 1) editor.remove(name) else editor.putStringSet(name, uris - uri)
+        }
+        editor.apply()
     }
 }

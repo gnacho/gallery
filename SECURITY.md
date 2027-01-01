@@ -38,6 +38,9 @@ from a known limit.
 - The index is encrypted too: each entry's name, album, type, dates, dimensions
   and size live in a sealed record, one per entry, that only an open vault can
   read.
+- The note, the people named and the own album of an item go into that record
+  when it moves to the vault, and come back when it is restored. What an earlier
+  version left outside is taken in the next time the vault opens.
 - Opening the vault takes one use of the Keystore pair, and the Keystore only
   allows it after a strong biometric or the screen lock credential, every
   time. Weak biometrics do not count.
