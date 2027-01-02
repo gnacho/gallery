@@ -1019,8 +1019,8 @@ internal fun MediaDetailsPanel(
 @Composable
 private fun DetailRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.42f).padding(end = 8.dp))
-        Text(value, modifier = Modifier.weight(0.58f))
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.46f).padding(end = 8.dp))
+        Text(value, modifier = Modifier.weight(0.54f))
     }
 }
 
