@@ -260,7 +260,6 @@
     <string name="video_saved">Video saved to Movies/Galeria</string>
     <string name="video_export_error">Could not export the video: %1$s</string>
     <string name="instant_slideshow">Instant slideshow</string>
-    <string name="ai_notice">AI video generation and the photo community depend on private MagicOS services and are not simulated as local features.</string>
 
     <!-- Image editor -->
     <string name="close_editor">Close editor</string>

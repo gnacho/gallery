@@ -260,7 +260,6 @@
     <string name="video_saved">Vídeo guardado en Movies/Galeria</string>
     <string name="video_export_error">No se pudo exportar el vídeo: %1$s</string>
     <string name="instant_slideshow">Presentación instantánea</string>
-    <string name="ai_notice">La generación de vídeo con IA y la comunidad de fotos dependen de servicios privados de MagicOS y no se simulan como funciones locales.</string>
 
     <!-- Editor de imagen -->
     <string name="close_editor">Cerrar editor</string>
