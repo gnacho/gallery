@@ -36,4 +36,16 @@ class MediaItemFactoryTest {
         assertEquals(true, item.isFavorite)
         assertEquals(true, item.isTrashed)
     }
+
+    @Test
+    fun withoutCaptureDateTheOldestDateOfTheFileCounts() {
+        fun dateOf(added: Long?, modified: Long?) = MediaItemFactory.from(
+            MediaRecord(id = 1, kind = MediaKind.Image, dateAddedSeconds = added, dateModifiedSeconds = modified),
+        ).dateTakenMillis
+
+        assertEquals(100_000L, dateOf(added = 200, modified = 100))
+        assertEquals(100_000L, dateOf(added = 100, modified = 200))
+        assertEquals(100_000L, dateOf(added = null, modified = 100))
+        assertEquals(null, dateOf(added = null, modified = null))
+    }
 }

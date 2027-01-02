@@ -13,6 +13,7 @@ class MediaStoreQueryTest {
             "mime_type",
             "datetaken",
             "date_added",
+            "date_modified",
             "width",
             "height",
             "_size",

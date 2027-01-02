@@ -12,6 +12,7 @@ data class MediaRecord(
     val mimeType: String = "image/jpeg",
     val dateTakenMillis: Long? = null,
     val dateAddedSeconds: Long? = null,
+    val dateModifiedSeconds: Long? = null,
     val width: Int = 0,
     val height: Int = 0,
     val sizeBytes: Long = 0,
@@ -31,7 +32,7 @@ object MediaItemFactory {
         },
         displayName = record.displayName,
         mimeType = record.mimeType,
-        dateTakenMillis = record.dateTakenMillis ?: record.dateAddedSeconds?.times(1000),
+        dateTakenMillis = record.dateTakenMillis ?: oldestFileDate(record),
         width = record.width,
         height = record.height,
         sizeBytes = record.sizeBytes,
@@ -41,4 +42,11 @@ object MediaItemFactory {
         isFavorite = record.isFavorite,
         isTrashed = record.isTrashed,
     )
+
+    /**
+     * Files brought from another device were added after they were modified, and files edited in place were
+     * modified after they were added. The oldest of both is the closest to the capture.
+     */
+    private fun oldestFileDate(record: MediaRecord): Long? =
+        listOfNotNull(record.dateAddedSeconds, record.dateModifiedSeconds).minOrNull()?.times(1000)
 }

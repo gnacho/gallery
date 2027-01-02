@@ -4,6 +4,7 @@ import android.content.ContentProvider
 import android.content.ContentUris
 import android.content.ContentValues
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
@@ -59,7 +60,8 @@ internal class FakeMediaProvider : ContentProvider() {
 
     override fun query(uri: Uri, columns: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor? {
         synchronized(this) { queries++ }
-        return null
+        if (columns?.singleOrNull() != MediaStore.MediaColumns.DATA) return null
+        return MatrixCursor(columns).apply { addRow(arrayOf(target.path)) }
     }
 
     companion object {
