@@ -81,6 +81,7 @@ class MediaStoreRepository(private val contentResolver: ContentResolver) {
                                 durationMillis = it.positiveLongOrNull("duration"),
                                 isFavorite = isFavorite,
                                 isTrashed = isTrashed,
+                                relativePath = it.stringOrNull("relative_path"),
                             ),
                         ),
                     )

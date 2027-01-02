@@ -16,6 +16,7 @@ object MediaStoreQuery {
         "duration",
         "is_favorite",
         "is_trashed",
+        "relative_path",
     )
 
     const val sortOrder = "datetaken DESC, date_added DESC, _id DESC"

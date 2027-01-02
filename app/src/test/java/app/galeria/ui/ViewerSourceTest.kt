@@ -739,6 +739,9 @@ class ViewerSourceTest {
         /** Taken on this day some years ago, so it is a memory. Four, because this day can be a February 29. */
         val aged: Boolean = false,
         val name: String = "photo-$id.jpg",
+        /** The width and the height. */
+        val side: Int = 4000,
+        val path: String = "Pictures/$album/",
     )
 
     /** A MediaStore, the newest first by id, that can be changed while the app runs. */
@@ -791,7 +794,10 @@ class ViewerSourceTest {
         }
 
         private fun cursor(uri: Uri, rows: List<Row>) = MatrixCursor(
-            arrayOf("_id", "_display_name", "mime_type", "datetaken", "bucket_id", "bucket_display_name", "is_favorite", "is_trashed"),
+            arrayOf(
+                "_id", "_display_name", "mime_type", "datetaken", "bucket_id", "bucket_display_name", "is_favorite", "is_trashed",
+                "width", "height", "relative_path",
+            ),
         ).apply {
             val video = uri.toString().startsWith(MediaStore.Video.Media.EXTERNAL_CONTENT_URI.toString())
             val memory = LocalDate.now().minusYears(4).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -800,7 +806,7 @@ class ViewerSourceTest {
                     arrayOf<Any>(
                         row.id, row.name, if (row.video) "video/mp4" else "image/jpeg",
                         (if (row.aged) memory else 1_000_000L) - row.id, row.album.hashCode(), row.album,
-                        if (row.favorite) 1 else 0, if (row.trashed) 1 else 0,
+                        if (row.favorite) 1 else 0, if (row.trashed) 1 else 0, row.side, row.side, row.path,
                     ),
                 )
             }

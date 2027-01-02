@@ -21,6 +21,7 @@ data class MediaRecord(
     val durationMillis: Long? = null,
     val isFavorite: Boolean = false,
     val isTrashed: Boolean = false,
+    val relativePath: String? = null,
 )
 
 object MediaItemFactory {
@@ -41,6 +42,7 @@ object MediaItemFactory {
         durationMillis = record.durationMillis,
         isFavorite = record.isFavorite,
         isTrashed = record.isTrashed,
+        relativePath = record.relativePath,
     )
 
     /**

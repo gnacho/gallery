@@ -14,6 +14,7 @@ data class MediaItem(
     val durationMillis: Long? = null,
     val isFavorite: Boolean = false,
     val isTrashed: Boolean = false,
+    val relativePath: String? = null,
 )
 
 data class TimelineSection(

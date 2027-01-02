@@ -27,6 +27,7 @@ enum class GalleryDestination(@StringRes val labelRes: Int) {
 sealed interface ViewerSource {
     data object Timeline : ViewerSource
     data object Library : ViewerSource
+    data object Searchable : ViewerSource
     data object Favorites : ViewerSource
     data object Trash : ViewerSource
     data object External : ViewerSource

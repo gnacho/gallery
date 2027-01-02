@@ -104,11 +104,13 @@ internal fun AlbumsScreen(
     onRenameAlbum: (String) -> Unit,
     onDeleteAlbum: (String) -> Unit,
     onPrivate: (List<MediaItem>) -> Unit,
-    onOpenPrivate: () -> Unit,
+    /** None while its entry is hidden. */
+    onOpenPrivate: (() -> Unit)?,
     onMap: () -> Unit,
     onPeople: () -> Unit,
     onSettings: () -> Unit,
-    onMemories: () -> Unit = {},
+    /** None while the memories are off. */
+    onMemories: (() -> Unit)? = {},
     requestedAlbum: Long? = null,
     onAlbumRequestHandled: () -> Unit = {},
     onNewAlbum: () -> Unit = {},
@@ -300,8 +302,10 @@ internal fun AlbumsScreen(
             if (contents.isEmpty()) return
             item(key = title, span = { GridItemSpan(maxLineSpan) }) { AlbumSection(stringResource(title), contents, onAll, card) }
         }
-        section(R.string.memories, sections.memories, onMemories) { memory ->
-            SectionCard(memory.items.first(), stringResource(R.string.memory_of_year, memory.year), onMemories, width = 160.dp)
+        if (onMemories != null) {
+            section(R.string.memories, sections.memories, onMemories) { memory ->
+                SectionCard(memory.items.first(), stringResource(R.string.memory_of_year, memory.year), onMemories, width = 160.dp)
+            }
         }
         section(R.string.people, sections.people, onPeople) { person ->
             SectionCard(person.items.first(), person.name, onPeople)
@@ -320,13 +324,15 @@ internal fun AlbumsScreen(
                 SectionTitle(stringResource(R.string.more))
                 ListCard {
                     // Without memories of today there is no section, and this is the way to the annual summary.
-                    if (sections.memories.isEmpty()) {
+                    if (onMemories != null && sections.memories.isEmpty()) {
                         ListRow(GalleryIcons.Memories, stringResource(R.string.memories), onClick = onMemories)
                     }
                     ListRow(GalleryIcons.Delete, trashName, trashItems.size) {
                         opened = AlbumDetail(trashName, ViewerSource.Trash, trashItems.isNotEmpty())
                     }
-                    ListRow(GalleryIcons.Private, stringResource(R.string.album_private), onClick = onOpenPrivate)
+                    if (onOpenPrivate != null) {
+                        ListRow(GalleryIcons.Private, stringResource(R.string.album_private), onClick = onOpenPrivate)
+                    }
                     ListRow(GalleryIcons.Sort, stringResource(R.string.customize_albums), onClick = onCustomize)
                 }
             }
@@ -419,7 +425,7 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun ListCard(content: @Composable () -> Unit) {
+internal fun ListCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()

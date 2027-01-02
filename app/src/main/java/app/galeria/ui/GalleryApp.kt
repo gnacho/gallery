@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
@@ -77,6 +78,7 @@ import app.galeria.data.ImageEditorRenderer
 import app.galeria.data.InstantFilm
 import app.galeria.data.LibraryOrganizer
 import app.galeria.data.LibraryOrganizerStore
+import app.galeria.data.LibraryViews
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaNotesStore
 import app.galeria.data.MediaSelection
@@ -131,11 +133,10 @@ fun GalleryApp(
     var notes by remember { mutableStateOf(notesStore.all()) }
     var organizer by remember { mutableStateOf(organizerStore.load()) }
     val rawItems = remember(state.sections) { state.sections.flatMap { it.items } }
-    val views = remember(rawItems, organizer, settings.showVideos) {
-        GalleryContentFilter.views(organizer.shown(rawItems), settings.showVideos)
+    val views = remember(rawItems, organizer, settings.showVideos, settings.hideSmallImages) {
+        GalleryContentFilter.views(organizer.shown(rawItems), settings.showVideos, settings.hideSmallImages)
     }
     val items = views.library
-    val timelineItems = views.timeline
     var selection by rememberSaveable(stateSaver = MediaSelectionSaver) { mutableStateOf(MediaSelection()) }
     var history by rememberSaveable(stateSaver = SearchHistorySaver) { mutableStateOf(SearchHistory()) }
     // One that another app asked for comes back with the view model, or not at all.
@@ -444,7 +445,9 @@ fun GalleryApp(
     val places = remember { ViewModelProvider(context as ComponentActivity)[PlacesViewModel::class.java] }
     // Read again on the way back from the screen that names them.
     val people = remember(peopleVisible, vault.extrasVersion) { PeopleStore(context).assignments() }
-    val sections = remember(items, rawItems, people, places.found) { AlbumSections.of(items, rawItems, people, places.found) }
+    val sections = remember(items, rawItems, people, places.found, settings.memories) {
+        AlbumSections.of(items, rawItems, people, places.found, withMemories = settings.memories)
+    }
     // A new album starts empty: its name is asked first, and then its photos in the picker of the app.
     var newAlbumFromPicker by rememberSaveable { mutableStateOf(false) }
     var pendingAlbum by rememberSaveable { mutableStateOf<String?>(null) }
@@ -531,6 +534,16 @@ fun GalleryApp(
         else -> editingItem != null || (creation != null && creationItems.isNotEmpty()) || state.viewerItem != null
     }
     SystemBarIcons(onBlack)
+    // The one place that asks for it, also to take it back: the system remembers it for the activity, which can be
+    // recreated, or killed, with the viewer open.
+    val rotating = settings.rotateViewer && when {
+        vault.unlocked -> vault.preview != null
+        else -> onBlack && state.viewerItem != null && editingItem == null && creation == null
+    }
+    LaunchedEffect(rotating) {
+        (context as? Activity)?.requestedOrientation =
+            if (rotating) ActivityInfo.SCREEN_ORIENTATION_SENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -538,6 +551,7 @@ fun GalleryApp(
             .systemBarsPadding(),
     ) {
         val expanded = maxWidth >= 600.dp
+        val withPanel = expanded && settings.sidePanel
         val selectedItems = items.filter { selection.contains(it.id) }
         val selectionActions = SelectionActions(
             onCompare = { selected -> comparedUris = selected.map { it.uri } },
@@ -579,7 +593,7 @@ fun GalleryApp(
                     onClose = { peopleVisible = false },
                     onOpen = {
                         peopleVisible = false
-                        onOpen(libraryRequest(it, timelineItems))
+                        onOpen(libraryRequest(it, views))
                     },
                 )
             }
@@ -590,7 +604,7 @@ fun GalleryApp(
                     onClose = { mapVisible = false },
                     onOpen = {
                         mapVisible = false
-                        onOpen(libraryRequest(it, timelineItems))
+                        onOpen(libraryRequest(it, views))
                     },
                 )
             }
@@ -616,6 +630,10 @@ fun GalleryApp(
                     hiddenAlbums = organizer.hiddenBuckets,
                     onSettings = onSettings,
                     onUnhideAlbum = { updateOrganizer(organizer.toggleHidden(it)) },
+                    onLink = { link ->
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                            .onFailure { message = context.getString(R.string.no_compatible_app) }
+                    },
                     onClose = { settingsVisible = false },
                 )
             }
@@ -700,8 +718,9 @@ fun GalleryApp(
             state.viewerItem != null -> ViewerSavedState(owner = viewerStateKey) {
                 val opened = requireNotNull(state.viewerItem)
                 val sourceItems = when (val source = state.viewerSource) {
-                    ViewerSource.Timeline -> timelineItems
+                    ViewerSource.Timeline -> views.timeline
                     ViewerSource.Library -> items
+                    ViewerSource.Searchable -> views.searchable
                     ViewerSource.Favorites -> favoriteItems
                     ViewerSource.Trash -> trashItems
                     ViewerSource.External -> state.externalItems
@@ -755,6 +774,7 @@ fun GalleryApp(
                             onCopy = { askTransfer(it, false) },
                             onMessage = { message = it },
                             slideshowSeconds = settings.slideshowSeconds,
+                            autoplayVideos = settings.autoplayVideos,
                             // What the library shows is always there. Another app may hand over anything.
                             isInMediaStore = { state.viewerSource != ViewerSource.External || it.isInMediaStore },
                             slideshowPaused = transferDialogVisible || confirmingPrivate != null || vault.importing != null,
@@ -772,12 +792,12 @@ fun GalleryApp(
                 BackHandler(onBack = closeSearch)
                 TimelineScreen(
                     title = stringResource(R.string.search),
-                    items = timelineItems,
+                    items = views.searchable,
                     notes = notes,
                     expanded = expanded,
                     selection = selection,
                     onSelection = { selection = it },
-                    onOpen = { onOpen(ViewerRequest(it, ViewerSource.Timeline)) },
+                    onOpen = { onOpen(libraryRequest(it, views)) },
                     onRetry = onRetry,
                     onShare = share,
                     onTrash = trash,
@@ -798,11 +818,11 @@ fun GalleryApp(
                     ),
                     search = SearchHeader(
                         onBack = closeSearch,
-                        people = remember(people, timelineItems) {
-                            val uris = timelineItems.mapTo(HashSet()) { it.uri }
+                        people = remember(people, views.searchable) {
+                            val uris = views.searchable.mapTo(HashSet()) { it.uri }
                             people.filterValues { assigned -> assigned.any { it in uris } }
                         },
-                        albums = remember(timelineItems) { AlbumGrouper.group(timelineItems).map { it.name }.filter { it.isNotBlank() }.distinct() },
+                        albums = remember(views.searchable) { AlbumGrouper.group(views.searchable).map { it.name }.filter { it.isNotBlank() }.distinct() },
                     ),
                     history = history,
                     onHistory = { history = it },
@@ -835,10 +855,11 @@ fun GalleryApp(
                                 state = state,
                                 items = items,
                                 notes = notes,
-                                timelineItems = timelineItems,
+                                views = views,
                                 favoriteItems = favoriteItems,
                                 trashItems = trashItems,
                                 expanded = expanded,
+                                withPanel = withPanel,
                                 selection = selection,
                                 selectedItems = selectedItems,
                                 onSearch = openSearch,
@@ -872,11 +893,11 @@ fun GalleryApp(
                                 },
                                 onDeleteAlbum = { albumPendingDeletion = it },
                                 onPrivate = movePrivate,
-                                onOpenPrivate = openPrivate,
+                                onOpenPrivate = openPrivate.takeIf { settings.privateEntry },
                                 onMap = { mapVisible = true },
                                 onPeople = { peopleVisible = true },
                                 onSettings = { settingsVisible = true },
-                                onMemories = { onDestination(GalleryDestination.Memories) },
+                                onMemories = { onDestination(GalleryDestination.Memories) }.takeIf { settings.memories },
                                 selectionActions = selectionActions,
                                 albumSort = albumSort,
                                 defaultSort = settings.sortOrder,
@@ -896,7 +917,7 @@ fun GalleryApp(
                 // The library is called from one place for both widths: from two, folding the phone would lose what is saved in it.
                 Column(modifier = Modifier.fillMaxSize()) {
                     Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        if (expanded) {
+                        if (withPanel) {
                             val unnamed = stringResource(R.string.unnamed_album)
                             GallerySidePanel(
                                 selected = state.destination.section,
@@ -916,7 +937,7 @@ fun GalleryApp(
                         }
                         library(Modifier.weight(1f).fillMaxHeight())
                     }
-                    if (!expanded && !selecting) GalleryBottomBar(
+                    if (!withPanel && !selecting) GalleryBottomBar(
                         selected = state.destination.section,
                         onDestination = onDestination,
                         onSearch = openSearch,
@@ -1097,9 +1118,13 @@ private val FailedAttempts = setOf(
  * Opens an item of the whole library without swiping into hidden videos, unless it is one of them. Chosen once,
  * when the item is opened, so the list does not change when that item leaves it.
  */
-private fun libraryRequest(item: MediaItem, timelineItems: List<MediaItem>) = ViewerRequest(
+private fun libraryRequest(item: MediaItem, views: LibraryViews) = ViewerRequest(
     item,
-    if (timelineItems.any { it.uri == item.uri }) ViewerSource.Timeline else ViewerSource.Library,
+    when {
+        views.timeline.any { it.uri == item.uri } -> ViewerSource.Timeline
+        views.searchable.any { it.uri == item.uri } -> ViewerSource.Searchable
+        else -> ViewerSource.Library
+    },
 )
 
 /**
@@ -1123,10 +1148,11 @@ private fun GalleryContent(
     state: GalleryUiState,
     items: List<MediaItem>,
     notes: Map<String, String>,
-    timelineItems: List<MediaItem>,
+    views: LibraryViews,
     favoriteItems: List<MediaItem>,
     trashItems: List<MediaItem>,
     expanded: Boolean,
+    withPanel: Boolean,
     selection: MediaSelection,
     selectedItems: List<MediaItem>,
     onSearch: () -> Unit,
@@ -1148,11 +1174,11 @@ private fun GalleryContent(
     onRenameAlbum: (String) -> Unit,
     onDeleteAlbum: (String) -> Unit,
     onPrivate: (List<MediaItem>) -> Unit,
-    onOpenPrivate: () -> Unit,
+    onOpenPrivate: (() -> Unit)?,
     onMap: () -> Unit,
     onPeople: () -> Unit,
     onSettings: () -> Unit,
-    onMemories: () -> Unit,
+    onMemories: (() -> Unit)?,
     requestedAlbum: Long?,
     onAlbumRequestHandled: () -> Unit,
     onNewAlbum: () -> Unit,
@@ -1179,9 +1205,9 @@ private fun GalleryContent(
     when (destination) {
         GalleryDestination.Photos -> TimelineScreen(
             title = stringResource(R.string.photos),
-            // On a narrow screen the bottom bar is where search starts.
-            onSearch = if (expanded) onSearch else null,
-            items = timelineItems,
+            // Without the panel the bottom bar is where search starts.
+            onSearch = if (withPanel) onSearch else null,
+            items = views.timeline,
             notes = notes,
             expanded = expanded,
             selection = selection,
@@ -1244,7 +1270,7 @@ private fun GalleryContent(
                 onCustomize = onCustomize,
             )
         }
-        GalleryDestination.Memories -> MemoriesScreen(items, { onOpen(libraryRequest(it, timelineItems)) }, slideshowSeconds)
+        GalleryDestination.Memories -> MemoriesScreen(items, { onOpen(libraryRequest(it, views)) }, slideshowSeconds)
         GalleryDestination.Create -> CreateScreen(
             selectedItems = selectedItems,
             running = creating,
