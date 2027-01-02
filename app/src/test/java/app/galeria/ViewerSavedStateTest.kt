@@ -7,9 +7,9 @@ import android.os.Parcel
 import android.provider.MediaStore
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.ViewModelProvider
 import app.galeria.ui.VaultTestSupport.waitUntil
+import app.galeria.ui.showsItem
 import kotlin.math.abs
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -93,7 +93,7 @@ class ViewerSavedStateTest {
             model.openViewer(model.state.sections.flatMap { it.items }.single { it.displayName == "video.mp4" })
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("video.mp4").assertIsDisplayed()
+        composeRule.onNode(showsItem("video.mp4")).assertIsDisplayed()
     }
 
     private fun modelOf(controller: ActivityController<MainActivity>) =

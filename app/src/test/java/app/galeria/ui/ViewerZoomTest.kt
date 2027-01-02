@@ -145,7 +145,7 @@ class ViewerZoomTest {
     fun slideshowWaitsWhileZoomed() {
         show(first, second)
         doubleTap(first)
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText("Presentación").performClick()
         composeRule.mainClock.advanceTimeBy(10_000)
         assertShowing(first)
@@ -210,7 +210,7 @@ class ViewerZoomTest {
     @Test
     fun comparePanesZoomIndependently() {
         show(first, second)
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText("Comparar con la siguiente").performClick()
         doubleTap(first)
         assertEquals(2.5f, transform(first).scale, 0f)
@@ -279,7 +279,7 @@ class ViewerZoomTest {
         recreate(content) { viewerSize = DpSize(724.dp, 360.dp) }
 
         // Still on the video, which is not the first page: the state survived.
-        composeRule.onNodeWithText(video.displayName).assertExists()
+        composeRule.onNode(showsItem(video.displayName)).assertExists()
         assertPlayerAndSpeedControlAboveTheActionBar()
     }
 
@@ -296,7 +296,7 @@ class ViewerZoomTest {
 
         recreate(content)
 
-        composeRule.onNodeWithText(video.displayName).assertExists()
+        composeRule.onNode(showsItem(video.displayName)).assertExists()
         composeRule.onNodeWithText("Velocidad 2.0x").assertExists()
         val after = players().single()
         assertNotSame("the player was not recreated", before, after)
@@ -318,7 +318,7 @@ class ViewerZoomTest {
         composeRule.onRoot().performTouchInput { swipeRight() }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(other.displayName).assertExists()
+        composeRule.onNode(showsItem(other.displayName)).assertExists()
         composeRule.onNodeWithText("Velocidad 1.0x").assertExists()
         assertEquals(1f, speedOf(players().single()), 0f)
     }
@@ -383,7 +383,7 @@ class ViewerZoomTest {
         recreate(content)
 
         composeRule.onNodeWithContentDescription("Terminar comparación").assertExists()
-        composeRule.onNodeWithText(left.displayName).assertExists()
+        composeRule.onNode(showsItem(left.displayName)).assertExists()
         val after = players()
         assertEquals(listOf("4", "6"), after.map(::mediaIdOf))
         assertPlayback(after[0], 7_000, playing = true, speed = 2f)
@@ -408,7 +408,7 @@ class ViewerZoomTest {
     @Test
     fun compareIsNotOfferedForASingleItem() {
         show(first)
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText("Duplicar").assertExists()
         composeRule.onNodeWithText("Comparar con la siguiente").assertDoesNotExist()
     }
@@ -417,7 +417,7 @@ class ViewerZoomTest {
     fun compareIsOfferedOnlyWhileThereIsANextItem() {
         show(first, second)
         startComparing()
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText("Duplicar").assertExists()
         composeRule.onNodeWithText("Comparar con la siguiente").assertDoesNotExist()
         composeRule.onNodeWithText("Duplicar").performClick()
@@ -425,7 +425,7 @@ class ViewerZoomTest {
         composeRule.onNodeWithContentDescription("Terminar comparación").performClick()
         page(first).performTouchInput { swipeLeft() }
         assertShowing(second)
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText("Duplicar").assertExists()
         composeRule.onNodeWithText("Comparar con la siguiente").assertDoesNotExist()
     }
@@ -456,7 +456,7 @@ class ViewerZoomTest {
         composeRule.runOnIdle { items = listOf(first, third) }
         assertNotComparing()
         assertShowing(third)
-        composeRule.onNodeWithText(first.displayName).assertDoesNotExist()
+        composeRule.onNode(showsItem(first.displayName)).assertDoesNotExist()
     }
 
     @Test
@@ -571,7 +571,7 @@ class ViewerZoomTest {
         show(media(4, "video/mp4"), second)
         composeRule.onNodeWithText("Velocidad 1.0x").performSemanticsAction(SemanticsActions.OnClick)
         dragPastHalfAndBack()
-        composeRule.onNodeWithText("media-4").assertExists()
+        composeRule.onNode(showsItem("media-4")).assertExists()
         composeRule.onNodeWithText("Velocidad 1.5x").assertExists()
     }
 
@@ -642,7 +642,7 @@ class ViewerZoomTest {
     fun slideshowDoesNotOverrideSwipeThatIsSettling() {
         val third = media(5, "image/jpeg")
         show(first, second, third)
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.waitForIdle()
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Presentación").performClick()
@@ -823,7 +823,7 @@ class ViewerZoomTest {
     }
 
     private fun startComparing() {
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText("Comparar con la siguiente").performClick()
         composeRule.waitForIdle()
     }
@@ -844,14 +844,7 @@ class ViewerZoomTest {
         assertTrue("speed ends at ${speed.bottom}, bar at ${actionBarTop()}", speed.bottom <= actionBarTop() + 1f)
     }
 
-    /** The bar ends where the viewer does and has the same padding above its actions as below them. */
-    private fun actionBarTop(): Float {
-        val actions = listOf("Compartir", "Recortar", "Editar", "Más")
-            .flatMap { composeRule.onAllNodes(hasText(it)).fetchSemanticsNodes() }
-            .map { it.boundsInWindow }
-        val viewerBottom = composeRule.onNodeWithTag(VIEWER_TAG).fetchSemanticsNode().boundsInWindow.bottom
-        return actions.minOf { it.top } - (viewerBottom - actions.maxOf { it.bottom })
-    }
+    private fun actionBarTop(): Float = composeRule.onNodeWithTag(VIEWER_BAR_TAG).fetchSemanticsNode().boundsInWindow.top
 
     private fun playerView(root: View): PlayerView =
         checkNotNull(playerViews(root).firstOrNull()) { "No PlayerView on screen" }
@@ -868,7 +861,7 @@ class ViewerZoomTest {
     }
 
     private fun startSlideshow() {
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText("Presentación").performClick()
         composeRule.waitForIdle()
     }
@@ -923,7 +916,7 @@ class ViewerZoomTest {
             down(Offset(width * 0.9f, centerY))
             repeat(8) { moveBy(Offset(-width * 0.1f, 0f)) }
         }
-        composeRule.onNodeWithText(second.displayName).assertExists()
+        composeRule.onNode(showsItem(second.displayName)).assertExists()
         composeRule.onRoot().performTouchInput {
             repeat(8) { moveBy(Offset(width * 0.1f, 0f)) }
         }
@@ -1027,7 +1020,7 @@ class ViewerZoomTest {
 
     /** The item is the current one and its page fills the viewer, so the pager rests on it. */
     private fun assertShowing(item: MediaItem) {
-        composeRule.onNodeWithText(item.displayName).assertExists()
+        composeRule.onNode(showsItem(item.displayName)).assertExists()
         val left = page(item).fetchSemanticsNode().positionInRoot.x
         assertEquals("page of ${item.displayName} is not settled", 0f, left, 1f)
     }

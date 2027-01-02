@@ -156,11 +156,11 @@
     <string name="note_title">Nota de la foto</string>
     <string name="searchable_text">Texto buscable</string>
     <string name="speed_x">Velocidad %1$sx</string>
-    <string name="type">Tipo</string>
+    <string name="type">Formato</string>
     <string name="size">Tamaño</string>
-    <string name="dimensions">Dimensiones</string>
+    <string name="dimensions">Resolución</string>
     <string name="duration">Duración</string>
-    <string name="file_location">Ubicación del archivo</string>
+    <string name="file_location">Ruta</string>
     <string name="trash_retention">Retención en papelera</string>
     <string name="expired_mediastore">Expirado según MediaStore</string>
     <plurals name="days_remaining">
@@ -328,8 +328,6 @@
 
     <!-- Detalles EXIF -->
     <string name="exif_date_original">Fecha original</string>
-    <string name="exif_make">Fabricante</string>
-    <string name="exif_model">Modelo</string>
     <string name="exif_iso">ISO</string>
     <string name="exif_exposure">Exposición</string>
     <string name="exif_aperture">Apertura</string>
@@ -384,4 +382,12 @@
         <item quantity="one">%1$d seleccionado</item>
         <item quantity="other">%1$d seleccionados</item>
     </plurals>
+    <string name="accept">Aceptar</string>
+    <string name="add_note">Añadir nota</string>
+    <string name="camera">Cámara</string>
+    <string name="close_details">Cerrar detalles</string>
+    <string name="date">Fecha</string>
+    <string name="note">Nota</string>
+    <string name="rename_item">Cambiar nombre</string>
+    <string name="invalid_name">Nombre no válido. No puede empezar por punto ni llevar / \\ : * ? \" &lt; &gt; |</string>
 </resources>

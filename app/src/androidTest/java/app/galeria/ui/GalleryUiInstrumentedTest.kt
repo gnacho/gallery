@@ -68,10 +68,10 @@ class GalleryUiInstrumentedTest {
     fun realImageOpensViewerDetailsAndEditor() {
         capture("01-photos.png")
         compose.onNodeWithContentDescription(thumbnailDescription()).performClick()
-        compose.onNodeWithText(item.displayName).assertIsDisplayed()
         compose.onNodeWithText("Detalles").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Tipo").assertIsDisplayed()
-        compose.onNodeWithText("image/jpeg").assertIsDisplayed()
+        compose.onNodeWithText(item.displayName).assertIsDisplayed()
+        compose.onNodeWithText("Formato").assertIsDisplayed()
+        compose.onNodeWithText("JPEG").assertIsDisplayed()
         capture("02-details.png")
         Espresso.pressBack()
         compose.onNodeWithText("Editar").assertIsDisplayed().performClick()

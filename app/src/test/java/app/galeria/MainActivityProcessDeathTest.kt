@@ -24,6 +24,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import app.galeria.data.FakeMediaProvider
+import app.galeria.ui.showsItem
 import app.galeria.ui.VaultTestSupport.waitUntil
 import app.galeria.ui.VaultViewModel
 import app.galeria.ui.unlock
@@ -171,7 +172,7 @@ class MainActivityProcessDeathTest {
         awaitLibrary(restored)
         open(restored, "photo-1.jpg")
 
-        composeRule.onNodeWithText("photo-1.jpg").assertIsDisplayed()
+        composeRule.onNode(showsItem("photo-1.jpg")).assertIsDisplayed()
     }
 
     // The same item as before the death, so nothing about the item tells the two viewers apart.
@@ -185,7 +186,7 @@ class MainActivityProcessDeathTest {
         awaitLibrary(restored)
         open(restored, "photo-1.jpg")
 
-        composeRule.onNodeWithText("photo-1.jpg").assertIsDisplayed()
+        composeRule.onNode(showsItem("photo-1.jpg")).assertIsDisplayed()
     }
 
     @Test
@@ -237,7 +238,7 @@ class MainActivityProcessDeathTest {
         awaitLibrary(restored)
         open(restored, "photo-1.jpg")
 
-        composeRule.onNodeWithText("photo-1.jpg").assertIsDisplayed()
+        composeRule.onNode(showsItem("photo-1.jpg")).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(text(R.string.end_compare)).assertDoesNotExist()
     }
 
@@ -262,7 +263,7 @@ class MainActivityProcessDeathTest {
         controller.recreate()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("photo-2.jpg").assertIsDisplayed()
+        composeRule.onNode(showsItem("photo-2.jpg")).assertIsDisplayed()
     }
 
     private fun start(intent: Intent, saved: Bundle? = null): ActivityController<MainActivity> {
@@ -298,11 +299,11 @@ class MainActivityProcessDeathTest {
     private fun swipeToNext(name: String) {
         composeRule.onRoot().performTouchInput { swipeLeft() }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(name).assertIsDisplayed()
+        composeRule.onNode(showsItem(name)).assertIsDisplayed()
     }
 
     private fun startComparing() {
-        composeRule.onNodeWithText(text(R.string.more)).performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.more)).performClick()
         composeRule.onNodeWithText(text(R.string.compare_next)).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription(text(R.string.end_compare)).assertExists()

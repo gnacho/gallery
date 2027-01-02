@@ -369,7 +369,7 @@ private fun OverflowMenu(content: @Composable (close: () -> Unit) -> Unit) {
 }
 
 @Composable
-private fun MenuAction(label: Int, icon: ImageVector? = null, onClick: () -> Unit) {
+internal fun MenuAction(label: Int, icon: ImageVector? = null, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(stringResource(label)) },
         leadingIcon = icon?.let { { Icon(it, null) } },
@@ -478,7 +478,14 @@ private fun SelectionBar(
 }
 
 @Composable
-private fun RowScope.BarAction(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun RowScope.BarAction(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean = true,
+    /** Only where the icon says more than the label. */
+    description: String? = null,
+    onClick: () -> Unit,
+) {
     val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f)
     Column(
         modifier = Modifier
@@ -488,7 +495,7 @@ private fun RowScope.BarAction(icon: ImageVector, label: String, enabled: Boolea
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
+        Icon(icon, description, tint = color, modifier = Modifier.size(22.dp))
         Text(label, color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
