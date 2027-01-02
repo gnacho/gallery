@@ -67,8 +67,8 @@ class CustomizeAlbumsScreenTest {
         composeRule.onNodeWithContentDescription("Anclar Dos").performClick()
         composeRule.runOnIdle { assertEquals(listOf(1L, 3L, 2L), pinned) }
 
-        composeRule.onNodeWithText("Restaurar valores por defecto").performClick()
-        composeRule.onNodeWithText("Restaurar").performClick()
+        composeRule.onNodeWithText("Restablecer anclados").performClick()
+        composeRule.onNodeWithText("Restablecer").performClick()
 
         composeRule.runOnIdle {
             assertEquals(emptyList(), pinned)
@@ -80,7 +80,7 @@ class CustomizeAlbumsScreenTest {
     fun aHiddenAlbumIsListedByNameAndTheTabOutlivesTheActivity() {
         show()
         composeRule.onNodeWithText("Cuatro").assertDoesNotExist()
-        composeRule.onNodeWithText("Visualización de álbum").performClick()
+        composeRule.onNodeWithText("Visibles").performClick()
 
         composeRule.activityRule.scenario.recreate()
         show()

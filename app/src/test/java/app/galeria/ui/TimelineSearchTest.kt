@@ -199,12 +199,12 @@ class TimelineSearchTest {
         composeRule.setContent(timeline)
         thumbnail("alpha-1.jpg").performTouchInput { longClick() }
         composeRule.onNodeWithContentDescription("Más").performClick()
-        composeRule.onNodeWithText("Editar por lotes").assertDoesNotExist()
+        composeRule.onNodeWithText("Editar varias").assertDoesNotExist()
         composeRule.onNodeWithText("Mover a álbum").performClick()
 
         thumbnail("alpha-2.jpg").performClick()
         composeRule.onNodeWithContentDescription("Más").performClick()
-        composeRule.onNodeWithText("Editar por lotes").performClick()
+        composeRule.onNodeWithText("Editar varias").performClick()
 
         composeRule.runOnIdle { assertEquals(1, batches) }
     }

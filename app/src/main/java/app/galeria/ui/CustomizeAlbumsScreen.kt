@@ -121,7 +121,7 @@ internal fun CustomizeAlbumsScreen(
                 TextButton(onClick = {
                     restoring = false
                     onRestore()
-                }) { Text(stringResource(R.string.restore)) }
+                }) { Text(stringResource(R.string.reset)) }
             },
             dismissButton = { TextButton(onClick = { restoring = false }) { Text(stringResource(R.string.cancel)) } },
         )

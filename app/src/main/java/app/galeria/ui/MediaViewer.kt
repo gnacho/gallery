@@ -424,7 +424,7 @@ internal fun MediaViewer(
     if (noteVisible) {
         AlertDialog(
             onDismissRequest = { noteVisible = false },
-            title = { Text(stringResource(R.string.note_title)) },
+            title = { Text(stringResource(R.string.note)) },
             text = {
                 OutlinedTextField(
                     value = noteValue,

@@ -107,7 +107,7 @@ class ViewerSourceTest {
     @Test
     fun restoredItemGivesItsPlaceToTheNextInTheTrash() {
         start(Row(1), Row(2), Row(5, trashed = true), Row(6, trashed = true))
-        openAlbum("Eliminados recientemente")
+        openAlbum("Papelera")
         tap(5)
 
         reload(Row(1), Row(2), Row(5), Row(6, trashed = true))
@@ -181,7 +181,7 @@ class ViewerSourceTest {
     @Test
     fun photoEditorReturnsToTheTrashItWasOpenedFrom() {
         start(Row(1), Row(5, trashed = true), Row(6, trashed = true))
-        openAlbum("Eliminados recientemente")
+        openAlbum("Papelera")
         tap(5)
 
         editPhoto()
@@ -358,7 +358,7 @@ class ViewerSourceTest {
         val imported = model.state.externalItems.map { it.id }
         assertShowing(imported[0])
 
-        composeRule.onNodeWithContentDescription("Eliminar").performClick()
+        composeRule.onNodeWithContentDescription("Borrar").performClick()
         answer(Activity.RESULT_CANCELED)
         assertShowing(imported[0])
 
@@ -368,7 +368,7 @@ class ViewerSourceTest {
         assertShowing(imported[0])
 
         composeRule.onNodeWithText("Cerrar").performClick()
-        composeRule.onNodeWithContentDescription("Eliminar").performClick()
+        composeRule.onNodeWithContentDescription("Borrar").performClick()
         answer(Activity.RESULT_OK)
         assertShowing(imported[1])
     }
@@ -379,7 +379,7 @@ class ViewerSourceTest {
 
         assertActions(
             offered = listOf("Compartir", "Editar", "Detalles", "Más"),
-            missing = listOf("Favorito", "Eliminar"),
+            missing = listOf("Favorito", "Borrar"),
         )
         composeRule.onNodeWithContentDescription("Más").performClick()
         assertActions(
@@ -392,7 +392,7 @@ class ViewerSourceTest {
     fun itemOfMediaStoreFromAnotherAppOffersEverything() {
         openFromAnotherApp(uriOf(1))
 
-        assertActions(listOf("Compartir", "Favorito", "Editar", "Eliminar", "Detalles", "Más"), emptyList())
+        assertActions(listOf("Compartir", "Favorito", "Editar", "Borrar", "Detalles", "Más"), emptyList())
         composeRule.onNodeWithContentDescription("Más").performClick()
         assertActions(READING_ACTIONS + listOf("Mover", "Cambiar nombre", "Mover a privado", "Borrar definitivamente"), emptyList())
     }
@@ -402,7 +402,7 @@ class ViewerSourceTest {
         library.rows = listOf(Row(1, video = true), Row(2))
         openFromAnotherApp(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, 1), "video/mp4")
 
-        assertActions(listOf("Favorito", "Recortar", "Eliminar"), emptyList())
+        assertActions(listOf("Favorito", "Recortar", "Borrar"), emptyList())
         composeRule.onNodeWithContentDescription("Más").performClick()
         assertActions(listOf("Mover", "Cambiar nombre", "Mover a privado", "Borrar definitivamente"), emptyList())
     }
@@ -424,11 +424,11 @@ class ViewerSourceTest {
         for (error in listOf(IllegalArgumentException("refused"), SecurityException("refused"))) {
             library.refusal = error
             composeRule.onNodeWithText("Favorito").performClick()
-            assertRefused("No se pudo solicitar acceso de escritura")
-            composeRule.onNodeWithContentDescription("Eliminar").performClick()
-            assertRefused("No se pudo solicitar acceso de escritura")
+            assertRefused("No se pudo pedir permiso")
+            composeRule.onNodeWithContentDescription("Borrar").performClick()
+            assertRefused("No se pudo pedir permiso")
             choose("Borrar definitivamente")
-            assertRefused("No se pudo solicitar acceso de escritura")
+            assertRefused("No se pudo pedir permiso")
         }
         assertShowing(1)
     }
@@ -443,7 +443,7 @@ class ViewerSourceTest {
         composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText("Favoritos").performClick()
 
-        assertRefused("No se pudo solicitar acceso de escritura")
+        assertRefused("No se pudo pedir permiso")
     }
 
     @Test
@@ -451,7 +451,7 @@ class ViewerSourceTest {
         openFromAnotherApp(uriOf(1))
         library.refusal = IllegalArgumentException("refused")
         choose("Borrar definitivamente")
-        assertRefused("No se pudo solicitar acceso de escritura")
+        assertRefused("No se pudo pedir permiso")
 
         library.refusal = null
         composeRule.onNodeWithText("Favorito").performClick()
@@ -692,7 +692,7 @@ class ViewerSourceTest {
     @Test
     fun theTrashOffersNoAlbumActions() {
         start(Row(1), Row(5, trashed = true))
-        openAlbum("Eliminados recientemente")
+        openAlbum("Papelera")
         composeRule.onNodeWithContentDescription("Miniatura de photo-5.jpg").performTouchInput { longClick() }
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Cancelar selección").assertExists()
@@ -870,7 +870,7 @@ class ViewerSourceTest {
     private companion object {
         const val DOCUMENTS = "com.example.documents"
         val READING_ACTIONS = listOf(
-            "Presentación", "Establecer como fondo", "Imprimir", "Guardar como UltraHDR", "Abrir con", "Duplicar", "Añadir nota", "Copiar",
+            "Presentación", "Usar como fondo", "Imprimir", "Guardar como UltraHDR", "Abrir con", "Duplicar", "Añadir nota", "Copiar",
         )
 
         /** The bytes of every item. */

@@ -77,7 +77,7 @@ class ViewerRequestsTest {
         choose("Cambiar nombre")
         composeRule.onNode(hasSetTextAction()).performTextReplacement("beach")
         composeRule.onNodeWithText("Aceptar").performClick()
-        composeRule.onNodeWithText("No se pudo renombrar").assertExists()
+        composeRule.onNodeWithText("No se pudo cambiar el nombre").assertExists()
         composeRule.onNodeWithText("Cerrar").performClick()
 
         library.refusal = null
@@ -99,8 +99,8 @@ class ViewerRequestsTest {
         composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("No se pudo renombrar").assertExists()
-        composeRule.onNodeWithText("Operación confirmada").assertDoesNotExist()
+        composeRule.onNodeWithText("No se pudo cambiar el nombre").assertExists()
+        composeRule.onNodeWithText("Hecho").assertDoesNotExist()
     }
 
     @Test
@@ -171,7 +171,7 @@ class ViewerRequestsTest {
         composeRule.onNodeWithText("Mover a álbum").performClick()
         composeRule.onNode(hasSetTextAction()).performTextReplacement("Playa")
         composeRule.onNodeWithText("Mover").performClick()
-        composeRule.onNodeWithText("No se pudo solicitar acceso de escritura").assertExists()
+        composeRule.onNodeWithText("No se pudo pedir permiso").assertExists()
 
         library.refusal = null
         composeRule.onNodeWithContentDescription("Más").performClick()
@@ -180,7 +180,7 @@ class ViewerRequestsTest {
         composeRule.waitForIdle()
 
         // A move would run in the background, and say so instead.
-        composeRule.onNodeWithText("Operación confirmada").assertExists()
+        composeRule.onNodeWithText("Hecho").assertExists()
         assertEquals(emptyList(), library.moved)
     }
 

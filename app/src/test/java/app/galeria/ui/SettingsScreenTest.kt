@@ -116,8 +116,8 @@ class SettingsScreenTest {
         openSettings()
 
         composeRule.onNodeWithText("Nombre (A-Z)").performScrollTo().performClick()
-        composeRule.onNodeWithContentDescription("Intervalo de presentación").assertExists()
-        composeRule.onNodeWithText("No hay álbumes ocultos.").assertExists()
+        composeRule.onNodeWithContentDescription("Presentación").assertExists()
+        composeRule.onNodeWithText("Ninguno").assertExists()
 
         assertEquals("NAME_ASC", saved().sortOrder.name)
     }

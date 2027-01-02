@@ -234,7 +234,7 @@ internal fun AlbumsScreen(
                     choose { onTogglePin(album.id) },
                 )
                 if (album.name in customAlbumNames) {
-                    AlbumAction(R.string.rename, GalleryIcons.Edit, choose { onRenameAlbum(album.name) })
+                    AlbumAction(R.string.rename_item, GalleryIcons.Edit, choose { onRenameAlbum(album.name) })
                     AlbumAction(R.string.delete_album, GalleryIcons.Delete, choose { onDeleteAlbum(album.name) })
                 }
                 AlbumAction(R.string.hide, GalleryIcons.VisibilityOff, choose { onHideAlbum(album.id) })

@@ -42,7 +42,7 @@ internal fun AnnualReviewScreen(items: List<MediaItem>, onOpen: (MediaItem) -> U
     val review = remember(items, selectedYear) { AnnualReviewGenerator.build(items, selectedYear, zone) }
     Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(GalleryIcons.Back, stringResource(R.string.back_to_memories)) }
+            IconButton(onClick = onClose) { Icon(GalleryIcons.Back, stringResource(R.string.back)) }
             Text(stringResource(R.string.annual_summary), modifier = Modifier.weight(1f))
         }
         if (years.isEmpty()) {

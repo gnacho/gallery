@@ -4,11 +4,11 @@
     <string name="back">Back</string>
     <string name="retry">Retry</string>
     <string name="permission_title">Allow access to your photos</string>
-    <string name="permission_message">Gallery needs access to your images and videos to show your content. You can grant it again from this button.</string>
+    <string name="permission_message">Gallery needs it to show your photos and videos.</string>
     <string name="empty_title">No photos or videos</string>
-    <string name="empty_message">Content available in MediaStore will appear here.</string>
-    <string name="loading">Loading your gallery</string>
-    <string name="media_load_error">Could not read content. Check permissions and try again.</string>
+    <string name="empty_message">They will appear here.</string>
+    <string name="loading">Loading…</string>
+    <string name="media_load_error">Could not read your photos. Check the permissions and try again.</string>
     <string name="undated">No date</string>
     <plurals name="album_items">
         <item quantity="one">%1$d item</item>
@@ -22,21 +22,22 @@
     <string name="memories">Memories</string>
     <string name="create">Create</string>
     <string name="albums">Albums</string>
-    <string name="memories_empty">No memories have been generated on this device.</string>
-    <string name="create_empty">Creation tools will be added with their functional tests.</string>
 
     <!-- Common -->
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
+    <!-- Noun: label of a field -->
     <string name="name">Name</string>
     <string name="more">More</string>
     <string name="close">Close</string>
     <string name="share">Share</string>
+    <!-- Verb: button that opens the editor -->
     <string name="edit">Edit</string>
-    <string name="rename">Rename</string>
     <string name="settings">Settings</string>
+    <!-- State of a photo, read aloud -->
     <string name="item_selected">Selected</string>
+    <!-- Private is the name of the section -->
     <string name="move_to_private">Move to private</string>
     <string name="delete_permanently">Delete permanently</string>
 
@@ -46,26 +47,27 @@
     <string name="picker_select_single">Select an item</string>
     <string name="picker_select_continue">Select to continue</string>
     <string name="picker_confirm">Confirm %1$d</string>
-    <string name="picker_need_access">Access to your photos is needed</string>
     <string name="picker_no_items">No items</string>
 
     <!-- Albums -->
     <string name="album_favorites">Favorites</string>
+    <!-- Name of the section that holds the vault -->
     <string name="album_private">Private</string>
-    <string name="album_trash">Recently deleted</string>
+    <string name="album_trash">Trash</string>
     <string name="album">Album</string>
     <string name="empty_trash">Empty trash</string>
+    <!-- The item is in no album -->
     <string name="unnamed_album">No album</string>
     <string name="no_albums_title">No albums</string>
-    <string name="no_albums_message">Albums are created from your image and video folders.</string>
+    <string name="no_albums_message">They are created from your photo and video folders.</string>
 
     <!-- Map -->
     <string name="map">Map</string>
     <plurals name="located_count">
-        <item quantity="one">%1$d located</item>
-        <item quantity="other">%1$d located</item>
+        <item quantity="one">%1$d with location</item>
+        <item quantity="other">%1$d with location</item>
     </plurals>
-    <string name="no_location_photos">No photos with EXIF coordinates</string>
+    <string name="no_location_photos">No photos with a location</string>
     <plurals name="cluster_near">
         <item quantity="one">%1$d item near %2$.4f, %3$.4f</item>
         <item quantity="other">%1$d items near %2$.4f, %3$.4f</item>
@@ -77,47 +79,48 @@
         <item quantity="one">%1$d face</item>
         <item quantity="other">%1$d faces</item>
     </plurals>
-    <string name="people_help">On-device face detection. Assign a name to create each album.</string>
-    <string name="no_faces">No faces detected in your photos</string>
-    <string name="faces_group">%1$s · %2$d</string>
+    <string name="people_help">Name faces to create albums. They are detected on your phone.</string>
+    <string name="no_faces">No faces found</string>
+    <string name="faces_group" translatable="false">%1$s · %2$d</string>
     <string name="unnamed_faces_count">Unnamed faces · %1$d</string>
-    <string name="name_person">Name person</string>
+    <string name="name_person">Who is this?</string>
+    <!-- Verb: give a name to a person -->
     <string name="name_action">Name</string>
 
     <!-- Settings -->
     <string name="dynamic_color">Dynamic color</string>
-    <string name="dynamic_color_subtitle">Use the system colors instead of the ones of Gallery.</string>
+    <string name="dynamic_color_subtitle">Uses the system colors.</string>
     <string name="show_videos">Show videos in Photos</string>
-    <string name="show_videos_subtitle">Videos stay available in their albums even when hidden here.</string>
-    <string name="sort_order_subtitle">Applies to Photos and to the albums.</string>
+    <string name="show_videos_subtitle">If hidden, they stay in their albums.</string>
+    <string name="sort_order_subtitle">In Photos and in albums.</string>
+    <!-- Keeps icons, stickers and other small images out -->
     <string name="hide_small_images">Smart filter</string>
-    <string name="hide_small_images_subtitle">Keeps out of Photos the images from other apps that are at most %1$d pixels wide and high, such as icons and stickers. They stay in their albums and in Search. Camera photos and screenshots are never left out.</string>
+    <string name="hide_small_images_subtitle">Photos leaves out small images from other apps.</string>
     <string name="rotate_viewer">Always rotate in the viewer</string>
-    <string name="rotate_viewer_subtitle">Open photos and videos turn with the phone even while rotation is locked. When off, the system setting is followed.</string>
-    <string name="autoplay_videos">Play videos automatically</string>
-    <string name="autoplay_videos_subtitle">Videos play as soon as they appear in the viewer.</string>
+    <string name="rotate_viewer_subtitle">Even if the phone has rotation locked.</string>
+    <string name="autoplay_videos">Autoplay videos</string>
     <string name="side_panel">Show in columns</string>
-    <string name="side_panel_subtitle">On wide screens, sections and albums go in a side panel. When off, the bottom bar is used.</string>
-    <string name="memories_subtitle">Finds photos of this day in other years and prepares the annual summary. Turning it off deletes nothing.</string>
+    <string name="side_panel_subtitle">Side panel on wide screens.</string>
+    <string name="memories_subtitle">This day in other years and the year in review.</string>
     <string name="private_entry">Show Private in Albums</string>
-    <string name="private_entry_subtitle">When off, its content stays stored and protected. To get in again, turn it on here.</string>
-    <string name="hidden_albums_subtitle">They do not appear in the gallery. You can show them again from here.</string>
+    <string name="private_entry_subtitle">If off, everything stays stored and protected. Turn it on to get in.</string>
     <string name="about">About %1$s</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_license">License</string>
-    <string name="about_license_name">GNU AGPL 3.0, free software</string>
+    <string name="about_license_name" translatable="false">GNU AGPL 3.0</string>
     <string name="about_source">Source code</string>
     <string name="about_feedback">Feedback</string>
-    <string name="about_feedback_subtitle">Report a problem or suggest an improvement on GitHub.</string>
-    <string name="slideshow_interval">Slideshow interval</string>
+    <string name="about_feedback_subtitle">Problems and ideas, on GitHub</string>
     <plurals name="slideshow_seconds">
-        <item quantity="one">%1$d second per image</item>
-        <item quantity="other">%1$d seconds per image</item>
+        <item quantity="one">%1$d second per photo</item>
+        <item quantity="other">%1$d seconds per photo</item>
     </plurals>
     <string name="hidden_albums">Hidden albums</string>
-    <string name="no_hidden_albums">No hidden albums.</string>
+    <!-- Albums -->
+    <string name="no_hidden_albums">None</string>
     <string name="hidden_album_item">Album %1$d</string>
     <string name="unhide_album">Show album %1$d</string>
+    <!-- Verb or noun: button and title for the sort options -->
     <string name="sort_order">Sort order</string>
     <string name="sort_date_desc">Newest first</string>
     <string name="sort_date_asc">Oldest first</string>
@@ -125,12 +128,11 @@
 
     <!-- Year in review -->
     <string name="annual_summary">Year in review</string>
-    <string name="back_to_memories">Back to Memories</string>
-    <string name="no_dates_title">No dates available</string>
-    <string name="no_dates_message">No dated items to build a year in review.</string>
+    <string name="no_dates_title">No dates</string>
+    <string name="no_dates_message">It needs photos or videos with a date.</string>
     <plurals name="images_count">
-        <item quantity="one">%1$d image</item>
-        <item quantity="other">%1$d images</item>
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
     </plurals>
     <plurals name="videos_count">
         <item quantity="one">%1$d video</item>
@@ -148,33 +150,36 @@
     <!-- Video editor -->
     <string name="close_video_editor">Close video editor</string>
     <string name="trim_video">Trim video</string>
-    <string name="video_duration_unknown">Could not determine video duration</string>
+    <string name="video_duration_unknown">Could not read the duration</string>
     <string name="video_trim_range">Start %1$s   End %2$s   Duration %3$s</string>
-    <string name="save_trim_copy">Save trim as copy</string>
+    <string name="save_trim_copy">Save copy</string>
     <string name="exporting">Exporting…</string>
-    <string name="trim_save_error">Could not save the trim: %1$s</string>
-    <string name="trim_error">Could not trim: %1$s</string>
-    <string name="trim_start_error">Could not start the trim: %1$s</string>
+    <string name="trim_error">Could not trim the video. Try again</string>
 
     <!-- Viewer -->
     <string name="end_compare">End comparison</string>
     <string name="details">Details</string>
+    <!-- Button that marks one photo as a favorite -->
     <string name="favorite">Favorite</string>
     <string name="remove_favorite">Remove from favorites</string>
+    <!-- Verb: shorten a video -->
     <string name="trim">Trim</string>
+    <!-- Bring back from the trash or the vault -->
     <string name="restore">Restore</string>
     <string name="stop_slideshow">Stop slideshow</string>
+    <!-- Noun -->
     <string name="slideshow">Slideshow</string>
     <string name="compare_next">Compare with next</string>
     <string name="set_wallpaper">Set as wallpaper</string>
-    <string name="wallpaper_failed">Could not open the wallpaper picker</string>
+    <string name="wallpaper_failed">Could not set the wallpaper</string>
+    <!-- Verb -->
     <string name="print">Print</string>
-    <string name="print_failed">Could not start printing</string>
+    <string name="print_failed">Could not print</string>
     <string name="open_with">Open with</string>
-    <string name="no_compatible_app">No compatible app</string>
+    <string name="no_compatible_app">No app can open it</string>
+    <!-- Verb: make a copy of the photo -->
     <string name="duplicate">Duplicate</string>
     <string name="edit_note">Edit note</string>
-    <string name="note_title">Photo note</string>
     <string name="searchable_text">Searchable text</string>
     <string name="speed_x">Speed %1$sx</string>
     <string name="type">Format</string>
@@ -182,39 +187,40 @@
     <string name="dimensions">Resolution</string>
     <string name="duration">Duration</string>
     <string name="file_location">Path</string>
-    <string name="trash_retention">Trash retention</string>
-    <string name="expired_mediastore">Expired per MediaStore</string>
+    <!-- Label, followed by days_remaining or expired_mediastore -->
+    <string name="trash_retention">In the trash</string>
+    <!-- The time in the trash is over -->
+    <string name="expired_mediastore">Expired</string>
     <plurals name="days_remaining">
-        <item quantity="one">%1$d day remaining</item>
-        <item quantity="other">%1$d days remaining</item>
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
     </plurals>
     <string name="coordinates">Coordinates</string>
-    <string name="histogram">Luminance histogram</string>
+    <string name="histogram">Histogram</string>
 
     <!-- Private vault -->
-    <string name="vault_unlock_title">Unlock private vault</string>
-    <string name="vault_unlock_subtitle">Confirm your identity to view the content</string>
+    <string name="vault_unlock_title">Unlock vault</string>
+    <string name="vault_unlock_subtitle">Confirm your identity</string>
     <string name="vault_exit">Leave vault</string>
     <string name="vault_empty_title">The vault is empty</string>
-    <string name="vault_empty_message">Move items here from the selection or the viewer.</string>
+    <string name="vault_empty_message">Move photos and videos here from the viewer.</string>
     <string name="vault_private_video">Private video</string>
     <string name="vault_delete_confirm">The only encrypted copy of %1$s will be deleted.</string>
     <string name="vault_delete_unreadable_confirm">The only encrypted copy of this item will be deleted.</string>
     <string name="vault_item_restored">Item restored</string>
-    <string name="vault_restore_failed">Could not complete the restore. The item is still in the vault, and there may also be a copy in the gallery.</string>
-    <string name="vault_delete">Delete</string>
-    <string name="vault_item_deleted">Private item deleted</string>
+    <string name="vault_restore_failed">Could not restore. The item is still in the vault, and there may also be a copy in the gallery.</string>
+    <string name="vault_item_deleted">Deleted from the vault</string>
     <string name="vault_open_failed">The vault cannot be opened right now. Nothing was deleted.</string>
     <string name="vault_item_damaged">The file is damaged and cannot be opened</string>
     <string name="vault_item_unreadable">Cannot be opened right now. Try again later</string>
     <string name="vault_item_unsupported">This format cannot be displayed</string>
-    <string name="vault_importing">Moving to the private vault (%1$d of %2$d)…</string>
+    <string name="vault_importing">Moving to the vault (%1$d of %2$d)…</string>
     <string name="vault_restoring">Restoring…</string>
     <string name="vault_deleting">Deleting…</string>
-    <string name="vault_busy">Wait for the vault operation to finish</string>
-    <string name="vault_delete_failed">Could not delete. The item is still in the vault</string>
-    <string name="vault_restored_kept">Restored to the gallery, but could not be removed from the vault</string>
-    <string name="vault_location_warning">The app is not allowed to read locations. If you move these items to the vault, they will lose their location data for good.</string>
+    <string name="vault_busy">The vault is busy. Wait for it to finish</string>
+    <string name="vault_delete_failed">Could not delete. It is still in the vault</string>
+    <string name="vault_restored_kept">Restored, but could not be removed from the vault</string>
+    <string name="vault_location_warning">The app is not allowed to read locations. If you move these items to the vault, they will lose their location for good.</string>
 
     <!-- Timeline / search -->
     <string name="search">Search</string>
@@ -225,29 +231,30 @@
     <string name="recent_searches">Recent searches</string>
     <string name="cancel_selection">Cancel selection</string>
     <string name="select_all">Select all</string>
+    <!-- Action: add the selection to favorites -->
     <string name="favorites">Favorites</string>
     <string name="move_to_trash">Move to trash</string>
     <string name="create_album">Create album</string>
     <string name="move_to_album">Move to album</string>
     <string name="copy_to_album">Copy to album</string>
     <string name="no_results_title">No results</string>
-    <string name="no_results_message">Try another name, album, type or date.</string>
+    <string name="no_results_message">Try another search.</string>
 
     <!-- Memories and create -->
     <string name="memory_of_year">Memory from %1$d</string>
     <string name="no_memories_title">No memories yet</string>
-    <string name="no_memories_message">Photos and videos from this same day in previous years will appear here.</string>
+    <string name="no_memories_message">Photos and videos of this day in other years.</string>
     <string name="on_this_day">On this day</string>
     <string name="play_memory">Play memory</string>
     <string name="close_slideshow">Close slideshow</string>
     <string name="create_help">Choose what to create and then its photos or videos. Creations are saved as new copies.</string>
-    <string name="create_help_selected">The selected items will be used. If they do not fit what you choose, you can pick others.</string>
+    <string name="create_help_selected">Your selection will be used. If it does not fit, you can pick again.</string>
     <string name="batch_edit">Batch edit</string>
     <string name="batch_position">%1$d of %2$d</string>
     <string name="previous_photo">Previous photo</string>
     <string name="next_photo">Next photo</string>
     <string name="batch_running">Saving copies</string>
-    <string name="batch_finished">Batch edit</string>
+    <string name="batch_finished">Finished</string>
     <string name="cancelling">Cancelling…</string>
     <plurals name="batch_saved">
         <item quantity="one">%1$d copy saved to Pictures/Galeria</item>
@@ -266,64 +273,73 @@
     <string name="template_classic">Classic</string>
     <string name="template_night">Night</string>
     <string name="template_wide">Wide</string>
+    <!-- Strip of photos, like the ones of a photo booth -->
     <string name="template_strip">Strip</string>
     <string name="template_date">Date</string>
     <string name="template_remove_text">Remove text</string>
     <string name="instant_saved">Instant photo saved to Pictures/Galeria</string>
-    <string name="instant_error">Could not save the instant photo: %1$s</string>
+    <string name="instant_error">Could not save the instant photo. Try again</string>
     <string name="collage">Collage</string>
     <string name="saving">Saving…</string>
     <string name="collage_saved">Collage saved to Pictures/Galeria</string>
-    <string name="collage_error">Could not create the collage: %1$s</string>
-    <string name="edit_image">Edit image</string>
-    <string name="image_to_video">Image to video</string>
+    <string name="collage_error">Could not create the collage. Try again</string>
+    <string name="edit_image">Edit photo</string>
+    <string name="image_to_video">Photos to video</string>
     <string name="video_saved">Video saved to Movies/Galeria</string>
-    <string name="video_export_error">Could not export the video: %1$s</string>
-    <string name="instant_slideshow">Instant slideshow</string>
+    <string name="video_export_error">Could not create the video. Try again</string>
+    <string name="instant_slideshow">Slideshow</string>
 
     <!-- Image editor -->
     <string name="close_editor">Close editor</string>
     <string name="reset">Reset</string>
     <string name="edit_preview">Edited preview</string>
-    <string name="mosaic_hint">Drag a rectangle to pixelate</string>
+    <string name="mosaic_hint">Drag to pixelate</string>
     <string name="brightness">Brightness</string>
     <string name="contrast">Contrast</string>
     <string name="saturation">Saturation</string>
     <string name="warmth">Warmth</string>
     <string name="filter_original">Original</string>
+    <!-- Short for monochrome -->
     <string name="filter_mono">Mono</string>
     <string name="filter_sepia">Sepia</string>
     <string name="filter_vivid">Vivid</string>
     <string name="filter_intensity">Filter intensity</string>
     <string name="rotate">Rotate</string>
+    <!-- Verb: cut the edges of a photo -->
     <string name="crop">Crop</string>
     <string name="text_tool">Text</string>
     <string name="draw_tool">Draw</string>
     <string name="mosaic_tool">Mosaic</string>
+    <!-- Decorative frame around the photo -->
     <string name="border">Frame</string>
+    <!-- Short label of the watermark tool -->
     <string name="watermark">Watermark</string>
     <string name="lunar_night">Lunar night</string>
     <string name="add_text">Add text</string>
-    <string name="text_on_image">Text on image</string>
+    <string name="text_on_image">Text on the photo</string>
     <string name="add">Add</string>
     <string name="watermark_dialog">Watermark</string>
     <string name="watermark_text_label">Watermark text</string>
     <string name="apply">Apply</string>
     <string name="adjust">Adjust</string>
     <string name="filters">Filters</string>
+    <!-- Short for automatic adjustment -->
     <string name="auto">Auto</string>
+    <!-- Bright areas of the photo -->
     <string name="highlights">Highlights</string>
     <string name="shadows">Shadows</string>
+    <!-- From green to magenta -->
     <string name="tint">Tint</string>
     <string name="sharpness">Sharpness</string>
     <string name="black_and_white">Black and white</string>
     <string name="reset_value">Reset %1$s</string>
     <string name="straighten">Straighten</string>
-    <string name="degrees_value">%1$.1f°</string>
+    <string name="degrees_value" translatable="false">%1$.1f°</string>
     <string name="flip_horizontal">Mirror horizontally</string>
     <string name="flip_vertical">Mirror vertically</string>
+    <!-- Free proportions, not free of charge -->
     <string name="crop_free">Free</string>
-    <string name="crop_ratio">%1$d:%2$d</string>
+    <string name="crop_ratio" translatable="false">%1$d:%2$d</string>
     <string name="crop_top_left">Top left corner</string>
     <string name="crop_top">Top edge</string>
     <string name="crop_top_right">Top right corner</string>
@@ -332,8 +348,8 @@
     <string name="crop_bottom">Bottom edge</string>
     <string name="crop_bottom_left">Bottom left corner</string>
     <string name="crop_left">Left edge</string>
-    <string name="crop_grow">Enlarge the crop</string>
-    <string name="crop_shrink">Shrink the crop</string>
+    <string name="crop_grow">Enlarge crop</string>
+    <string name="crop_shrink">Shrink crop</string>
     <string name="border_none">No frame</string>
     <string name="undo">Undo</string>
     <string name="redo">Redo</string>
@@ -343,24 +359,30 @@
     <string name="edit_text">Edit text</string>
     <string name="text_select_hint">Tap a text to move or change it</string>
     <string name="color">Color</string>
+    <!-- Noun: angle of a text or sticker -->
     <string name="turn">Turn</string>
     <string name="thickness">Thickness</string>
+    <!-- How strong the blur is -->
     <string name="intensity">Strength</string>
     <string name="shapes">Shapes</string>
+    <!-- Tool that deletes strokes -->
     <string name="eraser">Eraser</string>
     <string name="shape_freehand">Freehand</string>
     <string name="shape_line">Line</string>
     <string name="shape_arrow">Arrow</string>
     <string name="shape_rectangle">Rectangle</string>
     <string name="shape_circle">Circle</string>
+    <!-- Kinds of frame, down to frame_instant -->
     <string name="frame_solid">Solid</string>
     <string name="frame_rounded">Rounded</string>
     <string name="frame_line">Line</string>
     <string name="frame_double">Double</string>
     <string name="frame_instant">Instant</string>
+    <!-- Kinds of blur, down to blur_linear -->
     <string name="blur_none">None</string>
     <string name="blur_circular">Circular</string>
     <string name="blur_linear">Linear</string>
+    <!-- Area that stays in focus -->
     <string name="blur_sharp_area">Sharp area</string>
     <string name="nudge_left">Move left</string>
     <string name="nudge_right">Move right</string>
@@ -382,17 +404,17 @@
     <string name="discard">Discard</string>
 
     <!-- Album dialogs (GalleryApp) -->
-    <string name="destination_album_name">Destination album name</string>
-    <string name="invalid_album_name">The album name is not valid</string>
+    <string name="invalid_album_name">Invalid album name</string>
+    <!-- Verb -->
     <string name="move">Move</string>
+    <!-- Verb -->
     <string name="copy">Copy</string>
     <string name="new_album">New album</string>
-    <string name="rename_album_dialog">Rename album</string>
     <string name="album_name_label">Album name</string>
     <string name="album_updated">Album updated</string>
     <string name="delete_album">Delete album</string>
-    <string name="delete_album_confirm">The %1$s grouping will be removed. No photo or video will be deleted.</string>
-    <string name="album_deleted">Album deleted. Items remain in their folders</string>
+    <string name="delete_album_confirm">The album %1$s will be deleted. Its photos and videos will not.</string>
+    <string name="album_deleted">Album deleted. Its items stay in their folders</string>
 
     <!-- Operation messages (GalleryApp) -->
     <string name="rename_failed">Could not rename</string>
@@ -400,24 +422,25 @@
         <item quantity="one">%1$d item moved to %2$s</item>
         <item quantity="other">%1$d items moved to %2$s</item>
     </plurals>
-    <string name="move_failed">Could not move the items</string>
-    <string name="operation_confirmed">Operation confirmed</string>
-    <string name="moved_to_private">Moved to private vault</string>
-    <string name="operation_cancelled_no_move">Operation cancelled. No item was moved</string>
-    <string name="operation_cancelled">Operation cancelled</string>
+    <string name="move_failed">Could not move</string>
+    <string name="operation_confirmed">Done</string>
+    <string name="moved_to_private">Moved to the vault</string>
+    <string name="operation_cancelled_no_move">Cancelled. Nothing was moved</string>
+    <string name="operation_cancelled">Cancelled</string>
     <string name="copy_created">Copy created</string>
     <string name="duplicate_failed">Could not duplicate</string>
     <string name="save_failed">Could not save the copy</string>
-    <string name="write_access_failed">Could not request write access</string>
+    <string name="write_access_failed">Could not ask for permission</string>
     <string name="copied_to_album">Copied to %1$s</string>
-    <string name="copy_failed">Could not copy the items</string>
-    <string name="import_vault_failed">Could not import to the private vault</string>
-    <string name="delete_originals_failed">Could not request deletion of the originals</string>
-    <string name="vault_lock_required">Set up a screen lock to use the private vault</string>
-    <string name="auth_open_failed">Could not open device authentication</string>
-    <string name="vault_unlock_failed">Could not unlock the private vault: %1$s</string>
+    <string name="copy_failed">Could not copy</string>
+    <string name="import_vault_failed">Could not move to the vault</string>
+    <string name="delete_originals_failed">Could not ask for permission to delete the originals</string>
+    <string name="vault_lock_required">Set up a screen lock to use the vault</string>
+    <string name="auth_open_failed">Could not confirm your identity. Try again</string>
+    <!-- %1$s is the reason, a sentence already translated by the system -->
+    <string name="vault_unlock_failed">Vault not unlocked: %1$s</string>
     <string name="trim_saved">Trim saved to Movies/Galeria</string>
-    <string name="edit_copy_saved">Edited copy saved</string>
+    <string name="edit_copy_saved">Copy saved</string>
     <string name="note_deleted">Note deleted</string>
     <string name="note_saved">Note saved</string>
 
@@ -428,15 +451,15 @@
 
     <!-- MainActivity -->
     <string name="import_shared_failed">Could not import the shared items</string>
-    <string name="open_shared_failed">The item is no longer available or cannot be opened</string>
+    <string name="open_shared_failed">Not available or cannot be opened</string>
 
     <!-- Widget -->
-    <string name="widget_no_photos">No photos available</string>
-    <string name="widget_grant_access">Open Gallery to grant access to your photos</string>
+    <string name="widget_no_photos">No photos</string>
+    <string name="widget_grant_access">Open Gallery to allow access</string>
 
     <!-- EXIF details -->
     <string name="exif_date_original">Original date</string>
-    <string name="exif_iso">ISO</string>
+    <string name="exif_iso" translatable="false">ISO</string>
     <string name="exif_exposure">Exposure</string>
     <string name="exif_aperture">Aperture</string>
     <string name="exif_focal_length">Focal length</string>
@@ -444,45 +467,48 @@
     <string name="exif_flash">Flash</string>
     <string name="exif_software">Software</string>
     <string name="vault_setup_title">Protect the vault</string>
-    <string name="vault_setup_message">From now on, the vault will ask for your fingerprint or screen lock every time you open it. Face unlock will only work if your phone rates it as secure.</string>
-    <string name="vault_setup_code">Next you will see a recovery code. If you remove the screen lock, the phone loses the key to the vault, and that code will be the only way back in.</string>
+    <string name="vault_setup_message">The vault will ask for your fingerprint or screen lock every time you open it. Face unlock only works if your phone rates it as secure.</string>
+    <string name="vault_setup_code">If you remove the screen lock, the phone loses the key to the vault, and only the recovery code you will see now can open it.</string>
     <string name="vault_setup_uninstall">If you uninstall the app or clear its data, the vault is deleted with everything in it. The code cannot bring it back.</string>
-    <string name="vault_setup_upgrade">What you already have in the vault will be encrypted again when you open it. It can take a while. If it is interrupted, it will go on the next time.</string>
+    <string name="vault_setup_upgrade">What is already in the vault will be encrypted again when you open it. It can take a while. If interrupted, it goes on the next time.</string>
     <string name="vault_setup_accept">Create code</string>
     <string name="vault_setup_failed">Could not create the key to the vault. Nothing has changed</string>
-    <string name="vault_start_over_warning">The current vault will stay locked. Its files are not deleted, but this app will no longer be able to open the ones already protected with the key of the vault, not even with the code. If you have the code, cancel and recover the vault.</string>
-    <string name="vault_start_over_no_keys">The current vault will stay locked. Its files are not deleted, but without the key file nothing can open the ones already protected with the key of the vault, not even the code.</string>
+    <string name="vault_start_over_warning">The current vault will stay locked. Its files are not deleted, but this app will no longer open the ones protected with the vault key, not even with the code. If you have the code, cancel and recover the vault.</string>
+    <string name="vault_start_over_no_keys">The current vault will stay locked. Its files are not deleted, but without the key file nothing can open the ones protected with the vault key, not even the code.</string>
     <string name="vault_code_title">Recovery code</string>
     <string name="vault_code_new_title">New recovery code</string>
     <string name="vault_code_message">Write it down and keep it outside this phone. It will not be shown again.</string>
-    <string name="vault_code_pending">It does not work yet. It will once you confirm that you have saved it and open the vault. If you cancel, it is discarded.</string>
-    <string name="vault_code_replace_pending">It does not work yet. It will once you confirm that you have saved it, and the old one will stop working. If you cancel, it is discarded and the old one still works.</string>
+    <string name="vault_code_pending">It does not work yet. It will once you confirm that you saved it and open the vault. If you cancel, it is discarded.</string>
+    <string name="vault_code_replace_pending">It does not work yet. It will once you confirm that you saved it, and the old one will stop working. If you cancel, it is discarded and the old one still works.</string>
     <string name="vault_code_saved">I have saved it</string>
-    <string name="vault_code_replace">Change the recovery code</string>
+    <string name="vault_code_replace">Change recovery code</string>
     <string name="vault_code_replaced">Code changed. The old one no longer works</string>
     <string name="vault_code_replace_failed">The code has not changed. Try again</string>
-    <string name="vault_code_vault_replaced">The code has not changed because the vault is not the same any more. Open it and try again</string>
-    <string name="vault_code_unsure">There is no way to tell if the change was saved. Keep this code, and also the old one if you had one, and try again</string>
-    <string name="vault_code_typo">This is not a recovery code. Check for something missing or mistyped</string>
+    <string name="vault_code_vault_replaced">The code has not changed: the vault is not the same any more. Open it and try again</string>
+    <string name="vault_code_unsure">It is unclear if the change was saved. Keep this code, and also the old one if you had one, and try again</string>
+    <string name="vault_code_typo">Not a recovery code. Check for missing or wrong characters</string>
     <string name="vault_code_wrong">This code does not open this vault</string>
+    <!-- Verb: open the vault with the recovery code -->
     <string name="vault_recover">Recover</string>
-    <string name="vault_recover_failed">Could not recover it right now. Nothing has changed, try again</string>
+    <string name="vault_recover_failed">Could not recover it. Nothing has changed, try again</string>
     <string name="vault_lost_title">This phone can no longer open the vault</string>
-    <string name="vault_lost_message">The key is gone, almost always because the screen lock was removed. Nothing was deleted. Enter the recovery code to open it again.</string>
-    <string name="vault_lost_no_keys">The key file is missing or damaged, and without it not even the recovery code works. Nothing was deleted.</string>
+    <string name="vault_lost_message">The key is gone, almost always because the screen lock was removed. Nothing was deleted. Enter the recovery code to open it.</string>
+    <string name="vault_lost_no_keys">The key file is missing or damaged. Without it, not even the recovery code works. Nothing was deleted.</string>
     <string name="vault_lost_start_new">Start a new vault</string>
     <string name="vault_prompt_expired">The request expired. Confirm your identity again</string>
-    <string name="vault_import_lost">This phone can no longer open the vault, so nothing was moved. Open the vault to recover it</string>
+    <string name="vault_import_lost">Nothing was moved: this phone can no longer open the vault. Go to Private to recover it</string>
     <string name="vault_migrating">Encrypting again (%1$d of %2$d)…</string>
-    <string name="vault_migration_paused">Could not encrypt everything again. It will go on the next time you open the vault</string>
-    <string name="vault_migration_kept">Some old items could not be read. They are kept as they were</string>
-    <string name="vault_migration_no_key">Some old items can no longer be opened because their key is gone. Nothing was deleted</string>
+    <string name="vault_migration_paused">Could not encrypt everything again. It goes on the next time you open the vault</string>
+    <string name="vault_migration_kept">Some old items could not be read. They stay as they were</string>
+    <string name="vault_migration_no_key">Some old items can no longer be opened: their key is gone. Nothing was deleted</string>
     <string name="vault_item_no_key">It can no longer be opened: its key is gone</string>
-    <string name="vault_item_earlier_vault">This is from an earlier vault. This app can no longer open it</string>
+    <string name="vault_item_earlier_vault">From an earlier vault. This app can no longer open it</string>
+    <!-- Verb: keep an album at the top -->
     <string name="pin_album">Pin</string>
     <string name="unpin_album">Unpin</string>
     <string name="hide">Hide</string>
     <string name="album_actions">Actions for %1$s</string>
+    <!-- Other albums -->
     <string name="albums_other">Others</string>
     <string name="compare">Compare</string>
     <string name="enlarge">Enlarge %1$s</string>
@@ -492,60 +518,72 @@
     </plurals>
     <string name="accept">OK</string>
     <string name="add_note">Add note</string>
+    <!-- Model of the camera -->
     <string name="camera">Camera</string>
     <string name="close_details">Close details</string>
     <string name="date">Date</string>
     <string name="note">Note</string>
     <string name="rename_item">Rename</string>
-    <string name="invalid_name">Invalid name. It cannot start with a dot or contain / \\ : * ? \" &lt; &gt; |</string>
-    <string name="customize_albums">Customize and reorder</string>
+    <!-- Error under the field for the name of a file -->
+    <string name="invalid_name">It cannot start with a dot or contain / \\ : * ? \" &lt; &gt; |</string>
+    <string name="customize_albums">Customize albums</string>
+    <!-- Tab: pinned albums -->
     <string name="customize_pinned">Pinned</string>
-    <string name="customize_display">Album display</string>
+    <!-- Tab: which albums are visible -->
+    <string name="customize_display">Visible</string>
     <string name="customize_pinned_help">Touch and hold an album to move it.</string>
-    <string name="customize_no_pins">With none pinned, all albums are shown. Add the ones you want to see first.</string>
-    <string name="customize_display_help">Albums that are off are not shown in the gallery. Their photos and videos stay on the phone.</string>
-    <string name="restore_defaults">Restore defaults</string>
+    <string name="customize_no_pins">Add the albums you want to see first.</string>
+    <string name="customize_display_help">Albums that are off are hidden, but stay on the phone.</string>
+    <string name="restore_defaults">Reset pins</string>
     <string name="restore_pins_confirm">All pins and their order will be removed. Hidden albums do not change.</string>
     <string name="pin_album_named">Pin %1$s</string>
     <string name="unpin_album_named">Unpin %1$s</string>
+    <!-- Move an album one place -->
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="view_all">View all</string>
     <string name="places">Places</string>
     <string name="creations">Creations</string>
-    <string name="place_coordinates">%1$.1f° · %2$.1f°</string>
+    <string name="place_coordinates" translatable="false">%1$.1f° · %2$.1f°</string>
     <string name="grid_huge">Extra large grid</string>
     <string name="grid_large">Large grid</string>
     <string name="grid_medium">Medium grid</string>
     <string name="grid_small">Small grid</string>
     <string name="motion_photos">Motion photos</string>
     <string name="motion_photo_play">Motion photo</string>
-    <string name="motion_photo_stop">Show the photo</string>
-    <string name="motion_photo_failed">The video of this photo could not be played</string>
+    <!-- Button: stop the video and show the photo -->
+    <string name="motion_photo_stop">Show photo</string>
+    <string name="motion_photo_failed">Could not play the video</string>
     <string name="cleanup">Free up space</string>
-    <string name="cleanup_help">Looks for files that you may not need. Nothing is deleted until you choose what and the system asks you to confirm. What you delete goes to the trash. Hidden albums and the private vault are left out.</string>
+    <string name="cleanup_help">You choose what to delete and the system asks you to confirm. It goes to the trash. Hidden albums and the vault are left out.</string>
+    <!-- Verb: look for files to delete -->
     <string name="cleanup_search">Search</string>
     <string name="cleanup_search_again">Search again</string>
     <string name="cleanup_searching">Comparing files: %1$d%%</string>
     <string name="cleanup_nothing">Nothing to clean up</string>
-    <string name="cleanup_needs_location">Comparing files needs access to the location of your photos</string>
+    <string name="cleanup_needs_location">Needs access to the location of your photos</string>
     <string name="cleanup_duplicates">Duplicates</string>
-    <string name="cleanup_duplicates_help">The same file more than once. One copy always stays. Touch and hold to view.</string>
+    <string name="cleanup_duplicates_help">One copy always stays. Touch and hold to view.</string>
     <string name="cleanup_large">Large files</string>
-    <string name="cleanup_large_help">50 MB or more, the largest first. Touch and hold to view.</string>
+    <string name="cleanup_large_help">50 MB or more. Touch and hold to view.</string>
     <string name="cleanup_screenshots">Old screenshots</string>
-    <string name="cleanup_screenshots_help">More than 30 days old, the oldest first. Favorites are left out. Touch and hold to view.</string>
+    <string name="cleanup_screenshots_help">Over 30 days old, except favorites. Touch and hold to view.</string>
     <string name="cleanup_select_none">Clear selection</string>
+    <!-- Verb: open the photo -->
     <string name="cleanup_view">View</string>
+    <!-- This copy is not deleted -->
     <string name="cleanup_kept">Stays</string>
+    <!-- %2$s is a size, such as 12 MB -->
     <plurals name="cleanup_files">
         <item quantity="one">%1$d file, %2$s</item>
         <item quantity="other">%1$d files, %2$s</item>
     </plurals>
+    <!-- %2$s is the size of each copy -->
     <plurals name="cleanup_copies">
         <item quantity="one">%1$d copy of %2$s</item>
         <item quantity="other">%1$d copies of %2$s each</item>
     </plurals>
+    <!-- %2$s is the total size -->
     <plurals name="cleanup_marked">
         <item quantity="one">%1$d selected, %2$s</item>
         <item quantity="other">%1$d selected, %2$s</item>

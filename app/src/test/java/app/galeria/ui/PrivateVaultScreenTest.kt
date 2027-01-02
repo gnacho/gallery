@@ -181,7 +181,7 @@ class PrivateVaultScreenTest {
 
         answer(request, Activity.RESULT_OK)
 
-        waitForText("Movido al cofre privado")
+        waitForText("Movido al cofre")
         assertEquals(1, files().size)
         assertEquals(1, viewerCloses)
         assertAccepts(model)
@@ -193,7 +193,7 @@ class PrivateVaultScreenTest {
 
         answer(requests.single(), Activity.RESULT_CANCELED)
 
-        waitForText("Operación cancelada. No se movió ningún elemento")
+        waitForText("Cancelado. No se ha movido nada")
         assertTrue(files().isEmpty())
         assertEquals(0, viewerCloses)
         assertAccepts(model)
@@ -204,7 +204,7 @@ class PrivateVaultScreenTest {
         launchError = IllegalStateException("cannot launch")
         val model = moveFromTheViewer()
 
-        waitForText("No se pudo solicitar el borrado de los originales")
+        waitForText("No se pudo pedir permiso para borrar los originales")
 
         assertEquals(1, requests.size)
         assertTrue(files().isEmpty())
@@ -217,8 +217,8 @@ class PrivateVaultScreenTest {
         val vaultRequest = requests.single()
 
         for ((result, text) in listOf(
-            Activity.RESULT_CANCELED to "Operación cancelada",
-            Activity.RESULT_OK to "Operación confirmada",
+            Activity.RESULT_CANCELED to "Cancelado",
+            Activity.RESULT_OK to "Hecho",
         )) {
             val launched = requests.size
             composeRule.onNodeWithText("Favorito").performClick()
@@ -230,13 +230,13 @@ class PrivateVaultScreenTest {
             assertEquals(1, files().size)
             // Still waiting for its own answer.
             composeRule.runOnUiThread { model.import(listOf(blocked("c.jpg"))) }
-            waitForText("Espera a que termine la operación del cofre")
+            waitForText("El cofre está ocupado. Espera a que termine")
             // The message covers the buttons of the viewer.
             composeRule.onNodeWithText("Cerrar").performClick()
         }
 
         answer(vaultRequest, Activity.RESULT_OK)
-        waitForText("Movido al cofre privado")
+        waitForText("Movido al cofre")
         assertEquals(1, files().size)
     }
 
@@ -349,7 +349,7 @@ class PrivateVaultScreenTest {
 
         composeRule.onNodeWithText("Restaurar").assertIsNotEnabled()
         composeRule.onNodeWithText("Borrar").assertIsNotEnabled()
-        composeRule.onNodeWithText("Moviendo al cofre privado (1 de 1)…").assertExists()
+        composeRule.onNodeWithText("Moviendo al cofre (1 de 1)…").assertExists()
     }
 
     @Test
@@ -478,7 +478,7 @@ class PrivateVaultScreenTest {
     private companion object {
         const val EarlierVault = "Es de un cofre anterior. Esta app ya no puede abrirlo"
         const val Warning = "La app no tiene permiso para leer la ubicación. " +
-            "Si mueves estos elementos al cofre, perderán sus datos de ubicación para siempre."
+            "Si mueves estos elementos al cofre, la perderán para siempre."
     }
 }
 
