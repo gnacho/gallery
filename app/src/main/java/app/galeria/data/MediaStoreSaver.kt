@@ -10,11 +10,15 @@ import java.io.File
 import java.io.OutputStream
 
 object MediaStoreSaver {
-    /** [writeExif] receives the finished JPEG. If it fails, the image is saved without metadata. */
+    /**
+     * [writeExif] receives the finished JPEG. If it fails, the image is saved without metadata.
+     * The file gets the date of [datedAs], the photo it was made from.
+     */
     fun saveBitmap(
         resolver: ContentResolver,
         bitmap: Bitmap,
         displayName: String,
+        datedAs: MediaItem? = null,
         writeExif: ((File) -> Unit)? = null,
     ): Uri {
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -29,6 +33,7 @@ object MediaStoreSaver {
             requireNotNull(resolver.openOutputStream(uri, "w")).use { output ->
                 if (writeExif == null) compress(bitmap, output) else writeWithExif(bitmap, output, writeExif)
             }
+            datedAs?.let { MediaStoreOperations.keepDate(resolver, uri, it) }
             val published = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
             resolver.update(uri, published, null, null)
             return uri

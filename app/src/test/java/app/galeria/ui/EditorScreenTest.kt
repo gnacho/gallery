@@ -1,10 +1,18 @@
 package app.galeria.ui
 
 import android.widget.Magnifier
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -14,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import app.galeria.data.CropSpec
 import app.galeria.data.ImageEditState
 import app.galeria.data.ImageFilter
 import app.galeria.data.MediaItem
@@ -23,6 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +69,7 @@ class EditorScreenTest {
     private var failure: IOException? = null
     private var blocked: MediaItem? = null
     private var saved = 0
+    private var closed = 0
     private val savedInBackground = mutableListOf<Throwable?>()
 
     @After
@@ -87,7 +98,7 @@ class EditorScreenTest {
         saveWhileTheItemChanges()
 
         composeRule.onNodeWithText("disk full").assertDoesNotExist()
-        composeRule.onNodeWithText("Guardar copia").assertIsEnabled()
+        composeRule.onNodeWithText("Guardar").assertIsEnabled()
         assertEquals(0, saved)
         save()
         assertEquals(ImageFilter.MONO, saves.last().second.filter)
@@ -115,11 +126,12 @@ class EditorScreenTest {
         show()
         click("Dibujar")
         val preview = composeRule.onNodeWithContentDescription("Vista previa editada")
+        // The preview with the first stroke is still on its way when the second one starts.
         preview.performTouchInput {
+            swipe(percentOffset(0.3f, 0.7f), percentOffset(0.7f, 0.7f))
             down(percentOffset(0.3f, 0.3f))
             moveTo(percentOffset(0.5f, 0.5f))
         }
-        click("Monocromo")
         settle()
         preview.performTouchInput {
             moveTo(percentOffset(0.7f, 0.7f))
@@ -128,7 +140,7 @@ class EditorScreenTest {
         composeRule.waitForIdle()
         save()
 
-        assertEquals(1, saves.single().second.drawings.size)
+        assertEquals(2, saves.single().second.drawings.size)
     }
 
     @Test
@@ -151,7 +163,7 @@ class EditorScreenTest {
     fun aSaveFailingWithoutAMessageIsShownInTheEditor() {
         failure = IOException()
         show()
-        click("Guardar copia")
+        click("Guardar")
 
         waitUntil("the message") {
             composeRule.waitForIdle()
@@ -159,13 +171,114 @@ class EditorScreenTest {
         }
     }
 
+    @Test
+    fun leavingAsksOnlyWhenThereAreChanges() {
+        show()
+        composeRule.onNodeWithContentDescription("Cerrar editor").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, closed)
+
+        click("Filtros")
+        click("Sepia")
+        composeRule.onNodeWithContentDescription("Cerrar editor").performClick()
+        composeRule.onNodeWithText("¿Descartar cambios?").assertExists()
+        click("Cancelar")
+        assertEquals(1, closed)
+
+        composeRule.onNodeWithContentDescription("Cerrar editor").performClick()
+        click("Descartar")
+        assertEquals(2, closed)
+    }
+
+    @Test
+    fun theEditTheToolAndTheDialogSurviveARecreation() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Editor() }
+        awaitPreview()
+        click("Dibujar")
+        drag()
+        click("Filtros")
+        click("Sepia")
+        click("Recortar")
+        click("1:1")
+        composeRule.onNodeWithContentDescription("Cerrar editor").performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("¿Descartar cambios?").assertExists()
+        click("Cancelar")
+        composeRule.onNodeWithText("1:1").assertIsSelected()
+        waitUntil("the crop") {
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithContentDescription("Borde superior").fetchSemanticsNodes().isNotEmpty()
+        }
+        save()
+        val state = saves.single().second
+        assertEquals(1, state.drawings.size)
+        assertEquals(ImageFilter.SEPIA, state.filter)
+        assertEquals(CropSpec(0.125f, 0f, 0.875f, 1f), state.crop)
+    }
+
+    @Test
+    fun anAdjustmentGoesBackToZeroWithItsButton() {
+        show()
+        click("Sombras")
+        slide("Sombras", 40f)
+        save()
+        assertEquals(40f, saves.last().second.shadows)
+
+        awaitEnabledSave()
+        composeRule.onNodeWithContentDescription("Restablecer: Sombras").performClick()
+        save()
+        assertEquals(ImageEditState(), saves.last().second)
+    }
+
+    @Test
+    fun aCornerAndAScreenReaderResizeTheCrop() {
+        show()
+        click("Recortar")
+        waitUntil("the crop") {
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithContentDescription("Borde superior").fetchSemanticsNodes().isNotEmpty()
+        }
+        val corner = composeRule.onNodeWithContentDescription("Esquina superior izquierda").fetchSemanticsNode()
+        val center = corner.boundsInRoot.center
+        composeRule.onRoot().performTouchInput { swipe(center, center + Offset(300f, 300f)) }
+        composeRule.waitForIdle()
+        save()
+        val dragged = requireNotNull(saves.last().second.crop)
+        assertTrue(dragged.left > 0.05f && dragged.top > 0.05f, "$dragged")
+        assertEquals(1f, dragged.right, 0.001f)
+        assertEquals(1f, dragged.bottom, 0.001f)
+
+        awaitEnabledSave()
+        composeRule.runOnUiThread {
+            composeRule.onNodeWithContentDescription("Borde derecho").fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions].first { it.label == "Reducir el recorte" }.action()
+        }
+        save()
+        assertEquals(1f - (dragged.right - dragged.left) * 0.05f, requireNotNull(saves.last().second.crop).right, 0.001f)
+    }
+
+    private fun slide(label: String, value: Float) {
+        composeRule.onNode(hasContentDescription(label) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+        composeRule.waitForIdle()
+    }
+
+    private fun awaitEnabledSave() = waitUntil("the end of the save") {
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Guardar").fetchSemanticsNodes().isNotEmpty()
+    }
+
     /** Saves the first photo, moves on to the second, edits it and only then lets the save end. */
     private fun saveWhileTheItemChanges() {
         blocked = first
         show()
-        click("Guardar copia")
+        click("Guardar")
         waitUntil("the save") { saves.size == 1 }
         change()
+        click("Filtros")
         click("Monocromo")
 
         release.countDown()
@@ -177,21 +290,22 @@ class EditorScreenTest {
     }
 
     private fun show() {
-        composeRule.setContent {
-            EditorScreen(
-                item = item,
-                onClose = {},
-                onSaved = { saved++ },
-                onSavedInBackground = { savedInBackground += it },
-                save = { edited, state ->
-                    saves += edited to state
-                    if (edited == blocked) release.await(10, TimeUnit.SECONDS)
-                    if (edited == first) failure?.let { throw it }
-                },
-            )
-        }
+        composeRule.setContent { Editor() }
         awaitPreview()
     }
+
+    @Composable
+    private fun Editor() = EditorScreen(
+        item = item,
+        onClose = { closed++ },
+        onSaved = { saved++ },
+        onSavedInBackground = { savedInBackground += it },
+        save = { edited, state ->
+            saves += edited to state
+            if (edited == blocked) release.await(10, TimeUnit.SECONDS)
+            if (edited == first) failure?.let { throw it }
+        },
+    )
 
     private fun change() {
         composeRule.runOnUiThread { item = second }
@@ -200,7 +314,7 @@ class EditorScreenTest {
 
     private fun save() {
         val count = saves.size
-        click("Guardar copia")
+        click("Guardar")
         waitUntil("the save") { saves.size == count + 1 }
     }
 

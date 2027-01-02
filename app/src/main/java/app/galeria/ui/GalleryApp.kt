@@ -133,7 +133,12 @@ fun GalleryApp(
     val timelineItems = views.timeline
     var selection by rememberSaveable(stateSaver = MediaSelectionSaver) { mutableStateOf(MediaSelection()) }
     var history by remember { mutableStateOf(SearchHistory()) }
-    var editingItem by remember { mutableStateOf<MediaItem?>(null) }
+    // One that another app asked for comes back with the view model, or not at all.
+    val editingSaver = listSaver<MediaItem?, String>(
+        save = { item -> item?.takeIf { it != requestedEditor }?.saved().orEmpty() },
+        restore = ::restoredItem,
+    )
+    var editingItem by rememberSaveable(stateSaver = editingSaver) { mutableStateOf(requestedEditor) }
     var videoEditingItem by remember { mutableStateOf<MediaItem?>(null) }
     LaunchedEffect(requestedEditor) {
         if (requestedEditor != null) editingItem = requestedEditor
@@ -520,33 +525,35 @@ fun GalleryApp(
             )
             editingItem != null -> {
                 val edited = requireNotNull(editingItem)
-                EditorScreen(
-                    item = edited,
-                    onClose = {
-                        // With another photo already requested, the close was meant for the one it replaces.
-                        if (currentRequestedEditor()?.let { it.uri != edited.uri } != true) {
+                OnDark {
+                    EditorScreen(
+                        item = edited,
+                        onClose = {
+                            // With another photo already requested, the close was meant for the one it replaces.
+                            if (currentRequestedEditor()?.let { it.uri != edited.uri } != true) {
+                                editingItem = null
+                                onRequestedEditorClosed()
+                            }
+                        },
+                        onSaved = {
                             editingItem = null
                             onRequestedEditorClosed()
-                        }
-                    },
-                    onSaved = {
-                        editingItem = null
-                        onRequestedEditorClosed()
-                        selection = selection.clear()
-                        confirm(context.getString(R.string.edit_copy_saved))
-                        onReload()
-                    },
-                    isReplaced = { currentRequestedEditor()?.let { it.uri != edited.uri } == true },
-                    // Another item is being edited by now: report, and leave its editor alone.
-                    onSavedInBackground = { error ->
-                        if (error == null) {
+                            selection = selection.clear()
                             confirm(context.getString(R.string.edit_copy_saved))
                             onReload()
-                        } else {
-                            message = error.message ?: context.getString(R.string.save_failed)
-                        }
-                    },
-                )
+                        },
+                        isReplaced = { currentRequestedEditor()?.let { it.uri != edited.uri } == true },
+                        // Another item is being edited by now: report, and leave its editor alone.
+                        onSavedInBackground = { error ->
+                            if (error == null) {
+                                confirm(context.getString(R.string.edit_copy_saved))
+                                onReload()
+                            } else {
+                                message = error.message ?: context.getString(R.string.save_failed)
+                            }
+                        },
+                    )
+                }
             }
             state.viewerItem != null -> ViewerSavedState(owner = viewerStateKey) {
                 val opened = requireNotNull(state.viewerItem)
@@ -1188,11 +1195,12 @@ private val PendingMoveSaver = listSaver<Pair<List<MediaItem>, AlbumTransferPlan
     restore = { saved -> saved.drop(1).chunked(SAVED_ITEM_FIELDS).map(::restoredItem) to AlbumTransferPlan(saved.first()) },
 )
 
-private const val SAVED_ITEM_FIELDS = 4
+private const val SAVED_ITEM_FIELDS = 5
 
 /** The system closes an app that saves too much state. */
 private const val MAX_SAVED_ITEMS = 500
 
-private fun MediaItem.saved() = listOf(id.toString(), uri, displayName, mimeType)
+// With the date, which a copy of the item keeps.
+private fun MediaItem.saved() = listOf(id.toString(), uri, displayName, mimeType, dateTakenMillis?.toString().orEmpty())
 
-private fun restoredItem(saved: List<String>) = MediaItem(saved[0].toLong(), saved[1], saved[2], saved[3], null)
+private fun restoredItem(saved: List<String>) = MediaItem(saved[0].toLong(), saved[1], saved[2], saved[3], saved[4].toLongOrNull())

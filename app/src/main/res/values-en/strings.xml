@@ -243,7 +243,6 @@
     <!-- Image editor -->
     <string name="close_editor">Close editor</string>
     <string name="reset">Reset</string>
-    <string name="save_copy">Save copy</string>
     <string name="edit_preview">Edited preview</string>
     <string name="draw_red_hint">Drag to draw in red</string>
     <string name="mosaic_hint">Drag a rectangle to pixelate</string>
@@ -257,9 +256,7 @@
     <string name="filter_vivid">Vivid</string>
     <string name="filter_intensity">Filter intensity</string>
     <string name="rotate">Rotate</string>
-    <string name="flip">Flip</string>
     <string name="crop">Crop</string>
-    <string name="crop_index">Crop %1$d</string>
     <string name="text_tool">Text</string>
     <string name="draw_tool">Draw</string>
     <string name="mosaic_tool">Mosaic</string>
@@ -272,6 +269,36 @@
     <string name="watermark_dialog">Watermark</string>
     <string name="watermark_text_label">Watermark text</string>
     <string name="apply">Apply</string>
+    <string name="adjust">Adjust</string>
+    <string name="filters">Filters</string>
+    <string name="auto">Auto</string>
+    <string name="highlights">Highlights</string>
+    <string name="shadows">Shadows</string>
+    <string name="tint">Tint</string>
+    <string name="sharpness">Sharpness</string>
+    <string name="black_and_white">Black and white</string>
+    <string name="reset_value">Reset %1$s</string>
+    <string name="straighten">Straighten</string>
+    <string name="degrees_value">%1$.1f°</string>
+    <string name="flip_horizontal">Mirror horizontally</string>
+    <string name="flip_vertical">Mirror vertically</string>
+    <string name="crop_free">Free</string>
+    <string name="crop_ratio">%1$d:%2$d</string>
+    <string name="crop_top_left">Top left corner</string>
+    <string name="crop_top">Top edge</string>
+    <string name="crop_top_right">Top right corner</string>
+    <string name="crop_right">Right edge</string>
+    <string name="crop_bottom_right">Bottom right corner</string>
+    <string name="crop_bottom">Bottom edge</string>
+    <string name="crop_bottom_left">Bottom left corner</string>
+    <string name="crop_left">Left edge</string>
+    <string name="crop_grow">Enlarge the crop</string>
+    <string name="crop_shrink">Shrink the crop</string>
+    <string name="border_none">No border</string>
+    <string name="border_white">White</string>
+    <string name="watermark_none">No watermark</string>
+    <string name="discard_changes">Discard changes?</string>
+    <string name="discard">Discard</string>
 
     <!-- Album dialogs (GalleryApp) -->
     <string name="destination_album_name">Destination album name</string>

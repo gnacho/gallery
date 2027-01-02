@@ -2,14 +2,15 @@ package app.galeria.data
 
 import android.content.ContentResolver
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.ImageDecoder
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
 import android.net.Uri
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -24,52 +25,33 @@ object ImageEditorRenderer {
      */
     internal const val MAX_DECODED_PIXELS = 32_000_000L
 
-    /** Never recycles [source]: it belongs to the caller. */
-    fun render(source: Bitmap, state: ImageEditState): Bitmap = render(source, state, recycleSource = false)
+    /** The longest side of the preview, which is what the photo is edited on. */
+    const val PREVIEW_SIZE = 2048
 
-    private fun render(source: Bitmap, state: ImageEditState, recycleSource: Boolean): Bitmap {
-        // Bitmap.createBitmap may return its input, so a stage is only recycled once the next one is a copy.
-        fun release(stage: Bitmap, next: Bitmap) {
-            if (stage !== next && (stage !== source || recycleSource)) stage.recycle()
-        }
-        val matrix = Matrix().apply {
-            postRotate(state.rotationDegrees.toFloat())
-            if (state.flipHorizontal) postScale(-1f, 1f)
-        }
-        val transformed = if (state.rotationDegrees == 0 && !state.flipHorizontal) {
-            source
-        } else {
-            Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-        }
-        release(source, next = transformed)
-        val cropped = state.crop?.let { crop ->
-            val left = (crop.left * transformed.width).toInt()
-            val top = (crop.top * transformed.height).toInt()
-            val right = (crop.right * transformed.width).toInt().coerceAtMost(transformed.width)
-            val bottom = (crop.bottom * transformed.height).toInt().coerceAtMost(transformed.height)
-            Bitmap.createBitmap(transformed, left, top, right - left, bottom - top)
-        } ?: transformed
-        release(transformed, next = cropped)
-        val output = Bitmap.createBitmap(cropped.width, cropped.height, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { colorFilter = ColorMatrixColorFilter(colorMatrix(state)) }
+    /** Never recycles [source]: it belongs to the caller. */
+    fun render(source: Bitmap, state: ImageEditState): Bitmap {
+        val geometry = EditGeometry(source.width, source.height, state)
+        val output = Bitmap.createBitmap(geometry.outputWidth, geometry.outputHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-        canvas.drawBitmap(cropped, 0f, 0f, paint)
-        release(cropped, next = output)
-        state.mosaics.forEach { mosaic ->
-            val left = (mosaic.region.left * output.width).toInt()
-            val top = (mosaic.region.top * output.height).toInt()
-            val right = (mosaic.region.right * output.width).toInt().coerceAtMost(output.width)
-            val bottom = (mosaic.region.bottom * output.height).toInt().coerceAtMost(output.height)
-            val blockSize = (mosaic.blockFraction * maxOf(output.width, output.height)).coerceAtLeast(2f)
-            // Edges come from the exact block size, so rounding does not shift the grid between resolutions.
-            val columns = blockEdges(left, right, blockSize)
-            val rows = blockEdges(top, bottom, blockSize)
-            for ((blockTop, blockBottom) in rows.zipWithNext()) {
-                for ((blockLeft, blockRight) in columns.zipWithNext()) {
-                    pixelate(output, blockLeft, blockTop, blockRight - blockLeft, blockBottom - blockTop)
-                }
-            }
-        }
+        // Repeating the edge pixels leaves no half-transparent rim where a straightened crop touches the edge.
+        val photo = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        photo.setLocalMatrix(geometry.toOutput)
+        canvas.drawPaint(
+            Paint().apply {
+                shader = photo
+                isFilterBitmap = state.straighten != 0f
+            },
+        )
+        canvas.withPhoto(geometry) { state.mosaics.forEach { drawMosaic(canvas, source, it) } }
+        PixelAdjuster.apply(
+            output,
+            colorMatrix(state).array,
+            highlights = state.highlights,
+            shadows = state.shadows,
+            sharpness = state.sharpness,
+            detailScale = maxOf(source.width, source.height) / PREVIEW_SIZE.toFloat(),
+        )
+        canvas.withPhoto(geometry) { state.drawings.forEach { drawStroke(canvas, source, it) } }
         state.texts.forEach { overlay ->
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = overlay.color
@@ -77,27 +59,6 @@ object ImageEditorRenderer {
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
             }
             canvas.drawText(overlay.text, overlay.x * output.width, overlay.y * output.height, textPaint)
-        }
-        state.drawings.forEach { stroke ->
-            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = stroke.color
-                style = Paint.Style.STROKE
-                strokeWidth = stroke.widthFraction * minOf(output.width, output.height)
-                strokeCap = Paint.Cap.ROUND
-                strokeJoin = Paint.Join.ROUND
-            }
-            if (stroke.points.size == 1) {
-                val point = stroke.points.single()
-                canvas.drawCircle(point.x * output.width, point.y * output.height, strokePaint.strokeWidth / 2f, strokePaint)
-            } else {
-                val path = Path()
-                stroke.points.forEachIndexed { index, point ->
-                    val x = point.x * output.width
-                    val y = point.y * output.height
-                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                canvas.drawPath(path, strokePaint)
-            }
         }
         state.border?.let { border ->
             val borderPaint = Paint().apply { color = border.color }
@@ -152,13 +113,13 @@ object ImageEditorRenderer {
         require(item.mimeType.startsWith("image/")) { "Only still images can be edited" }
         val source = decode(original, maxDecodedPixels)
         val edited = try {
-            render(source, state, recycleSource = true)
+            render(source, state)
         } finally {
             source.recycle()
         }
         try {
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
-            return MediaStoreSaver.saveBitmap(resolver, edited, "Edicion_$timestamp.jpg") { file ->
+            return MediaStoreSaver.saveBitmap(resolver, edited, "Edicion_$timestamp.jpg", datedAs = item) { file ->
                 OriginalExif.copy(resolver, Uri.parse(item.uri), file, withLocation)
             }
         } finally {
@@ -178,12 +139,74 @@ object ImageEditorRenderer {
             decoder.setTargetSampleSize(sampleSizeFor(info.size.width, info.size.height, maxPixels))
         }
 
+    private inline fun Canvas.withPhoto(geometry: EditGeometry, draw: () -> Unit) {
+        save()
+        concat(geometry.toOutput)
+        draw()
+        restore()
+    }
+
+    private fun drawStroke(canvas: Canvas, photo: Bitmap, stroke: DrawingStroke) {
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = stroke.color
+            style = Paint.Style.STROKE
+            strokeWidth = stroke.widthFraction * minOf(photo.width, photo.height)
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        if (stroke.points.size == 1) {
+            val point = stroke.points.single()
+            canvas.drawCircle(point.x * photo.width, point.y * photo.height, strokePaint.strokeWidth / 2f, strokePaint)
+        } else {
+            val path = Path()
+            stroke.points.forEachIndexed { index, point ->
+                val x = point.x * photo.width
+                val y = point.y * photo.height
+                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            canvas.drawPath(path, strokePaint)
+        }
+    }
+
+    /** Draws over the region a small bitmap with one pixel for each block. */
+    private fun drawMosaic(canvas: Canvas, photo: Bitmap, mosaic: MosaicRegion) {
+        val left = (mosaic.region.left * photo.width).toInt().coerceAtMost(photo.width - 1)
+        val top = (mosaic.region.top * photo.height).toInt().coerceAtMost(photo.height - 1)
+        val right = ceil(mosaic.region.right * photo.width).toInt().coerceIn(left + 1, photo.width)
+        val bottom = ceil(mosaic.region.bottom * photo.height).toInt().coerceIn(top + 1, photo.height)
+        val blockSize = (mosaic.blockFraction * maxOf(photo.width, photo.height)).coerceAtLeast(2f)
+        // Edges come from the exact block size, so rounding does not shift the grid between resolutions.
+        val columns = blockEdges(left, right, blockSize)
+        val rows = blockEdges(top, bottom, blockSize)
+        val blocks = Bitmap.createBitmap(columns.size - 1, rows.size - 1, Bitmap.Config.ARGB_8888)
+        rows.zipWithNext().forEachIndexed { row, (blockTop, blockBottom) ->
+            columns.zipWithNext().forEachIndexed { column, (blockLeft, blockRight) ->
+                blocks.setPixel(
+                    column,
+                    row,
+                    averageColor(photo, blockLeft, blockTop, blockRight - blockLeft, blockBottom - blockTop),
+                )
+            }
+        }
+        val paint = Paint().apply { isFilterBitmap = false }
+        canvas.save()
+        canvas.clipRect(left, top, right, bottom)
+        canvas.drawBitmap(
+            blocks,
+            null,
+            RectF(left.toFloat(), top.toFloat(), left + blocks.width * blockSize, top + blocks.height * blockSize),
+            paint,
+        )
+        canvas.restore()
+        blocks.recycle()
+    }
+
     private fun blockEdges(start: Int, end: Int, blockSize: Float): List<Int> {
         val blocks = ceil((end - start) / blockSize).toInt()
         return List(blocks + 1) { index -> (start + (index * blockSize).roundToInt()).coerceAtMost(end) }.distinct()
     }
 
-    private fun pixelate(bitmap: Bitmap, left: Int, top: Int, width: Int, height: Int) {
+    private fun averageColor(bitmap: Bitmap, left: Int, top: Int, width: Int, height: Int): Int {
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, left, top, width, height)
         var red = 0L
@@ -197,10 +220,7 @@ object ImageEditorRenderer {
             alpha += Color.alpha(color)
         }
         val count = pixels.size
-        pixels.fill(
-            Color.argb((alpha / count).toInt(), (red / count).toInt(), (green / count).toInt(), (blue / count).toInt()),
-        )
-        bitmap.setPixels(pixels, 0, width, left, top, width, height)
+        return Color.argb((alpha / count).toInt(), (red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
     }
 
     private fun colorMatrix(state: ImageEditState): ColorMatrix {
@@ -226,6 +246,10 @@ object ImageEditorRenderer {
         weightedFilter.postConcat(ColorMatrix().apply { setSaturation(state.saturation) })
         val warmth = state.warmth / 100f
         weightedFilter.postConcat(ColorMatrix().apply { setScale(1f + warmth, 1f, 1f - warmth, 1f) })
+        val tint = state.tint / 100f
+        weightedFilter.postConcat(ColorMatrix().apply { setScale(1f + 0.1f * tint, 1f - 0.2f * tint, 1f + 0.1f * tint, 1f) })
+        // After the other colors, which would otherwise tint the greys.
+        weightedFilter.postConcat(ColorMatrix().apply { setSaturation(1f - state.blackAndWhite / 100f) })
         val contrast = state.contrast
         val translation = state.brightness + 128f * (1f - contrast)
         val adjustment = ColorMatrix(
