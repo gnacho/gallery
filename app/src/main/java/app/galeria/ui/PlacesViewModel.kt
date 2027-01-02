@@ -26,8 +26,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Where the photos were taken, for the albums and the search. Each file has to be opened to know, which takes minutes
- * in a large library: it is done once, the latest ones first, and what is read is kept for the next time.
+ * Where the photos were taken, for the albums, the search and the map. Each file has to be opened to know, which takes
+ * minutes in a large library: it is done once, the latest ones first, and what is read is kept for the next time.
  */
 internal class PlacesViewModel(application: Application) : AndroidViewModel(application) {
     var found by mutableStateOf<List<MediaLocation>>(emptyList())
@@ -35,6 +35,10 @@ internal class PlacesViewModel(application: Application) : AndroidViewModel(appl
 
     /** How much is read, in percent. None when there was nothing new to read, or it is over. */
     var progress by mutableStateOf<Int?>(null)
+        private set
+
+    /** Whether [found] may still grow, also while it is only put together from what is known. */
+    var finding by mutableStateOf(false)
         private set
 
     private class Known(val coordinates: Coordinates?) {
@@ -52,12 +56,16 @@ internal class PlacesViewModel(application: Application) : AndroidViewModel(appl
         // An empty library is one that is not loaded yet.
         if (items.isEmpty()) return
         val previous = job
+        finding = true
         job = viewModelScope.launch {
             previous?.cancelAndJoin()
+            // The one before has just said that it is over.
+            finding = true
             try {
                 read(items, OriginalMedia.canReadLocation(getApplication()))
             } finally {
                 progress = null
+                finding = false
             }
         }
     }

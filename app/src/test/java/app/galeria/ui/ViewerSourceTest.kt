@@ -4,6 +4,7 @@ import kotlin.test.assertFalse
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import android.app.Application
 import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
@@ -80,7 +81,10 @@ class ViewerSourceTest {
     /** The settings of one test reach the next one: every model gets the application of the first test. */
     @After
     fun resetSettings() {
-        if (::controller.isInitialized) composeRule.runOnUiThread { model.updateSettings(GallerySettings()) }
+        if (!::controller.isInitialized) return
+        composeRule.runOnUiThread { model.updateSettings(GallerySettings()) }
+        // So does what was read of the photos, which are others with the same names.
+        File(model.getApplication<Application>().noBackupFilesDir, "photo-locations").delete()
     }
 
     @Test

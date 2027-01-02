@@ -50,9 +50,17 @@ class PlaceNames internal constructor(
         var index = latitudes.binarySearch(center - band).let { if (it < 0) -it - 1 else it }
         // The search may land in the middle of several with the same latitude.
         while (index > 0 && latitudes[index - 1] >= center - band) index--
+        // Comparing longitudes first leaves out most of the world without measuring anything. A degree is shorter near
+        // the poles, and the other side of the 180 is close.
+        val widest = 1.1 * FARTHEST_KM / KM_PER_DEGREE / cos(Math.toRadians((abs(latitude) + 1).coerceAtMost(89.9)))
         var best = -1
         var bestDistance = BEYOND_KM
         while (index < count && latitudes[index] <= center + band) {
+            val apart = abs(longitude - longitudes[index] / SCALE)
+            if (apart > widest && 360 - apart > widest) {
+                index++
+                continue
+            }
             val distance = kilometers(latitude, longitude, latitudes[index] / SCALE, longitudes[index] / SCALE) -
                 (reaches[index].toInt() and 0xFF) / 10.0
             if (distance < bestDistance) {
