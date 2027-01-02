@@ -11,15 +11,17 @@ class LibraryOrganizerStore(context: Context) {
         val customAlbums = buildMap {
             customJson.keys().forEach { key -> put(key, customJson.getString(key)) }
         }
+        // Before the pins had an order they were only a set.
+        val pinnedOrder = preferences.getString("pinned_order", null)
         return LibraryOrganizer(
             hiddenBuckets = preferences.getStringSet("hidden_buckets", emptySet()).orEmpty().mapNotNullTo(mutableSetOf()) {
                 it.toLongOrNull()
             },
             privateUris = preferences.getStringSet("private_uris", emptySet()).orEmpty(),
             customAlbums = customAlbums,
-            pinnedBuckets = preferences.getStringSet("pinned_buckets", emptySet()).orEmpty().mapNotNullTo(mutableSetOf()) {
-                it.toLongOrNull()
-            },
+            pinnedBuckets = (pinnedOrder?.split(",") ?: preferences.getStringSet("pinned_buckets", emptySet()).orEmpty().sorted())
+                .mapNotNull { it.toLongOrNull() },
+            pinsOrdered = pinnedOrder != null || preferences.getStringSet("pinned_buckets", emptySet()).isNullOrEmpty(),
         )
     }
 
@@ -31,6 +33,7 @@ class LibraryOrganizerStore(context: Context) {
             .putStringSet("private_uris", organizer.privateUris)
             .putString("custom_albums", customJson.toString())
             .putStringSet("pinned_buckets", organizer.pinnedBuckets.mapTo(mutableSetOf()) { it.toString() })
+            .apply { if (organizer.pinsOrdered) putString("pinned_order", organizer.pinnedBuckets.joinToString(",")) }
             .apply()
     }
 }

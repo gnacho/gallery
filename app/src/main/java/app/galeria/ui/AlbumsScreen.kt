@@ -23,12 +23,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,11 +50,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.galeria.R
+import app.galeria.data.AlbumGrid
 import app.galeria.data.AlbumGrouper
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaSelection
 import app.galeria.data.SearchHistory
 import app.galeria.data.SortOrder
+import app.galeria.data.pinned
 import app.galeria.data.sortMediaItems
 
 private data class AlbumDetail(val name: String, val source: ViewerSource, val hadItems: Boolean = true)
@@ -63,6 +67,7 @@ private val AlbumDetailSaver = listSaver<AlbumDetail?, Any>(
         val source: Any = when (val from = detail.source) {
             is ViewerSource.Album -> from.id
             ViewerSource.Trash -> "trash"
+            ViewerSource.Creations -> "creations"
             else -> "favorites"
         }
         listOf(detail.name, source, detail.hadItems)
@@ -71,6 +76,7 @@ private val AlbumDetailSaver = listSaver<AlbumDetail?, Any>(
         val source = when (val from = saved[1]) {
             is Long -> ViewerSource.Album(from)
             "trash" -> ViewerSource.Trash
+            "creations" -> ViewerSource.Creations
             else -> ViewerSource.Favorites
         }
         AlbumDetail(saved[0] as String, source, saved[2] as Boolean)
@@ -107,17 +113,22 @@ internal fun AlbumsScreen(
     requestedAlbum: Long? = null,
     onAlbumRequestHandled: () -> Unit = {},
     onNewAlbum: () -> Unit = {},
-    pinnedAlbums: Set<Long> = emptySet(),
+    pinnedAlbums: List<Long> = emptyList(),
     onTogglePin: (Long) -> Unit = {},
     selectionActions: SelectionActions = SelectionActions(),
     /** The order picked for the open album, none while it follows [defaultSort]. */
     albumSort: SortOrder? = null,
     defaultSort: SortOrder = SortOrder.DATE_DESC,
     onAlbumSort: (SortOrder) -> Unit = {},
+    sections: AlbumSections = AlbumSections(),
+    grid: AlbumGrid = AlbumGrid.LARGE,
+    onGrid: (AlbumGrid) -> Unit = {},
+    onCustomize: () -> Unit = {},
 ) {
     val unnamedAlbumName = stringResource(R.string.unnamed_album)
     val favoritesName = stringResource(R.string.album_favorites)
     val trashName = stringResource(R.string.album_trash)
+    val creationsName = stringResource(R.string.creations)
     val albums = remember(items) { AlbumGrouper.group(items, unnamedAlbumName) }
     var opened by rememberSaveable(stateSaver = AlbumDetailSaver) { mutableStateOf<AlbumDetail?>(null) }
     // Picked in the side panel.
@@ -130,6 +141,7 @@ internal fun AlbumsScreen(
     val detailItems = when (val source = detail?.source) {
         ViewerSource.Favorites -> favoriteItems
         ViewerSource.Trash -> trashItems
+        ViewerSource.Creations -> sections.creations
         is ViewerSource.Album -> albums.firstOrNull { it.id == source.id }?.items.orEmpty()
         else -> emptyList()
     }
@@ -183,12 +195,14 @@ internal fun AlbumsScreen(
         return
     }
     // The pinned albums go first, in large covers. While none is pinned, all of them are large.
-    val pinned = albums.filter { it.id in pinnedAlbums }
+    val pinned = albums.pinned(pinnedAlbums)
     val large = pinned.ifEmpty { albums }
     val rest = if (pinned.isEmpty()) emptyList() else albums - pinned.toSet()
-    val largeSpan = if (expanded) ALBUM_SPANS / 3 else ALBUM_SPANS / 2
-    val smallSpan = if (expanded) ALBUM_SPANS / 4 else ALBUM_SPANS / 3
+    val columns = if (expanded) grid.columns + 1 else grid.columns
+    // A cover has room for its name while there are few columns.
+    val roomy = columns <= if (expanded) 3 else 2
     var menuVisible by remember { mutableStateOf(false) }
+    var othersOpen by rememberSaveable { mutableStateOf(false) }
 
     @Composable
     fun cover(album: AlbumSummary, big: Boolean) {
@@ -198,7 +212,8 @@ internal fun AlbumsScreen(
                 name = album.name,
                 count = album.count,
                 item = album.cover,
-                inside = big,
+                inside = big && roomy,
+                brief = big && columns > 3,
                 onClick = { opened = AlbumDetail(album.name, ViewerSource.Album(album.id)) },
                 onLongClick = { actions = true },
                 longClickLabel = stringResource(R.string.album_actions, album.name),
@@ -223,8 +238,26 @@ internal fun AlbumsScreen(
         }
     }
 
+    if (othersOpen && rest.isNotEmpty()) {
+        BackHandler { othersOpen = false }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { othersOpen = false }) { Icon(GalleryIcons.Back, stringResource(R.string.back)) }
+                    DestinationTitle(stringResource(R.string.albums_other))
+                }
+            }
+            items(rest, key = { it.id }) { cover(it, big = true) }
+        }
+        return
+    }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(ALBUM_SPANS),
+        columns = GridCells.Fixed(columns),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -236,6 +269,11 @@ internal fun AlbumsScreen(
                 Box {
                     RoundButton(GalleryIcons.More, stringResource(R.string.more)) { menuVisible = true }
                     DropdownMenu(expanded = menuVisible, onDismissRequest = { menuVisible = false }) {
+                        GridPicker(grid, onGrid)
+                        AlbumAction(R.string.customize_albums, GalleryIcons.Sort) {
+                            menuVisible = false
+                            onCustomize()
+                        }
                         AlbumAction(R.string.settings, GalleryIcons.Settings) {
                             menuVisible = false
                             onSettings()
@@ -244,43 +282,60 @@ internal fun AlbumsScreen(
                 }
             }
         }
-        item(span = { GridItemSpan(largeSpan) }) {
+        item {
             AlbumCover(
                 name = favoritesName,
                 count = favoriteItems.size,
                 item = favoriteItems.firstOrNull(),
                 icon = GalleryIcons.Favorite,
+                inside = roomy,
+                brief = columns > 3,
                 onClick = { opened = AlbumDetail(favoritesName, ViewerSource.Favorites, favoriteItems.isNotEmpty()) },
             )
         }
-        items(large, key = { it.id }, span = { GridItemSpan(largeSpan) }) { cover(it, big = true) }
+        items(large, key = { it.id }) { cover(it, big = true) }
         if (albums.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 MessageDestination(stringResource(R.string.no_albums_title), stringResource(R.string.no_albums_message))
             }
         }
-        if (rest.isNotEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.albums_other)) }
-            items(rest, key = { it.id }, span = { GridItemSpan(smallSpan) }) { cover(it, big = false) }
+        fun <T> section(title: Int, contents: List<T>, onAll: () -> Unit, card: @Composable (T) -> Unit) {
+            if (contents.isEmpty()) return
+            item(key = title, span = { GridItemSpan(maxLineSpan) }) { AlbumSection(stringResource(title), contents, onAll, card) }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            ListCard { ListRow(GalleryIcons.Memories, stringResource(R.string.memories), onClick = onMemories) }
+        section(R.string.memories, sections.memories, onMemories) { memory ->
+            SectionCard(memory.items.first(), stringResource(R.string.memory_of_year, memory.year), onMemories, width = 160.dp)
+        }
+        section(R.string.people, sections.people, onPeople) { person ->
+            SectionCard(person.items.first(), person.name, onPeople)
+        }
+        section(R.string.places, sections.places, onMap) { place ->
+            SectionCard(place.items.first(), stringResource(R.string.place_coordinates, place.latitude, place.longitude), onMap)
+        }
+        section(R.string.creations, sections.creations, { opened = AlbumDetail(creationsName, ViewerSource.Creations) }) { item ->
+            SectionCard(item, null, { onOpen(ViewerRequest(item, ViewerSource.Creations)) })
+        }
+        section(R.string.albums_other, rest, { othersOpen = true }) { album ->
+            Box(Modifier.width(SECTION_CARD_WIDTH)) { cover(album, big = false) }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 SectionTitle(stringResource(R.string.more))
                 ListCard {
+                    // Without memories of today there is no section, and this is the way to the annual summary.
+                    if (sections.memories.isEmpty()) {
+                        ListRow(GalleryIcons.Memories, stringResource(R.string.memories), onClick = onMemories)
+                    }
                     ListRow(GalleryIcons.Delete, trashName, trashItems.size) {
                         opened = AlbumDetail(trashName, ViewerSource.Trash, trashItems.isNotEmpty())
                     }
                     ListRow(GalleryIcons.Private, stringResource(R.string.album_private), onClick = onOpenPrivate)
+                    ListRow(GalleryIcons.Sort, stringResource(R.string.customize_albums), onClick = onCustomize)
                 }
             }
         }
     }
 }
-
-private const val ALBUM_SPANS = 12
 
 /** A rounded cover. A large one has its name and count inside, a small one below. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -291,6 +346,8 @@ private fun AlbumCover(
     item: MediaItem?,
     onClick: () -> Unit,
     inside: Boolean = true,
+    /** Only the number in the count, for a narrow cover. */
+    brief: Boolean = false,
     icon: ImageVector? = null,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
@@ -327,20 +384,22 @@ private fun AlbumCover(
                                 .padding(top = 28.dp),
                         ),
                 ) {
-                    AlbumLabel(name, count, if (item == null) MaterialTheme.colorScheme.onSurface else Color.White)
+                    AlbumLabel(name, count, brief, if (item == null) MaterialTheme.colorScheme.onSurface else Color.White)
                 }
             }
         }
-        if (!inside) AlbumLabel(name, count, MaterialTheme.colorScheme.onSurface, inset = 4.dp)
+        if (!inside) AlbumLabel(name, count, brief, MaterialTheme.colorScheme.onSurface, inset = 4.dp)
     }
 }
 
 @Composable
-private fun AlbumLabel(name: String, count: Int, color: Color, inset: Dp = 12.dp) {
+private fun AlbumLabel(name: String, count: Int, brief: Boolean, color: Color, inset: Dp = 12.dp) {
     Column(modifier = Modifier.padding(horizontal = inset, vertical = 8.dp)) {
         Text(name, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            pluralStringResource(R.plurals.album_items, count, count),
+            if (brief) count.toString() else pluralStringResource(R.plurals.album_items, count, count),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelMedium,
             color = color.copy(alpha = 0.8f),
         )

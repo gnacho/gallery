@@ -375,7 +375,7 @@
     <string name="unpin_album">Desanclar</string>
     <string name="hide">Ocultar</string>
     <string name="album_actions">Acciones de %1$s</string>
-    <string name="albums_other">Otros álbumes</string>
+    <string name="albums_other">Otros</string>
     <string name="compare">Comparar</string>
     <string name="enlarge">Ampliar %1$s</string>
     <plurals name="selected_count">
@@ -390,4 +390,24 @@
     <string name="note">Nota</string>
     <string name="rename_item">Cambiar nombre</string>
     <string name="invalid_name">Nombre no válido. No puede empezar por punto ni llevar / \\ : * ? \" &lt; &gt; |</string>
+    <string name="customize_albums">Personalizar y reordenar</string>
+    <string name="customize_pinned">Anclados</string>
+    <string name="customize_display">Visualización de álbum</string>
+    <string name="customize_pinned_help">Mantén pulsado un álbum para reordenarlo.</string>
+    <string name="customize_no_pins">Sin anclados se muestran todos los álbumes. Añade los que quieras ver primero.</string>
+    <string name="customize_display_help">Los álbumes desactivados no aparecen en la galería. Sus fotos y vídeos siguen en el teléfono.</string>
+    <string name="restore_defaults">Restaurar valores por defecto</string>
+    <string name="restore_pins_confirm">Se quitarán todos los anclados y su orden. Los álbumes ocultos no cambian.</string>
+    <string name="pin_album_named">Anclar %1$s</string>
+    <string name="unpin_album_named">Desanclar %1$s</string>
+    <string name="move_up">Subir</string>
+    <string name="move_down">Bajar</string>
+    <string name="view_all">Ver todo</string>
+    <string name="places">Lugares</string>
+    <string name="creations">Creaciones</string>
+    <string name="place_coordinates">%1$.1f° · %2$.1f°</string>
+    <string name="grid_huge">Cuadrícula muy grande</string>
+    <string name="grid_large">Cuadrícula grande</string>
+    <string name="grid_medium">Cuadrícula mediana</string>
+    <string name="grid_small">Cuadrícula pequeña</string>
 </resources>

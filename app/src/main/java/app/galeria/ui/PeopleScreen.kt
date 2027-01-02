@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +60,8 @@ internal fun PeopleScreen(
     var detected by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var assignments by remember { mutableStateOf(store.assignments()) }
     var loading by remember { mutableStateOf(true) }
-    var namingItem by remember { mutableStateOf<MediaItem?>(null) }
-    var personName by remember { mutableStateOf("") }
+    var namingItem by rememberSaveable(stateSaver = ItemSaver) { mutableStateOf(null) }
+    var personName by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(items) {
         loading = true

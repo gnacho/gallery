@@ -648,6 +648,35 @@ class ViewerSourceTest {
     }
 
     @Test
+    fun anOpenAlbumOutlivesFoldingAndUnfolding() {
+        start(Row(1, album = "Playa"), Row(2, album = "Ciudad"))
+        openAlbum("Playa")
+
+        for (width in listOf("w700dp", "w400dp")) {
+            RuntimeEnvironment.setQualifiers("+$width")
+            controller.recreate()
+            awaitLibrary()
+
+            composeRule.onNodeWithContentDescription("Volver").assertExists()
+            composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").assertExists()
+        }
+    }
+
+    @Test
+    fun creationOpenedFromTheAlbumsPagesThroughTheCreations() {
+        start(Row(1, album = "Galeria", name = "Collage_1.jpg"), Row(2, album = "Galeria"), Row(3, album = "Galeria", name = "Edicion_3.jpg"))
+        openAlbum("Creaciones")
+        composeRule.onNodeWithContentDescription("Miniatura de photo-2.jpg").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Miniatura de Collage_1.jpg").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+
+        composeRule.onNode(showsItem("Edicion_3.jpg")).assertExists()
+    }
+
+    @Test
     fun closingTheViewerKeepsTheSearch() {
         start(Row(1), Row(2))
         composeRule.onNodeWithContentDescription("Buscar").performClick()
