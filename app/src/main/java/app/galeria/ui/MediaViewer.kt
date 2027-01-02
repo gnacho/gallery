@@ -1,7 +1,5 @@
 package app.galeria.ui
 
-import java.time.format.FormatStyle
-import androidx.compose.ui.platform.LocalConfiguration
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -23,26 +21,31 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,23 +68,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -100,8 +112,14 @@ import app.galeria.data.MediaDetails
 import app.galeria.data.MediaDetailsReader
 import app.galeria.data.MediaItem
 import app.galeria.data.PlaybackSpeed
+import app.galeria.data.RenamePlan
 import app.galeria.data.TrashRetention
 import app.galeria.data.TrashRetentionReader
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -110,23 +128,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-@Composable
-private fun ViewerAction(icon: ImageVector, label: String, description: String = label, onClick: () -> Unit) {
-    TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, description)
-            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        }
-    }
-}
 
 @SuppressLint("LocalContextGetResourceValueCall")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MediaViewer(
     items: List<MediaItem>,
@@ -143,6 +146,8 @@ internal fun MediaViewer(
     onRename: (MediaItem, String) -> Unit,
     onPrivate: (List<MediaItem>) -> Unit,
     onMessage: (String) -> Unit,
+    onMove: (MediaItem) -> Unit = {},
+    onCopy: (MediaItem) -> Unit = {},
     slideshowSeconds: Int = 4,
     /** Something that asks about an item is drawn over the viewer. */
     slideshowPaused: Boolean = false,
@@ -163,38 +168,31 @@ internal fun MediaViewer(
         return
     }
     val inMediaStore = isInMediaStore(item)
-    var detailsVisible by remember { mutableStateOf(false) }
-    // By item: an action chosen for one, or what was typed for it, must not reach the one that takes its place.
-    var moreVisible by remember(item.uri) { mutableStateOf(false) }
-    var renameVisible by remember(item.uri) { mutableStateOf(false) }
-    var noteVisible by remember(item.uri) { mutableStateOf(false) }
-    var noteValue by remember(item.uri) { mutableStateOf("") }
-    var renameValue by remember(item.uri) { mutableStateOf("") }
-    var playing by remember { mutableStateOf(false) }
+    // By item: a value that outlives the process must not open another item in one of these modes.
+    var detailsVisible by key(initialItem.uri) { rememberSaveable { mutableStateOf(false) } }
+    var playing by key(initialItem.uri) { rememberSaveable { mutableStateOf(false) } }
+    var comparing by key(initialItem.uri) { rememberSaveable { mutableStateOf(false) } }
+    // By item too: an action chosen for one, or what was typed for it, must not reach the one that takes its place.
+    var moreVisible by key(item.uri) { rememberSaveable { mutableStateOf(false) } }
+    var renameVisible by key(item.uri) { rememberSaveable { mutableStateOf(false) } }
+    var noteVisible by key(item.uri) { rememberSaveable { mutableStateOf(false) } }
+    var noteValue by key(item.uri) { rememberSaveable { mutableStateOf("") } }
+    BackHandler(enabled = detailsVisible) { detailsVisible = false }
     // Not resumed is behind a system dialog, such as the one that asks to delete.
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val paused by rememberUpdatedState(
         slideshowPaused || moreVisible || detailsVisible || renameVisible || noteVisible ||
             !lifecycleState.isAtLeast(Lifecycle.State.RESUMED),
     )
-    // By item: a value that outlives the process must not open another item in compare mode.
-    var comparing by key(initialItem.uri) { rememberSaveable { mutableStateOf(false) } }
     // Measured, because it follows the font scale and the labels.
     var actionBarHeightPx by remember { mutableIntStateOf(0) }
-    val actionBarHeight = with(LocalDensity.current) { actionBarHeightPx.toDp() }
+    val actionBarHeight = if (detailsVisible) 0.dp else with(LocalDensity.current) { actionBarHeightPx.toDp() }
     val scope = rememberCoroutineScope()
     // The pager does not wrap.
     val hasNext = pager.currentPage < pages.items.lastIndex
     val showComparison = comparing && hasNext
     // Dropped, not only hidden: a list that grows again must not bring compare mode back.
     LaunchedEffect(hasNext) { if (!hasNext) comparing = false }
-    val locale = LocalConfiguration.current.locales[0]
-    val date = remember(item, locale) {
-        item.dateTakenMillis?.let {
-            Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale))
-        }
-    }
     // The one zoomed photo of the pager, by URI. Every other page is at 1x.
     val zoom = remember(comparing) { mutableStateOf<Pair<String, ViewerTransform>?>(null) }
     val zoomedUri by remember(zoom) { derivedStateOf { zoom.value?.first } }
@@ -227,109 +225,82 @@ internal fun MediaViewer(
     }
     val enterAlpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enterAlpha.animateTo(1f, tween(220)) }
-    Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = enterAlpha.value }.background(Color.Black)) {
-        if (showComparison) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ComparePane(item, actionBarHeight) }
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    ComparePane(pages.items[pager.currentPage + 1], actionBarHeight)
-                }
-            }
-        } else {
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = zoomedUri == null,
-                // A page that only changes its number keeps its video player.
-                key = { pages.items[it].uri },
-            ) { page ->
-                val uri = pages.items[page].uri
-                ViewerPage(
-                    item = pages.items[page],
-                    isCurrent = page == pager.currentPage,
-                    actionBarHeight = actionBarHeight,
-                    transform = { zoom.value?.takeIf { it.first == uri }?.second ?: ViewerTransform() },
-                    onTransform = {
-                        if (it.isZoomed) zoom.value = uri to it else if (zoom.value?.first == uri) zoom.value = null
-                    },
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
-                .background(Color(0x99000000)).padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onClose) { Icon(GalleryIcons.Back, stringResource(R.string.back)) }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(item.displayName, color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleMedium)
-                date?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
+    Column(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = enterAlpha.value }.background(Color.Black)) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (showComparison) {
-                IconButton(onClick = { comparing = false }) { Icon(GalleryIcons.Compare, stringResource(R.string.end_compare)) }
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) { ComparePane(item, actionBarHeight) }
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        ComparePane(pages.items[pager.currentPage + 1], actionBarHeight)
+                    }
+                }
             } else {
-                TextButton(
-                    onClick = { detailsVisible = true },
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                ) { Text(stringResource(R.string.details)) }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-                .onSizeChanged { actionBarHeightPx = it.height }
-                .background(Color(0x99000000)).padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ViewerAction(GalleryIcons.Share, stringResource(R.string.share)) { onShare(listOf(item)) }
-            if (inMediaStore) {
-                ViewerAction(
-                    icon = if (item.isFavorite) GalleryIcons.Favorite else GalleryIcons.FavoriteBorder,
-                    label = stringResource(R.string.favorite),
-                    description = stringResource(if (item.isFavorite) R.string.remove_favorite else R.string.favorite),
-                ) { onFavorite(listOf(item)) }
-            }
-            if (item.mimeType.startsWith("image/")) {
-                ViewerAction(GalleryIcons.Edit, stringResource(R.string.edit)) { onEdit(item) }
-            }
-            if (item.mimeType.startsWith("video/")) {
-                ViewerAction(GalleryIcons.Edit, stringResource(R.string.trim)) { onEditVideo(item) }
-            }
-            if (inMediaStore) {
-                ViewerAction(GalleryIcons.Delete, if (item.isTrashed) stringResource(R.string.restore) else stringResource(R.string.delete)) {
-                    onTrash(listOf(item))
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = zoomedUri == null,
+                    // A page that only changes its number keeps its video player.
+                    key = { pages.items[it].uri },
+                ) { page ->
+                    val uri = pages.items[page].uri
+                    ViewerPage(
+                        item = pages.items[page],
+                        isCurrent = page == pager.currentPage,
+                        actionBarHeight = actionBarHeight,
+                        transform = { zoom.value?.takeIf { it.first == uri }?.second ?: ViewerTransform() },
+                        onTransform = {
+                            if (it.isZoomed) zoom.value = uri to it else if (zoom.value?.first == uri) zoom.value = null
+                        },
+                    )
                 }
             }
-            Box {
-                ViewerAction(GalleryIcons.More, stringResource(R.string.more)) { moreVisible = true }
-                DropdownMenu(expanded = moreVisible, onDismissRequest = { moreVisible = false }) {
-                    // Comparing stops it, and there is no pager for it to move.
-                    if (!showComparison) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(if (playing) R.string.stop_slideshow else R.string.slideshow)) },
-                            leadingIcon = { Icon(GalleryIcons.Slideshow, null) },
-                            onClick = {
+            Row(
+                modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
+                    .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent)))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RoundButton(GalleryIcons.Back, stringResource(R.string.back), onClick = onClose)
+                ViewerTitle(item, Modifier.weight(1f).padding(horizontal = 10.dp))
+                if (showComparison) {
+                    RoundButton(GalleryIcons.Compare, stringResource(R.string.end_compare)) { comparing = false }
+                }
+                Box {
+                    RoundButton(GalleryIcons.More, stringResource(R.string.more)) { moreVisible = true }
+                    DropdownMenu(expanded = moreVisible, onDismissRequest = { moreVisible = false }) {
+                        val isImage = item.mimeType.startsWith("image/")
+                        // Albums are of the library, and what is in the trash is not in it.
+                        if (inMediaStore && !item.isTrashed) {
+                            MenuAction(R.string.move) { moreVisible = false; onMove(item) }
+                        }
+                        if (!item.isTrashed) {
+                            MenuAction(R.string.copy) { moreVisible = false; onCopy(item) }
+                        }
+                        MenuAction(if (notes[item.uri].isNullOrEmpty()) R.string.add_note else R.string.edit_note) {
+                            moreVisible = false
+                            noteValue = notes[item.uri].orEmpty()
+                            noteVisible = true
+                        }
+                        // Comparing stops it, and there is no pager for it to move.
+                        if (!showComparison) {
+                            MenuAction(if (playing) R.string.stop_slideshow else R.string.slideshow) {
+                                moreVisible = false
                                 playing = !playing
+                                // Open, they would keep it waiting.
+                                detailsVisible = false
+                            }
+                        }
+                        if (isImage) {
+                            MenuAction(R.string.print) {
                                 moreVisible = false
-                            },
-                        )
-                    }
-                    if (hasNext && !comparing) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.compare_next)) },
-                            leadingIcon = { Icon(GalleryIcons.Compare, null) },
-                            onClick = {
-                                comparing = true
-                                playing = false
-                                moreVisible = false
-                            },
-                        )
-                    }
-                    if (item.mimeType.startsWith("image/")) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.set_wallpaper)) },
-                            leadingIcon = { Icon(GalleryIcons.Wallpaper, null) },
-                            onClick = {
+                                printImage(context, item).onFailure { onMessage(context.getString(R.string.print_failed)) }
+                            }
+                        }
+                        if (inMediaStore) {
+                            MenuAction(R.string.rename_item) { moreVisible = false; renameVisible = true }
+                        }
+                        if (isImage) {
+                            MenuAction(R.string.set_wallpaper) {
                                 moreVisible = false
                                 runCatching {
                                     val uri = Uri.parse(item.uri)
@@ -337,28 +308,17 @@ internal fun MediaViewer(
                                         .getCropAndSetWallpaperIntent(uri)
                                     context.startActivity(intent)
                                 }.onFailure { onMessage(context.getString(R.string.wallpaper_failed)) }
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.print)) },
-                            leadingIcon = { Icon(GalleryIcons.Print, null) },
-                            onClick = {
+                            }
+                        }
+                        if (hasNext && !comparing) {
+                            MenuAction(R.string.compare_next) {
                                 moreVisible = false
-                                printImage(context, item).onFailure { onMessage(context.getString(R.string.print_failed)) }
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.export_hdr)) },
-                            leadingIcon = { Icon(GalleryIcons.Slideshow, null) },
-                            onClick = {
-                                moreVisible = false
-                                onExportHdr(item)
-                            },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.open_with)) },
-                        onClick = {
+                                comparing = true
+                                playing = false
+                                detailsVisible = false
+                            }
+                        }
+                        MenuAction(R.string.open_with) {
                             moreVisible = false
                             val intent = Intent(Intent.ACTION_VIEW).apply {
                                 setDataAndType(Uri.parse(item.uri), item.mimeType)
@@ -366,57 +326,41 @@ internal fun MediaViewer(
                             }
                             runCatching { context.startActivity(Intent.createChooser(intent, context.getString(R.string.open_with))) }
                                 .onFailure { onMessage(context.getString(R.string.no_compatible_app)) }
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.duplicate)) },
-                        onClick = {
-                            moreVisible = false
-                            onDuplicate(item)
-                        },
-                    )
-                    if (inMediaStore) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.rename)) },
-                            onClick = {
-                                moreVisible = false
-                                renameValue = item.displayName
-                                renameVisible = true
-                            },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.edit_note)) },
-                        onClick = {
-                            moreVisible = false
-                            noteValue = notes[item.uri].orEmpty()
-                            noteVisible = true
-                        },
-                    )
-                    if (inMediaStore) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.move_to_private)) },
-                            leadingIcon = { Icon(GalleryIcons.Private, null) },
-                            onClick = {
-                                moreVisible = false
-                                onPrivate(listOf(item))
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.delete_permanently)) },
-                            onClick = {
-                                moreVisible = false
-                                onDelete(listOf(item))
-                            },
-                        )
+                        }
+                        MenuAction(R.string.duplicate) { moreVisible = false; onDuplicate(item) }
+                        if (isImage) {
+                            MenuAction(R.string.export_hdr) { moreVisible = false; onExportHdr(item) }
+                        }
+                        if (inMediaStore) {
+                            MenuAction(R.string.move_to_private) { moreVisible = false; onPrivate(listOf(item)) }
+                            MenuAction(R.string.delete_permanently) { moreVisible = false; onDelete(listOf(item)) }
+                        }
                     }
                 }
             }
+            if (!detailsVisible) {
+                ViewerBar(
+                    item = item,
+                    inMediaStore = inMediaStore,
+                    onShare = { onShare(listOf(item)) },
+                    onFavorite = { onFavorite(listOf(item)) },
+                    onEdit = { if (item.mimeType.startsWith("video/")) onEditVideo(item) else onEdit(item) },
+                    onDetails = { detailsVisible = true },
+                    onTrash = { onTrash(listOf(item)) },
+                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { actionBarHeightPx = it.height },
+                )
+            }
         }
-    }
-    if (detailsVisible) {
-        ModalBottomSheet(onDismissRequest = { detailsVisible = false }) {
-            MediaDetailsPanel(item)
+        if (detailsVisible) {
+            MediaDetailsPanel(
+                item = item,
+                note = notes[item.uri],
+                onClose = { detailsVisible = false },
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
+            )
         }
     }
     if (noteVisible) {
@@ -441,29 +385,132 @@ internal fun MediaViewer(
         )
     }
     if (renameVisible) {
-        AlertDialog(
-            onDismissRequest = { renameVisible = false },
-            title = { Text(stringResource(R.string.rename)) },
-            text = {
-                OutlinedTextField(
-                    value = renameValue,
-                    onValueChange = { renameValue = it },
-                    label = { Text(stringResource(R.string.name)) },
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = renameValue.isNotBlank(),
-                    onClick = {
-                        renameVisible = false
-                        onRename(item, renameValue.trim())
-                    },
-                ) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = { TextButton(onClick = { renameVisible = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+        key(item.uri) {
+            RenameDialog(
+                name = item.displayName,
+                onDismiss = { renameVisible = false },
+                onRename = {
+                    renameVisible = false
+                    onRename(item, it)
+                },
+            )
+        }
     }
+}
+
+/** When the item was taken. The name of the file is in the details. */
+@Composable
+private fun ViewerTitle(item: MediaItem, modifier: Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
+    val taken = remember(item.dateTakenMillis) {
+        item.dateTakenMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()) }
+    }
+    val style = MaterialTheme.typography.titleMedium
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier = modifier.semantics { this[ViewerItemKey] = item.displayName }) {
+        val title = taken?.let {
+            val long = it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale))
+            // One line also on a folded phone.
+            if (measurer.measure(long, style).size.width <= constraints.maxWidth) long
+            else it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+        } ?: stringResource(R.string.undated)
+        Column {
+            Text(title, color = Color.White, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            taken?.let {
+                Text(
+                    it.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** The floating actions of the viewer: share and delete apart, at both sides of the rest. */
+@Composable
+private fun ViewerBar(
+    item: MediaItem,
+    inMediaStore: Boolean,
+    onShare: () -> Unit,
+    onFavorite: () -> Unit,
+    onEdit: () -> Unit,
+    onDetails: () -> Unit,
+    onTrash: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f)
+    val buttonColors = IconButtonDefaults.iconButtonColors(containerColor = color)
+    Row(
+        modifier = modifier.testTag(VIEWER_BAR_TAG).padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onShare, modifier = Modifier.size(48.dp), colors = buttonColors) {
+            Icon(GalleryIcons.Share, stringResource(R.string.share))
+        }
+        Row(
+            modifier = Modifier.weight(1f, fill = false).widthIn(max = 260.dp).background(color, CircleShape).padding(4.dp),
+        ) {
+            if (inMediaStore) {
+                BarAction(
+                    icon = if (item.isFavorite) GalleryIcons.Favorite else GalleryIcons.FavoriteBorder,
+                    label = stringResource(R.string.favorite),
+                    description = if (item.isFavorite) stringResource(R.string.remove_favorite) else null,
+                    onClick = onFavorite,
+                )
+            }
+            val isVideo = item.mimeType.startsWith("video/")
+            BarAction(GalleryIcons.Edit, stringResource(if (isVideo) R.string.trim else R.string.edit), onClick = onEdit)
+            BarAction(GalleryIcons.Details, stringResource(R.string.details), onClick = onDetails)
+        }
+        if (inMediaStore) {
+            IconButton(onClick = onTrash, modifier = Modifier.size(48.dp), colors = buttonColors) {
+                Icon(
+                    if (item.isTrashed) GalleryIcons.Restore else GalleryIcons.Delete,
+                    stringResource(if (item.isTrashed) R.string.restore else R.string.delete),
+                )
+            }
+        }
+    }
+}
+
+/** Asks for a name without its extension, which the file keeps. */
+@Composable
+private fun RenameDialog(name: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
+    val original = RenamePlan.baseName(name)
+    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(original, TextRange(0, original.length)))
+    }
+    val valid = RenamePlan.isValid(name, value.text)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.rename_item)) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                label = { Text(stringResource(R.string.name)) },
+                singleLine = true,
+                isError = !valid,
+                supportingText = if (valid || value.text.isBlank()) null else {
+                    { Text(stringResource(R.string.invalid_name)) }
+                },
+                modifier = Modifier.focusRequester(focus),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                enabled = valid,
+                // The same name is not worth asking the system for.
+                onClick = { if (value.text.trim() == original) onDismiss() else onRename(value.text.trim()) },
+            ) { Text(stringResource(R.string.accept)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /**
@@ -508,6 +555,11 @@ private class ViewerPages(initialItems: List<MediaItem>, private val initialPage
 
 /** Exposes the zoom of an image page to UI tests. Accessibility services ignore custom keys. */
 internal val ViewerTransformKey = SemanticsPropertyKey<ViewerTransform>("ViewerTransform")
+
+/** Tells UI tests the name of the current item, as the title is only its date. */
+internal val ViewerItemKey = SemanticsPropertyKey<String>("ViewerItem")
+
+internal const val VIEWER_BAR_TAG = "viewer_bar"
 
 internal fun printImage(context: Context, item: MediaItem) = runCatching {
     PrintHelper(context).apply {
@@ -764,8 +816,14 @@ private fun AnimatedImage(item: MediaItem, onDecoded: (Size) -> Unit) {
 }
 
 @Composable
-internal fun MediaDetailsPanel(item: MediaItem) {
+internal fun MediaDetailsPanel(
+    item: MediaItem,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    onClose: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val details by produceState<MediaDetails?>(initialValue = null, item.uri) {
         value = runCatching {
             withContext(Dispatchers.IO) { MediaDetailsReader.read(context, item) }
@@ -780,16 +838,30 @@ internal fun MediaDetailsPanel(item: MediaItem) {
             }.getOrNull()
         }
     }
-    LazyColumn(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+    LazyColumn(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
         item {
-            Text(stringResource(R.string.details), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
+            Row(modifier = Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.details), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                if (onClose != null) {
+                    IconButton(onClick = onClose) { Icon(GalleryIcons.Close, stringResource(R.string.close_details)) }
+                }
+            }
+            if (!note.isNullOrEmpty()) DetailRow(stringResource(R.string.note), note)
+            DetailRow(
+                stringResource(R.string.date),
+                item.dateTakenMillis?.let {
+                    Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
+                        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.LONG, FormatStyle.SHORT).withLocale(locale))
+                } ?: stringResource(R.string.undated),
+            )
             DetailRow(stringResource(R.string.name), item.displayName)
-            DetailRow(stringResource(R.string.type), item.mimeType)
-            DetailRow(stringResource(R.string.size), formatBytes(item.sizeBytes))
+            details?.camera?.let { DetailRow(stringResource(R.string.camera), it) }
+            DetailRow(stringResource(R.string.type), item.mimeType.substringAfter('/').removePrefix("x-").uppercase(Locale.ROOT))
             if (item.width > 0 && item.height > 0) DetailRow(stringResource(R.string.dimensions), "${item.width} x ${item.height}")
+            DetailRow(stringResource(R.string.size), formatBytes(item.sizeBytes))
+            DetailRow(stringResource(R.string.file_location), details?.path ?: item.uri)
             item.durationMillis?.let { DetailRow(stringResource(R.string.duration), "${it / 1000} s") }
             item.bucketName?.let { DetailRow(stringResource(R.string.album), it) }
-            DetailRow(stringResource(R.string.file_location), item.uri)
             retention?.let {
                 DetailRow(
                     stringResource(R.string.trash_retention),
@@ -820,6 +892,7 @@ private fun DetailRow(label: String, value: String) {
 @Composable
 private fun Histogram(values: IntArray) {
     val maximum = values.max().coerceAtLeast(1)
+    val color = LocalContentColor.current
     Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Text(stringResource(R.string.histogram), style = MaterialTheme.typography.titleMedium)
         Canvas(modifier = Modifier.fillMaxWidth().height(110.dp).padding(top = 8.dp)) {
@@ -827,7 +900,7 @@ private fun Histogram(values: IntArray) {
             values.forEachIndexed { index, value ->
                 val height = size.height * value.toFloat() / maximum
                 drawLine(
-                    color = Color.White,
+                    color = color,
                     start = Offset(index * barWidth, size.height),
                     end = Offset(index * barWidth, size.height - height),
                     strokeWidth = barWidth.coerceAtLeast(1f),

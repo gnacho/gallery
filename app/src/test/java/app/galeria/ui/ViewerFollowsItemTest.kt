@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -162,7 +164,7 @@ class ViewerFollowsItemTest {
         change(photos[0], photos[1], photos[2], photos[3])
 
         composeRule.onNodeWithContentDescription("Terminar comparación").assertExists()
-        composeRule.onNodeWithText(photos[1].displayName).assertExists()
+        composeRule.onNode(showsItem(photos[1].displayName)).assertExists()
         assertEquals(listOf("photo-1", "photo-2"), pictures())
     }
 
@@ -173,8 +175,8 @@ class ViewerFollowsItemTest {
         change()
 
         assertEquals(1, closes)
-        composeRule.onNodeWithText(photos[1].displayName).assertDoesNotExist()
-        composeRule.onNodeWithText("Compartir").assertDoesNotExist()
+        composeRule.onNode(showsItem(photos[1].displayName)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Compartir").assertDoesNotExist()
     }
 
     @Test
@@ -204,7 +206,7 @@ class ViewerFollowsItemTest {
         show(photos[1], photos[2])
         choose("Comparar con la siguiente")
 
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
 
         composeRule.onNodeWithText("Duplicar").assertExists()
         composeRule.onNodeWithText("Presentación").assertDoesNotExist()
@@ -225,7 +227,7 @@ class ViewerFollowsItemTest {
     @Test
     fun renameDialogClosesWithItsItem() {
         show(photos[1], photos[2])
-        choose("Renombrar")
+        choose("Cambiar nombre")
         composeRule.onNode(hasSetTextAction()).performTextReplacement("typed")
 
         change(photos[2])
@@ -233,19 +235,100 @@ class ViewerFollowsItemTest {
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
         assertShowing(photos[2])
         // Nor does what was typed wait for the next dialog.
-        choose("Renombrar")
+        choose("Cambiar nombre")
         composeRule.onNode(hasSetTextAction() and hasText("photo-2")).assertExists()
     }
 
     @Test
     fun noteDialogClosesWithItsItem() {
         show(photos[1], photos[2])
-        choose("Editar nota")
+        choose("Añadir nota")
         composeRule.onNode(hasSetTextAction()).performTextReplacement("typed")
 
         change(photos[2])
 
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun renameOffersTheNameWithoutItsExtensionAndRejectsInvalidOnes() {
+        show(photos[1].copy(displayName = "photo-1.jpg"))
+        choose("Cambiar nombre")
+        val field = composeRule.onNode(hasSetTextAction())
+        field.assert(hasText("photo-1"))
+
+        for (name in listOf("", " ", "a/b", ".hidden")) {
+            field.performTextReplacement(name)
+            composeRule.onNodeWithText("Aceptar").assertIsNotEnabled()
+        }
+        field.performTextReplacement("beach")
+        composeRule.onNodeWithText("Aceptar").performClick()
+
+        assertEquals(listOf("photo-1.jpg"), renamed)
+        field.assertDoesNotExist()
+    }
+
+    @Test
+    fun acceptingTheSameNameAsksForNothing() {
+        show(photos[1])
+        choose("Cambiar nombre")
+        composeRule.onNodeWithText("Aceptar").performClick()
+
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+        assertEquals(emptyList<String>(), renamed)
+    }
+
+    @Test
+    fun typedNameSurvivesARecreationButNotTheLossOfItsItem() {
+        show(photos[1], photos[2])
+        choose("Cambiar nombre")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("typed")
+
+        recreateWith(photos[1], photos[2])
+        composeRule.onNode(hasSetTextAction()).assert(hasText("typed"))
+
+        recreateWith(photos[2])
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+        assertShowing(photos[2])
+    }
+
+    @Test
+    fun typedNoteSurvivesARecreation() {
+        show(photos[1], photos[2])
+        choose("Añadir nota")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("typed")
+
+        recreateWith(photos[1], photos[2])
+
+        composeRule.onNode(hasSetTextAction()).assert(hasText("typed"))
+    }
+
+    @Test
+    fun detailsStayUnderThePhotoUntilBackClosesThem() {
+        show(photos[1], photos[2])
+        composeRule.onNodeWithText("Detalles").performClick()
+        composeRule.onNodeWithContentDescription("Compartir").assertDoesNotExist()
+
+        recreateWith(photos[1], photos[2])
+        composeRule.onNodeWithText(photos[1].displayName).assertExists()
+        val photo = composeRule.onNodeWithContentDescription(photos[1].displayName).fetchSemanticsNode().boundsInRoot
+        val close = composeRule.onNodeWithContentDescription("Cerrar detalles").fetchSemanticsNode().boundsInRoot
+        assertTrue("photo ends at ${photo.bottom}, details start at ${close.top}", photo.bottom <= close.top)
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Cerrar detalles").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Compartir").assertExists()
+        assertEquals(0, closes)
+    }
+
+    @Test
+    fun titleIsTheDateAndNotTheName() {
+        show(photos[1].copy(dateTakenMillis = 1_790_000_000_000))
+
+        composeRule.onNodeWithText("2026", substring = true).assertExists()
+        composeRule.onNodeWithText(photos[1].displayName).assertDoesNotExist()
     }
 
     @Test
@@ -254,10 +337,10 @@ class ViewerFollowsItemTest {
         choose("Presentación")
         composeRule.mainClock.advanceTimeBy(3_000)
 
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.mainClock.advanceTimeBy(9_000)
 
-        composeRule.onNodeWithText(photos[1].displayName).assertExists()
+        composeRule.onNode(showsItem(photos[1].displayName)).assertExists()
         composeRule.onNodeWithText("Duplicar").performClick()
         assertEquals(listOf(photos[1].displayName), duplicated)
         assertMovesOnAfterAWholeInterval()
@@ -267,12 +350,12 @@ class ViewerFollowsItemTest {
     fun openRenameDialogPausesTheSlideshowOnItsItem() {
         show(photos[1], photos[2], photos[3])
         choose("Presentación")
-        choose("Renombrar")
+        choose("Cambiar nombre")
         composeRule.onNode(hasSetTextAction()).performTextReplacement("typed")
 
         composeRule.mainClock.advanceTimeBy(9_000)
 
-        composeRule.onNodeWithText("Guardar").performClick()
+        composeRule.onNodeWithText("Aceptar").performClick()
         assertEquals(listOf(photos[1].displayName), renamed)
         assertMovesOnAfterAWholeInterval()
     }
@@ -281,7 +364,7 @@ class ViewerFollowsItemTest {
     fun openNoteDialogPausesTheSlideshow() {
         show(photos[1], photos[2], photos[3])
         choose("Presentación")
-        choose("Editar nota")
+        choose("Añadir nota")
 
         composeRule.mainClock.advanceTimeBy(9_000)
 
@@ -297,8 +380,8 @@ class ViewerFollowsItemTest {
 
         composeRule.mainClock.advanceTimeBy(9_000)
 
-        composeRule.onNodeWithText(photos[2].displayName).assertDoesNotExist()
-        composeRule.onNodeWithText(photos[3].displayName).assertDoesNotExist()
+        composeRule.onNode(showsItem(photos[2].displayName)).assertDoesNotExist()
+        composeRule.onNode(showsItem(photos[3].displayName)).assertDoesNotExist()
     }
 
     @Test
@@ -324,7 +407,7 @@ class ViewerFollowsItemTest {
         }
         assertEquals(photos[1].displayName, title())
 
-        composeRule.onNodeWithText("Más").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithContentDescription("Más").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.autoAdvance = true
         composeRule.mainClock.advanceTimeBy(2_000)
 
@@ -363,7 +446,7 @@ class ViewerFollowsItemTest {
         show(photos[1], photos[2], open = photos[5])
 
         assertEquals(1, closes)
-        composeRule.onNodeWithText(photos[1].displayName).assertDoesNotExist()
+        composeRule.onNode(showsItem(photos[1].displayName)).assertDoesNotExist()
     }
 
     private fun assertMovesOnAfterAWholeInterval() {
@@ -384,7 +467,7 @@ class ViewerFollowsItemTest {
         val frames = List(40) {
             composeRule.mainClock.advanceTimeByFrame()
             shared.clear()
-            composeRule.onNodeWithText("Compartir").performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.onNodeWithContentDescription("Compartir").performSemanticsAction(SemanticsActions.OnClick)
             composed to Triple(title(), shared.single(), pictures())
         }
         composeRule.mainClock.autoAdvance = true
@@ -395,9 +478,8 @@ class ViewerFollowsItemTest {
         assertEquals(List(changed.size) { wanted }, changed)
     }
 
-    private fun title(): String = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
-        .fetchSemanticsNodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
-        .map { it.text }.single { it.startsWith("photo-") }
+    private fun title(): String = composeRule.onNode(SemanticsMatcher.keyIsDefined(ViewerItemKey))
+        .fetchSemanticsNode().config[ViewerItemKey]
 
     /** The pictures that are at least partly inside the viewer, from left to right. */
     private fun pictures(): List<String> {
@@ -426,14 +508,14 @@ class ViewerFollowsItemTest {
     }
 
     private fun choose(action: String) {
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText(action).performClick()
         composeRule.waitForIdle()
     }
 
     private fun assertShowing(item: MediaItem) {
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(item.displayName).assertExists()
+        composeRule.onNode(showsItem(item.displayName)).assertExists()
         if (item.mimeType.startsWith("image/")) {
             assertEquals(listOf(item.displayName), pictures())
         }

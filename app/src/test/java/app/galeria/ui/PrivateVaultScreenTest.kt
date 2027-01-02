@@ -408,7 +408,7 @@ class PrivateVaultScreenTest {
     }
 
     private fun moveToPrivate() {
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText("Mover a privado").performClick()
     }
 

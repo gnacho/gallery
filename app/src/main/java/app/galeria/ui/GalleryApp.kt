@@ -155,9 +155,17 @@ fun GalleryApp(
     var albumName by remember { mutableStateOf("") }
     var renamingAlbum by remember { mutableStateOf<String?>(null) }
     var albumPendingDeletion by remember { mutableStateOf<String?>(null) }
-    var transferDialogVisible by remember { mutableStateOf(false) }
-    var transferIsMove by remember { mutableStateOf(false) }
-    var transferAlbumName by remember { mutableStateOf("") }
+    var transferDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var transferIsMove by rememberSaveable { mutableStateOf(false) }
+    var transferAlbumName by rememberSaveable { mutableStateOf("") }
+    // The item of the viewer to transfer, or none for the selection.
+    var transferItem by rememberSaveable(stateSaver = ItemSaver) { mutableStateOf(null) }
+    val askTransfer: (MediaItem?, Boolean) -> Unit = { item, move ->
+        transferItem = item
+        transferIsMove = move
+        transferAlbumName = ""
+        transferDialogVisible = true
+    }
     var pendingMove by rememberSaveable(stateSaver = PendingMoveSaver) { mutableStateOf(null) }
     var settingsVisible by remember { mutableStateOf(false) }
     var mapVisible by remember { mutableStateOf(false) }
@@ -564,11 +572,13 @@ fun GalleryApp(
                             onDuplicate = duplicate,
                             onExportHdr = exportHdr,
                             onRename = rename,
+                            onMove = { askTransfer(it, true) },
+                            onCopy = { askTransfer(it, false) },
                             onMessage = { message = it },
                             slideshowSeconds = settings.slideshowSeconds,
                             // What the library shows is always there. Another app may hand over anything.
                             isInMediaStore = { state.viewerSource != ViewerSource.External || it.isInMediaStore },
-                            slideshowPaused = confirmingPrivate != null || vault.importing != null,
+                            slideshowPaused = transferDialogVisible || confirmingPrivate != null || vault.importing != null,
                             notes = notes,
                             onSaveNote = { item, note ->
                                 notesStore.set(item.uri, note)
@@ -636,16 +646,8 @@ fun GalleryApp(
                                     albumName = ""
                                     albumDialogVisible = true
                                 },
-                                onMoveToAlbum = {
-                                    transferIsMove = true
-                                    transferAlbumName = ""
-                                    transferDialogVisible = true
-                                },
-                                onCopyToAlbum = {
-                                    transferIsMove = false
-                                    transferAlbumName = ""
-                                    transferDialogVisible = true
-                                },
+                                onMoveToAlbum = { askTransfer(null, true) },
+                                onCopyToAlbum = { askTransfer(null, false) },
                                 onEdit = { editingItem = it },
                                 onEditVideo = { videoEditingItem = it },
                                 onReload = onReload,
@@ -730,32 +732,36 @@ fun GalleryApp(
             }
         }
         if (transferDialogVisible) {
-            AlertDialog(
-                onDismissRequest = { transferDialogVisible = false },
-                title = { Text(stringResource(if (transferIsMove) R.string.move_to_album else R.string.copy_to_album)) },
-                text = {
-                    OutlinedTextField(
-                        value = transferAlbumName,
-                        onValueChange = { transferAlbumName = it },
-                        label = { Text(stringResource(R.string.destination_album_name)) },
-                        singleLine = true,
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = transferAlbumName.isNotBlank(),
-                        onClick = {
-                            runCatching { AlbumTransferPlan(transferAlbumName) }
-                                .onSuccess { plan ->
-                                    transferToAlbum(selectedItems, plan, transferIsMove)
-                                    transferDialogVisible = false
-                                }
-                                .onFailure { message = context.getString(R.string.invalid_album_name) }
-                        },
-                    ) { Text(stringResource(if (transferIsMove) R.string.move else R.string.copy)) }
-                },
-                dismissButton = { TextButton(onClick = { transferDialogVisible = false }) { Text(stringResource(R.string.cancel)) } },
-            )
+            val dialog = @Composable {
+                AlertDialog(
+                    onDismissRequest = { transferDialogVisible = false },
+                    title = { Text(stringResource(if (transferIsMove) R.string.move_to_album else R.string.copy_to_album)) },
+                    text = {
+                        OutlinedTextField(
+                            value = transferAlbumName,
+                            onValueChange = { transferAlbumName = it },
+                            label = { Text(stringResource(R.string.destination_album_name)) },
+                            singleLine = true,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = transferAlbumName.isNotBlank(),
+                            onClick = {
+                                runCatching { AlbumTransferPlan(transferAlbumName) }
+                                    .onSuccess { plan ->
+                                        transferToAlbum(transferItem?.let(::listOf) ?: selectedItems, plan, transferIsMove)
+                                        transferDialogVisible = false
+                                    }
+                                    .onFailure { message = context.getString(R.string.invalid_album_name) }
+                            },
+                        ) { Text(stringResource(if (transferIsMove) R.string.move else R.string.copy)) }
+                    },
+                    dismissButton = { TextButton(onClick = { transferDialogVisible = false }) { Text(stringResource(R.string.cancel)) } },
+                )
+            }
+            // As the other dialogs of the viewer.
+            if (transferItem != null) OnDark(dialog) else dialog()
         }
         if (albumDialogVisible) {
             AlertDialog(
@@ -1118,6 +1124,11 @@ private fun hdrName(name: String): String {
     val dot = name.lastIndexOf('.')
     return if (dot > 0) "${name.substring(0, dot)}-hdr${name.substring(dot)}" else "$name-hdr.jpg"
 }
+
+private val ItemSaver = listSaver<MediaItem?, String>(
+    save = { it?.saved().orEmpty() },
+    restore = ::restoredItem,
+)
 
 // Both wait for an answer of the system, and the activity can be recreated in the meantime.
 private val PendingRenameSaver = listSaver<Pair<MediaItem, String>?, String>(

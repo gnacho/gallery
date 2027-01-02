@@ -73,11 +73,11 @@ class GalleryVisualTest {
         val state = GalleryNavigation.openViewer(GalleryNavigation.initial(), items.first())
         render(state, "02-viewer.png")
         composeRule.onNodeWithText("Detalles").assertExists()
-        composeRule.onNodeWithText("Compartir").assertExists()
+        composeRule.onNodeWithContentDescription("Compartir").assertExists()
         composeRule.onNodeWithText("Favorito").assertExists()
         composeRule.onNodeWithText("Editar").assertExists()
-        composeRule.onNodeWithText("Eliminar").assertExists()
-        composeRule.onNodeWithText("Más").assertExists()
+        composeRule.onNodeWithContentDescription("Eliminar").assertExists()
+        composeRule.onNodeWithContentDescription("Más").assertExists()
     }
 
     @Test

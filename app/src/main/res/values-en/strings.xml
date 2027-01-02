@@ -156,11 +156,11 @@
     <string name="note_title">Photo note</string>
     <string name="searchable_text">Searchable text</string>
     <string name="speed_x">Speed %1$sx</string>
-    <string name="type">Type</string>
+    <string name="type">Format</string>
     <string name="size">Size</string>
-    <string name="dimensions">Dimensions</string>
+    <string name="dimensions">Resolution</string>
     <string name="duration">Duration</string>
-    <string name="file_location">File location</string>
+    <string name="file_location">Path</string>
     <string name="trash_retention">Trash retention</string>
     <string name="expired_mediastore">Expired per MediaStore</string>
     <plurals name="days_remaining">
@@ -328,8 +328,6 @@
 
     <!-- EXIF details -->
     <string name="exif_date_original">Original date</string>
-    <string name="exif_make">Make</string>
-    <string name="exif_model">Model</string>
     <string name="exif_iso">ISO</string>
     <string name="exif_exposure">Exposure</string>
     <string name="exif_aperture">Aperture</string>
@@ -384,4 +382,12 @@
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
+    <string name="accept">OK</string>
+    <string name="add_note">Add note</string>
+    <string name="camera">Camera</string>
+    <string name="close_details">Close details</string>
+    <string name="date">Date</string>
+    <string name="note">Note</string>
+    <string name="rename_item">Rename</string>
+    <string name="invalid_name">Invalid name. It cannot start with a dot or contain / \\ : * ? \" &lt; &gt; |</string>
 </resources>

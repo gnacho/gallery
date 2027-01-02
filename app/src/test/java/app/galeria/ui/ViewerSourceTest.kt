@@ -3,6 +3,7 @@ package app.galeria.ui
 import kotlin.test.assertFalse
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
@@ -136,7 +137,7 @@ class ViewerSourceTest {
         reload(Row(2, album = "Ciudad"))
 
         assertNull(model.state.viewerItem)
-        composeRule.onNodeWithText("Compartir").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Compartir").assertDoesNotExist()
     }
 
     @Test
@@ -328,7 +329,7 @@ class ViewerSourceTest {
         launch(Intent(Intent.ACTION_VIEW).setDataAndType(uriOf(5), "image/jpeg"))
         waitUntil("the viewer") { model.state.viewerItem != null }
 
-        composeRule.onNodeWithText("Restaurar").performClick()
+        composeRule.onNodeWithContentDescription("Restaurar").performClick()
         library.rows = listOf(Row(1), Row(5))
         answer(Activity.RESULT_OK)
 
@@ -346,7 +347,7 @@ class ViewerSourceTest {
         answer(Activity.RESULT_OK)
 
         assertNull(model.state.viewerItem)
-        composeRule.onNodeWithText("Compartir").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Compartir").assertDoesNotExist()
     }
 
     @Test
@@ -357,7 +358,7 @@ class ViewerSourceTest {
         val imported = model.state.externalItems.map { it.id }
         assertShowing(imported[0])
 
-        composeRule.onNodeWithText("Eliminar").performClick()
+        composeRule.onNodeWithContentDescription("Eliminar").performClick()
         answer(Activity.RESULT_CANCELED)
         assertShowing(imported[0])
 
@@ -367,7 +368,7 @@ class ViewerSourceTest {
         assertShowing(imported[0])
 
         composeRule.onNodeWithText("Cerrar").performClick()
-        composeRule.onNodeWithText("Eliminar").performClick()
+        composeRule.onNodeWithContentDescription("Eliminar").performClick()
         answer(Activity.RESULT_OK)
         assertShowing(imported[1])
     }
@@ -380,10 +381,10 @@ class ViewerSourceTest {
             offered = listOf("Compartir", "Editar", "Detalles", "Más"),
             missing = listOf("Favorito", "Eliminar"),
         )
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         assertActions(
             offered = READING_ACTIONS,
-            missing = listOf("Renombrar", "Mover a privado", "Borrar definitivamente"),
+            missing = listOf("Mover", "Cambiar nombre", "Mover a privado", "Borrar definitivamente"),
         )
     }
 
@@ -392,8 +393,8 @@ class ViewerSourceTest {
         openFromAnotherApp(uriOf(1))
 
         assertActions(listOf("Compartir", "Favorito", "Editar", "Eliminar", "Detalles", "Más"), emptyList())
-        composeRule.onNodeWithText("Más").performClick()
-        assertActions(READING_ACTIONS + listOf("Renombrar", "Mover a privado", "Borrar definitivamente"), emptyList())
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        assertActions(READING_ACTIONS + listOf("Mover", "Cambiar nombre", "Mover a privado", "Borrar definitivamente"), emptyList())
     }
 
     @Test
@@ -402,8 +403,8 @@ class ViewerSourceTest {
         openFromAnotherApp(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, 1), "video/mp4")
 
         assertActions(listOf("Favorito", "Recortar", "Eliminar"), emptyList())
-        composeRule.onNodeWithText("Más").performClick()
-        assertActions(listOf("Renombrar", "Mover a privado", "Borrar definitivamente"), emptyList())
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        assertActions(listOf("Mover", "Cambiar nombre", "Mover a privado", "Borrar definitivamente"), emptyList())
     }
 
     @Test
@@ -424,7 +425,7 @@ class ViewerSourceTest {
             library.refusal = error
             composeRule.onNodeWithText("Favorito").performClick()
             assertRefused("No se pudo solicitar acceso de escritura")
-            composeRule.onNodeWithText("Eliminar").performClick()
+            composeRule.onNodeWithContentDescription("Eliminar").performClick()
             assertRefused("No se pudo solicitar acceso de escritura")
             choose("Borrar definitivamente")
             assertRefused("No se pudo solicitar acceso de escritura")
@@ -527,8 +528,8 @@ class ViewerSourceTest {
     }
 
     private fun assertActions(offered: List<String>, missing: List<String>) {
-        offered.forEach { composeRule.onNodeWithText(it).assertExists() }
-        missing.forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+        offered.forEach { composeRule.onNode(hasText(it) or hasContentDescription(it)).assertExists() }
+        missing.forEach { composeRule.onNode(hasText(it) or hasContentDescription(it)).assertDoesNotExist() }
     }
 
     private fun assertRefused(message: String) {
@@ -541,7 +542,7 @@ class ViewerSourceTest {
     private fun assertGrid() {
         composeRule.waitForIdle()
         assertNull(model.state.viewerItem)
-        composeRule.onNodeWithText("Compartir").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Compartir").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").assertExists()
     }
 
@@ -590,12 +591,12 @@ class ViewerSourceTest {
 
     private fun assertShowing(id: Long) {
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Compartir").assertExists()
-        composeRule.onNodeWithText("photo-$id.jpg").assertExists()
+        composeRule.onNodeWithContentDescription("Compartir").assertExists()
+        composeRule.onNode(showsItem("photo-$id.jpg")).assertExists()
     }
 
     private fun choose(action: String) {
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText(action).performClick()
         composeRule.waitForIdle()
     }
@@ -834,7 +835,7 @@ class ViewerSourceTest {
     private companion object {
         const val DOCUMENTS = "com.example.documents"
         val READING_ACTIONS = listOf(
-            "Presentación", "Establecer como fondo", "Imprimir", "Guardar como UltraHDR", "Abrir con", "Duplicar", "Editar nota",
+            "Presentación", "Establecer como fondo", "Imprimir", "Guardar como UltraHDR", "Abrir con", "Duplicar", "Añadir nota", "Copiar",
         )
 
         /** The bytes of every item. */

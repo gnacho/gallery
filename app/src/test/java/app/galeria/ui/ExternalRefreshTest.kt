@@ -9,6 +9,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -72,16 +73,16 @@ class ExternalRefreshTest {
     fun renameShowsTheNewName() {
         view(Row(1), Row(2))
 
-        composeRule.onNodeWithText("Más").performClick()
-        composeRule.onNodeWithText("Renombrar").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Cambiar nombre").performClick()
         composeRule.onNode(hasSetTextAction()).performTextReplacement("beach")
-        composeRule.onNodeWithText("Guardar").performClick()
+        composeRule.onNodeWithText("Aceptar").performClick()
         confirm(Row(1, name = "beach.jpg"), Row(2))
 
         waitUntil("the new name") { model.state.externalItems.single().displayName == "beach.jpg" }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("beach.jpg").assertExists()
-        composeRule.onNodeWithText("photo-1.jpg").assertDoesNotExist()
+        composeRule.onNode(showsItem("beach.jpg")).assertExists()
+        composeRule.onNode(showsItem("photo-1.jpg")).assertDoesNotExist()
     }
 
     @Test
@@ -93,7 +94,7 @@ class ExternalRefreshTest {
 
         waitUntil("the viewer to close") { model.state.viewerItem == null }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Compartir").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Compartir").assertDoesNotExist()
     }
 
     @Test
@@ -105,7 +106,7 @@ class ExternalRefreshTest {
 
         waitUntil("the item to leave") { model.state.externalItems.size == 2 }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("photo-${imported[1]}.jpg").assertExists()
+        composeRule.onNode(showsItem("photo-${imported[1]}.jpg")).assertExists()
     }
 
     @Test

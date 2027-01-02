@@ -74,8 +74,9 @@ class ViewerRequestsTest {
     fun refusedRenameShowsAMessageAndIsNotDoneByALaterRequest() {
         show(MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null))
         library.refusal = IllegalArgumentException("refused")
-        choose("Renombrar")
-        composeRule.onNodeWithText("Guardar").performClick()
+        choose("Cambiar nombre")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("beach")
+        composeRule.onNodeWithText("Aceptar").performClick()
         composeRule.onNodeWithText("No se pudo renombrar").assertExists()
         composeRule.onNodeWithText("Cerrar").performClick()
 
@@ -90,8 +91,9 @@ class ViewerRequestsTest {
     @Test
     fun grantedRenameThatFailsIsNotSaidToBeDone() {
         show(MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null))
-        choose("Renombrar")
-        composeRule.onNodeWithText("Guardar").performClick()
+        choose("Cambiar nombre")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("beach")
+        composeRule.onNodeWithText("Aceptar").performClick()
         library.updateFailure = IllegalStateException("invalid name")
 
         composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
@@ -108,9 +110,9 @@ class ViewerRequestsTest {
             MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null),
             setContent = restoration::setContent,
         )
-        choose("Renombrar")
+        choose("Cambiar nombre")
         composeRule.onNode(hasSetTextAction()).performTextReplacement("beach")
-        composeRule.onNodeWithText("Guardar").performClick()
+        composeRule.onNodeWithText("Aceptar").performClick()
 
         restoration.emulateSavedInstanceStateRestore()
         composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
@@ -135,6 +137,24 @@ class ViewerRequestsTest {
         composeRule.onNodeWithText("Mover").performClick()
 
         restoration.emulateSavedInstanceStateRestore()
+        composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
+        composeRule.waitUntil(20_000) { library.moved.isNotEmpty() }
+
+        assertEquals(listOf("Pictures/Playa/"), library.moved.toList())
+    }
+
+    @Test
+    fun moveFromTheViewerAppliesToItsItemAfterARecreation() {
+        val restoration = StateRestorationTester(composeRule)
+        show(
+            MediaItem(1, "${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/1", "photo-1.jpg", "image/jpeg", null),
+            setContent = restoration::setContent,
+        )
+        choose("Mover")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("Playa")
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onNodeWithText("Mover").performClick()
         composeRule.runOnUiThread { registry.dispatchResult(requests.single(), ActivityResult(Activity.RESULT_OK, null)) }
         composeRule.waitUntil(20_000) { library.moved.isNotEmpty() }
 
@@ -173,7 +193,7 @@ class ViewerRequestsTest {
 
         composeRule.mainClock.advanceTimeBy(9_000)
 
-        composeRule.onNodeWithText("photo-1.jpg").assertExists()
+        composeRule.onNode(showsItem("photo-1.jpg")).assertExists()
     }
 
     /** The slideshow waits for as long as [importing] is set. No node can be found while the activity is not resumed. */
@@ -197,7 +217,7 @@ class ViewerRequestsTest {
 
         assertEquals(1, requests.size)
         assertNull(vault.importing)
-        composeRule.onNodeWithText("photo-1.jpg").assertExists()
+        composeRule.onNode(showsItem("photo-1.jpg")).assertExists()
     }
 
     private fun blocked(name: String) = item(name) {
@@ -210,7 +230,7 @@ class ViewerRequestsTest {
     }
 
     private fun choose(action: String) {
-        composeRule.onNodeWithText("Más").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
         composeRule.onNodeWithText(action).performClick()
         composeRule.waitForIdle()
     }
