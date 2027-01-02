@@ -195,7 +195,7 @@
     <string name="search">Cerca</string>
     <string name="close_search">Tanca la cerca</string>
     <string name="search_placeholder">Nom, àlbum, tipus, any o nota</string>
-    <string name="search_all_placeholder">Fotos, persones, dates</string>
+    <string name="search_all_placeholder">Fotos, persones, dates…</string>
     <string name="clear_search">Esborra la cerca</string>
     <string name="recent_searches">Cerques recents</string>
     <string name="cancel_selection">Cancel·la la selecció</string>
@@ -214,7 +214,6 @@
     <string name="on_this_day">Tal dia com avui</string>
     <string name="play_memory">Reprodueix el record</string>
     <string name="close_slideshow">Tanca la presentació</string>
-    <string name="create_help">Tria què vols crear i després les fotos o els vídeos. Les creacions es desen com a còpies noves.</string>
     <string name="create_help_selected">Es farà servir la teva selecció. Si no va bé, en podràs triar una altra.</string>
     <string name="batch_edit">Edita\'n diverses</string>
     <string name="batch_position">%1$d de %2$d</string>
@@ -237,6 +236,7 @@
     </plurals>
     <string name="photos_unreadable">No s\'ha pogut obrir</string>
     <string name="instant_templates">Foto instantània</string>
+    <string name="templates">Plantilles</string>
     <string name="template_classic">Clàssica</string>
     <string name="template_night">Nit</string>
     <string name="template_wide">Ampla</string>

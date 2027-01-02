@@ -195,7 +195,7 @@
     <string name="search">Suchen</string>
     <string name="close_search">Suche schließen</string>
     <string name="search_placeholder">Name, Album, Typ, Jahr oder Notiz</string>
-    <string name="search_all_placeholder">Fotos, Personen, Datum</string>
+    <string name="search_all_placeholder">Fotos, Personen, Datum…</string>
     <string name="clear_search">Suche leeren</string>
     <string name="recent_searches">Letzte Suchen</string>
     <string name="cancel_selection">Auswahl abbrechen</string>
@@ -214,7 +214,6 @@
     <string name="on_this_day">An diesem Tag</string>
     <string name="play_memory">Rückblick abspielen</string>
     <string name="close_slideshow">Diashow schließen</string>
-    <string name="create_help">Wähle, was du erstellen willst, und dann die Fotos oder Videos dafür. Kreationen werden als neue Kopien gespeichert.</string>
     <string name="create_help_selected">Deine Auswahl wird verwendet. Wenn sie nicht passt, kannst du neu wählen.</string>
     <string name="batch_edit">Mehrere bearbeiten</string>
     <string name="batch_position">%1$d von %2$d</string>
@@ -237,6 +236,7 @@
     </plurals>
     <string name="photos_unreadable">Öffnen fehlgeschlagen</string>
     <string name="instant_templates">Sofortbild</string>
+    <string name="templates">Vorlagen</string>
     <string name="template_classic">Klassisch</string>
     <string name="template_night">Nacht</string>
     <string name="template_wide">Breit</string>

@@ -195,7 +195,7 @@
     <string name="search">Cerca</string>
     <string name="close_search">Chiudi ricerca</string>
     <string name="search_placeholder">Nome, album, tipo, anno o nota</string>
-    <string name="search_all_placeholder">Foto, persone, date</string>
+    <string name="search_all_placeholder">Foto, persone, date…</string>
     <string name="clear_search">Cancella ricerca</string>
     <string name="recent_searches">Ricerche recenti</string>
     <string name="cancel_selection">Annulla selezione</string>
@@ -214,7 +214,6 @@
     <string name="on_this_day">Accadde oggi</string>
     <string name="play_memory">Riproduci ricordo</string>
     <string name="close_slideshow">Chiudi slideshow</string>
-    <string name="create_help">Scegli cosa creare e poi le foto o i video da usare. Le creazioni vengono salvate come nuove copie.</string>
     <string name="create_help_selected">Verrà usata la tua selezione. Se non è adatta, potrai sceglierne un\'altra.</string>
     <string name="batch_edit">Modifica più foto</string>
     <string name="batch_position">%1$d di %2$d</string>
@@ -237,6 +236,7 @@
     </plurals>
     <string name="photos_unreadable">Impossibile aprire</string>
     <string name="instant_templates">Foto istantanea</string>
+    <string name="templates">Modelli</string>
     <string name="template_classic">Classica</string>
     <string name="template_night">Notte</string>
     <string name="template_wide">Larga</string>
