@@ -131,8 +131,8 @@ function rel(p) {
 }
 
 // Completitud de locales: cada clave del locale por defecto (values/) debe
-// existir en cada locale extra (values-en/, ...) y con los mismos argumentos
-// posicionales. Evita introducir una clave ES sin su traducción.
+// existir en cada locale extra (values-es/, ...) y con los mismos argumentos
+// posicionales. Evita introducir una clave EN sin su traducción.
 function localeKeys(xmlPath) {
   const txt = readFileSync(xmlPath, "utf8").replace(/<!--[\s\S]*?-->/g, "");
   const out = {};
