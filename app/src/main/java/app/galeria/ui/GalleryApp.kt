@@ -70,8 +70,11 @@ import app.galeria.R
 import app.galeria.data.AlbumGrid
 import app.galeria.data.AlbumGrouper
 import app.galeria.data.AlbumTransferPlan
+import app.galeria.data.CollageRenderer
 import app.galeria.data.GalleryContentFilter
 import app.galeria.data.GallerySettings
+import app.galeria.data.ImageEditorRenderer
+import app.galeria.data.InstantFilm
 import app.galeria.data.LibraryOrganizer
 import app.galeria.data.LibraryOrganizerStore
 import app.galeria.data.MediaItem
@@ -83,6 +86,8 @@ import app.galeria.data.OriginalMedia
 import app.galeria.data.PeopleStore
 import app.galeria.data.SearchHistory
 import app.galeria.data.ShareIntents
+import app.galeria.data.SlideshowPlan
+import app.galeria.data.SlideshowVideoExporter
 import app.galeria.data.SortOrder
 import app.galeria.data.sortMediaItems
 import app.galeria.data.UltraHdrExport
@@ -132,14 +137,14 @@ fun GalleryApp(
     val items = views.library
     val timelineItems = views.timeline
     var selection by rememberSaveable(stateSaver = MediaSelectionSaver) { mutableStateOf(MediaSelection()) }
-    var history by remember { mutableStateOf(SearchHistory()) }
+    var history by rememberSaveable(stateSaver = SearchHistorySaver) { mutableStateOf(SearchHistory()) }
     // One that another app asked for comes back with the view model, or not at all.
     val editingSaver = listSaver<MediaItem?, String>(
         save = { item -> item?.takeIf { it != requestedEditor }?.saved().orEmpty() },
         restore = ::restoredItem,
     )
     var editingItem by rememberSaveable(stateSaver = editingSaver) { mutableStateOf(requestedEditor) }
-    var videoEditingItem by remember { mutableStateOf<MediaItem?>(null) }
+    var videoEditingItem by rememberSaveable(stateSaver = ItemSaver) { mutableStateOf(null) }
     LaunchedEffect(requestedEditor) {
         if (requestedEditor != null) editingItem = requestedEditor
     }
@@ -186,6 +191,14 @@ fun GalleryApp(
     val comparison = comparedUris.mapNotNull { uri -> items.firstOrNull { it.uri == uri } }
     // Where the selection was left from to create something with it.
     var createdFrom by rememberSaveable { mutableStateOf<GalleryDestination?>(null) }
+    // What is being made on its own screen, and with which items.
+    var creation by rememberSaveable { mutableStateOf<Creation?>(null) }
+    var creationSelection by rememberSaveable(stateSaver = MediaSelectionSaver) { mutableStateOf(MediaSelection()) }
+    val creationItems = remember(items, creationSelection) { items.filter { creationSelection.contains(it.id) } }
+    // What the open picker is for.
+    var pickingFor by rememberSaveable { mutableStateOf<Creation?>(null) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val work = remember { ViewModelProvider(context as ComponentActivity)[CreationWork::class.java] }
     var albumSort by rememberSaveable { mutableStateOf<SortOrder?>(null) }
     val vault = remember { ViewModelProvider(context as ComponentActivity)[VaultViewModel::class.java] }
     LaunchedEffect(vault.extrasVersion) {
@@ -440,13 +453,70 @@ fun GalleryApp(
         pendingAlbum = null
         val data = result.data
         if (name == null || data == null) return@rememberLauncherForActivityResult
-        val picked = data.clipData?.let { clip -> (0 until clip.itemCount).map { clip.getItemAt(it).uri.toString() } }
-            ?: listOfNotNull(data.data?.toString())
-        val chosen = items.filter { it.uri in picked }
+        val chosen = items.pickedIn(data)
         if (chosen.isNotEmpty()) {
             updateOrganizer(organizer.assign(chosen, name))
             confirm(context.getString(R.string.album_updated))
         }
+    }
+    val startCreation: (Creation, List<MediaItem>) -> Unit = { started, chosen ->
+        // The work outlives this activity.
+        val application = context.applicationContext
+        when (started) {
+            Creation.EDIT -> editingItem = chosen.single()
+            Creation.TRIM -> videoEditingItem = chosen.single()
+            Creation.COLLAGE -> work.run(started) {
+                withContext(Dispatchers.IO) { CollageRenderer.create(application.contentResolver, chosen) }
+            }
+            Creation.VIDEO -> work.run(started) { SlideshowVideoExporter(application).save(SlideshowPlan(chosen)) }
+            Creation.BATCH, Creation.INSTANT, Creation.SLIDESHOW -> {
+                creationSelection = MediaSelection(chosen.map { it.id }.toSet())
+                creation = started
+            }
+        }
+    }
+    val creationPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val picked = pickingFor
+        pickingFor = null
+        val chosen = result.data?.let { items.pickedIn(it) }.orEmpty()
+        if (picked != null && picked.takes(chosen)) startCreation(picked, picked.of(chosen))
+    }
+    val create: (Creation, List<MediaItem>) -> Unit = { started, selected ->
+        if (started.takes(selected)) {
+            startCreation(started, started.of(selected))
+        } else {
+            pickingFor = started
+            creationPicker.launch(
+                Intent(context, PickerActivity::class.java)
+                    .setType(started.mimeType)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, started.count.last > 1)
+                    .putExtra(PickerActivity.EXTRA_FEWEST, started.count.first)
+                    .putExtra(PickerActivity.EXTRA_MOST, started.count.last)
+                    .putExtra(PickerActivity.EXTRA_ONLY_SHOWN, true),
+            )
+        }
+    }
+    LaunchedEffect(work.outcome) {
+        val outcome = work.outcome ?: return@LaunchedEffect
+        val (saved, failed) = when (outcome.creation) {
+            Creation.VIDEO -> R.string.video_saved to R.string.video_export_error
+            Creation.INSTANT -> R.string.instant_saved to R.string.instant_error
+            else -> R.string.collage_saved to R.string.collage_error
+        }
+        if (outcome.failure == null) {
+            if (creation == outcome.creation) {
+                creation = null
+                selection = selection.clear()
+            }
+            confirm(context.getString(saved))
+            onReload()
+        } else {
+            message = context.getString(failed, outcome.failure.message ?: outcome.failure.javaClass.simpleName)
+        }
+        work.reported()
+    }
+    LaunchedEffect(work.batch?.finished) {
+        if (work.batch?.finished == true) onReload()
     }
     // Keeps where the user was (open album, search) while a viewer or another screen takes the place of the library.
     val browsing = rememberSaveableStateHolder()
@@ -458,7 +528,7 @@ fun GalleryApp(
         vault.unlocked -> vault.preview != null
         comparison.size == 2 -> true
         peopleVisible || mapVisible || customizing || settingsVisible || videoEditingItem != null -> false
-        else -> editingItem != null || state.viewerItem != null
+        else -> editingItem != null || (creation != null && creationItems.isNotEmpty()) || state.viewerItem != null
     }
     SystemBarIcons(onBlack)
     BoxWithConstraints(
@@ -469,6 +539,34 @@ fun GalleryApp(
     ) {
         val expanded = maxWidth >= 600.dp
         val selectedItems = items.filter { selection.contains(it.id) }
+        val selectionActions = SelectionActions(
+            onCompare = { selected -> comparedUris = selected.map { it.uri } },
+            onCreate = {
+                createdFrom = state.destination
+                onDestination(GalleryDestination.Create)
+            },
+            onBatch = { create(Creation.BATCH, selectedItems) },
+            onPrint = { item ->
+                printImage(context, item)
+                    .onFailure { message = context.getString(R.string.print_failed) }
+            },
+            onSelecting = { selecting = it },
+        )
+        val createAlbum = {
+            newAlbumFromPicker = false
+            renamingAlbum = null
+            albumName = ""
+            albumDialogVisible = true
+        }
+        val openSearch = {
+            // One that was taken to Create would go on out of sight.
+            selection = selection.clear()
+            searching = true
+        }
+        val closeSearch = {
+            searching = false
+            browsing.removeState(SEARCH_STATE)
+        }
         when {
             vault.unlocked -> PrivateVaultScreen(vault)
             comparison.size == 2 -> OnDark {
@@ -563,6 +661,42 @@ fun GalleryApp(
                     )
                 }
             }
+            creation != null && creationItems.isNotEmpty() -> OnDark {
+                when (creation) {
+                    Creation.BATCH -> BatchEditorScreen(
+                        items = creationItems,
+                        batch = work.batch,
+                        onSave = { edit ->
+                            val application = context.applicationContext
+                            val withLocation = OriginalMedia.canReadLocation(application)
+                            work.startBatch(creationItems) {
+                                ImageEditorRenderer.save(application.contentResolver, it, edit, withLocation)
+                            }
+                        },
+                        onCancel = work::cancelBatch,
+                        onFinished = {
+                            work.closeBatch()
+                            creation = null
+                            selection = selection.clear()
+                        },
+                        onClose = { creation = null },
+                    )
+                    Creation.INSTANT -> InstantFilmScreen(
+                        items = creationItems,
+                        saving = work.running == Creation.INSTANT,
+                        onSave = { print ->
+                            val application = context.applicationContext
+                            work.run(Creation.INSTANT) {
+                                withContext(Dispatchers.IO) { InstantFilm.save(application.contentResolver, print) }
+                            }
+                        },
+                        onClose = { creation = null },
+                    )
+                    else -> Slideshow(creationItems, stringResource(R.string.instant_slideshow), settings.slideshowSeconds) {
+                        creation = null
+                    }
+                }
+            }
             state.viewerItem != null -> ViewerSavedState(owner = viewerStateKey) {
                 val opened = requireNotNull(state.viewerItem)
                 val sourceItems = when (val source = state.viewerSource) {
@@ -634,9 +768,48 @@ fun GalleryApp(
                     }
                 }
             }
+            searching -> browsing.SaveableStateProvider(SEARCH_STATE) {
+                BackHandler(onBack = closeSearch)
+                TimelineScreen(
+                    title = stringResource(R.string.search),
+                    items = timelineItems,
+                    notes = notes,
+                    expanded = expanded,
+                    selection = selection,
+                    onSelection = { selection = it },
+                    onOpen = { onOpen(ViewerRequest(it, ViewerSource.Timeline)) },
+                    onRetry = onRetry,
+                    onShare = share,
+                    onTrash = trash,
+                    onFavorite = favorite,
+                    onDelete = delete,
+                    onCreateAlbum = createAlbum,
+                    onMoveToAlbum = { askTransfer(null, true) },
+                    onCopyToAlbum = { askTransfer(null, false) },
+                    onPrivate = movePrivate,
+                    onMap = { mapVisible = true },
+                    onPeople = { peopleVisible = true },
+                    onSettings = { settingsVisible = true },
+                    selectionActions = selectionActions.copy(
+                        onCreate = {
+                            closeSearch()
+                            selectionActions.onCreate()
+                        },
+                    ),
+                    search = SearchHeader(
+                        onBack = closeSearch,
+                        people = remember(people, timelineItems) {
+                            val uris = timelineItems.mapTo(HashSet()) { it.uri }
+                            people.filterValues { assigned -> assigned.any { it in uris } }
+                        },
+                        albums = remember(timelineItems) { AlbumGrouper.group(timelineItems).map { it.name }.filter { it.isNotBlank() }.distinct() },
+                    ),
+                    history = history,
+                    onHistory = { history = it },
+                )
+            }
             else -> browsing.SaveableStateProvider("library") {
                 var panelOpen by rememberSaveable { mutableStateOf(true) }
-                var searchRequested by rememberSaveable { mutableStateOf(false) }
                 var requestedAlbum by rememberSaveable { mutableStateOf<Long?>(null) }
                 val origin = createdFrom
                 if (state.destination == GalleryDestination.Create && origin != null && selection.count > 0) {
@@ -668,8 +841,7 @@ fun GalleryApp(
                                 expanded = expanded,
                                 selection = selection,
                                 selectedItems = selectedItems,
-                                history = history,
-                                onHistory = { history = it },
+                                onSearch = openSearch,
                                 onSelection = { selection = it },
                                 onOpen = onOpen,
                                 onRetry = onRetry,
@@ -685,23 +857,11 @@ fun GalleryApp(
                                 },
                                 pinnedAlbums = organizer.pinnedBuckets,
                                 onTogglePin = { updateOrganizer(organizer.togglePinned(it)) },
-                                onCreateAlbum = {
-                                    newAlbumFromPicker = false
-                                    renamingAlbum = null
-                                    albumName = ""
-                                    albumDialogVisible = true
-                                },
+                                onCreateAlbum = createAlbum,
                                 onMoveToAlbum = { askTransfer(null, true) },
                                 onCopyToAlbum = { askTransfer(null, false) },
-                                onEdit = { editingItem = it },
-                                onEditVideo = { videoEditingItem = it },
-                                onReload = onReload,
-                                onMessage = {
-                                    // Collage and video come from the same callback as their failures.
-                                    val saved = it == context.getString(R.string.collage_saved) ||
-                                        it == context.getString(R.string.video_saved)
-                                    if (saved) confirm(it) else message = it
-                                },
+                                creating = work.running,
+                                onCreate = { create(it, selectedItems) },
                                 slideshowSeconds = settings.slideshowSeconds,
                                 onHideAlbum = { updateOrganizer(organizer.toggleHidden(it)) },
                                 customAlbumNames = organizer.customAlbums.values.toSet(),
@@ -717,20 +877,7 @@ fun GalleryApp(
                                 onPeople = { peopleVisible = true },
                                 onSettings = { settingsVisible = true },
                                 onMemories = { onDestination(GalleryDestination.Memories) },
-                                searchRequested = searchRequested,
-                                onSearchRequestHandled = { searchRequested = false },
-                                selectionActions = SelectionActions(
-                                    onCompare = { selected -> comparedUris = selected.map { it.uri } },
-                                    onCreate = {
-                                        createdFrom = state.destination
-                                        onDestination(GalleryDestination.Create)
-                                    },
-                                    onPrint = { item ->
-                                        printImage(context, item)
-                                            .onFailure { message = context.getString(R.string.print_failed) }
-                                    },
-                                    onSelecting = { selecting = it },
-                                ),
+                                selectionActions = selectionActions,
                                 albumSort = albumSort,
                                 defaultSort = settings.sortOrder,
                                 onAlbumSort = { albumSort = it },
@@ -772,10 +919,7 @@ fun GalleryApp(
                     if (!expanded && !selecting) GalleryBottomBar(
                         selected = state.destination.section,
                         onDestination = onDestination,
-                        onSearch = {
-                            searchRequested = true
-                            onDestination(GalleryDestination.Photos)
-                        },
+                        onSearch = openSearch,
                     )
                 }
             }
@@ -919,6 +1063,16 @@ internal fun MessageBar(message: String, fades: Boolean, onDismiss: () -> Unit, 
 private const val MESSAGE_MILLIS = 4_000L
 
 private const val ALBUMS_STATE = "albums"
+private const val SEARCH_STATE = "search"
+
+/** What came back from the picker of the app, as the library has it. */
+private fun List<MediaItem>.pickedIn(data: Intent): List<MediaItem> {
+    val picked = data.clipData?.let { clip -> (0 until clip.itemCount).mapTo(HashSet()) { clip.getItemAt(it).uri.toString() } }
+        ?: setOfNotNull(data.data?.toString())
+    return filter { it.uri in picked }
+}
+
+private val SearchHistorySaver = listSaver<SearchHistory, String>(save = { it.entries }, restore = { SearchHistory(it) })
 
 /** Folding the phone recreates the activity. A huge selection is dropped: the saved state has a size limit. */
 internal val MediaSelectionSaver = Saver<MediaSelection, LongArray>(
@@ -975,8 +1129,7 @@ private fun GalleryContent(
     expanded: Boolean,
     selection: MediaSelection,
     selectedItems: List<MediaItem>,
-    history: SearchHistory,
-    onHistory: (SearchHistory) -> Unit,
+    onSearch: () -> Unit,
     onSelection: (MediaSelection) -> Unit,
     onOpen: (ViewerRequest) -> Unit,
     onRetry: () -> Unit,
@@ -987,10 +1140,8 @@ private fun GalleryContent(
     onCreateAlbum: () -> Unit,
     onMoveToAlbum: () -> Unit,
     onCopyToAlbum: () -> Unit,
-    onEdit: (MediaItem) -> Unit,
-    onEditVideo: (MediaItem) -> Unit,
-    onReload: () -> Unit,
-    onMessage: (String) -> Unit,
+    creating: Creation?,
+    onCreate: (Creation) -> Unit,
     slideshowSeconds: Int,
     onHideAlbum: (Long) -> Unit,
     customAlbumNames: Set<String>,
@@ -1002,8 +1153,6 @@ private fun GalleryContent(
     onPeople: () -> Unit,
     onSettings: () -> Unit,
     onMemories: () -> Unit,
-    searchRequested: Boolean,
-    onSearchRequestHandled: () -> Unit,
     requestedAlbum: Long?,
     onAlbumRequestHandled: () -> Unit,
     onNewAlbum: () -> Unit,
@@ -1031,15 +1180,11 @@ private fun GalleryContent(
         GalleryDestination.Photos -> TimelineScreen(
             title = stringResource(R.string.photos),
             // On a narrow screen the bottom bar is where search starts.
-            searchInHeader = expanded,
-            searchRequested = searchRequested,
-            onSearchRequestHandled = onSearchRequestHandled,
+            onSearch = if (expanded) onSearch else null,
             items = timelineItems,
             notes = notes,
             expanded = expanded,
             selection = selection,
-            history = history,
-            onHistory = onHistory,
             onSelection = onSelection,
             onOpen = { onOpen(ViewerRequest(it, ViewerSource.Timeline)) },
             onRetry = onRetry,
@@ -1102,10 +1247,8 @@ private fun GalleryContent(
         GalleryDestination.Memories -> MemoriesScreen(items, { onOpen(libraryRequest(it, timelineItems)) }, slideshowSeconds)
         GalleryDestination.Create -> CreateScreen(
             selectedItems = selectedItems,
-            onEdit = onEdit,
-            onEditVideo = onEditVideo,
-            onReload = onReload,
-            onMessage = onMessage,
+            running = creating,
+            onCreate = onCreate,
         )
     }
 }
@@ -1203,12 +1346,16 @@ private val PendingMoveSaver = listSaver<Pair<List<MediaItem>, AlbumTransferPlan
     restore = { saved -> saved.drop(1).chunked(SAVED_ITEM_FIELDS).map(::restoredItem) to AlbumTransferPlan(saved.first()) },
 )
 
-private const val SAVED_ITEM_FIELDS = 5
+private const val SAVED_ITEM_FIELDS = 6
 
 /** The system closes an app that saves too much state. */
 private const val MAX_SAVED_ITEMS = 500
 
-// With the date, which a copy of the item keeps.
-private fun MediaItem.saved() = listOf(id.toString(), uri, displayName, mimeType, dateTakenMillis?.toString().orEmpty())
+// With the date, which a copy of the item keeps, and the duration, which a trim needs.
+private fun MediaItem.saved() = listOf(
+    id.toString(), uri, displayName, mimeType, dateTakenMillis?.toString().orEmpty(), durationMillis?.toString().orEmpty(),
+)
 
-private fun restoredItem(saved: List<String>) = MediaItem(saved[0].toLong(), saved[1], saved[2], saved[3], saved[4].toLongOrNull())
+private fun restoredItem(saved: List<String>) = MediaItem(
+    saved[0].toLong(), saved[1], saved[2], saved[3], saved[4].toLongOrNull(), durationMillis = saved[5].toLongOrNull(),
+)

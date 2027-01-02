@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,8 +50,8 @@ internal fun VideoEditorScreen(item: MediaItem, onClose: () -> Unit, onSaved: ()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val duration = item.durationMillis ?: 0L
-    var start by remember(item.uri) { mutableStateOf(0L) }
-    var end by remember(item.uri) { mutableStateOf(duration) }
+    var start by rememberSaveable(item.uri) { mutableStateOf(0L) }
+    var end by rememberSaveable(item.uri) { mutableStateOf(duration) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // Consumed while saving: leaving would drop the export before its copy is stored.

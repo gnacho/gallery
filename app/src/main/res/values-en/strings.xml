@@ -42,6 +42,7 @@
 
     <!-- Picker -->
     <string name="picker_select_multiple">Select photos and videos</string>
+    <string name="picker_select_range">Select %1$d to %2$d</string>
     <string name="picker_select_single">Select an item</string>
     <string name="picker_select_continue">Select to continue</string>
     <string name="picker_confirm">Confirm %1$d</string>
@@ -199,6 +200,9 @@
     <string name="search">Search</string>
     <string name="close_search">Close search</string>
     <string name="search_placeholder">Name, album, type, year or note</string>
+    <string name="search_all_placeholder">Photos, people, dates</string>
+    <string name="clear_search">Clear search</string>
+    <string name="recent_searches">Recent searches</string>
     <string name="cancel_selection">Cancel selection</string>
     <string name="select_all">Select all</string>
     <string name="favorites">Favorites</string>
@@ -207,7 +211,7 @@
     <string name="move_to_album">Move to album</string>
     <string name="copy_to_album">Copy to album</string>
     <string name="no_results_title">No results</string>
-    <string name="no_results_message">Try another name, album, type or year.</string>
+    <string name="no_results_message">Try another name, album, type or date.</string>
 
     <!-- Memories and create -->
     <string name="memory_of_year">Memory from %1$d</string>
@@ -216,28 +220,46 @@
     <string name="on_this_day">On this day</string>
     <string name="play_memory">Play memory</string>
     <string name="close_slideshow">Close slideshow</string>
-    <string name="instant_movie">Instant movie</string>
-    <string name="create_help">Select items in Photos by long-pressing a thumbnail. Creations are saved as new copies.</string>
+    <string name="create_help">Choose what to create and then its photos or videos. Creations are saved as new copies.</string>
+    <string name="create_help_selected">The selected items will be used. If they do not fit what you choose, you can pick others.</string>
+    <string name="batch_edit">Batch edit</string>
+    <string name="batch_position">%1$d of %2$d</string>
+    <string name="previous_photo">Previous photo</string>
+    <string name="next_photo">Next photo</string>
+    <string name="batch_running">Saving copies</string>
+    <string name="batch_finished">Batch edit</string>
+    <string name="cancelling">Cancelling…</string>
+    <plurals name="batch_saved">
+        <item quantity="one">%1$d copy saved to Pictures/Galeria</item>
+        <item quantity="other">%1$d copies saved to Pictures/Galeria</item>
+    </plurals>
+    <plurals name="batch_left">
+        <item quantity="one">%1$d photo not processed</item>
+        <item quantity="other">%1$d photos not processed</item>
+    </plurals>
+    <plurals name="batch_failed">
+        <item quantity="one">%1$d photo could not be saved:</item>
+        <item quantity="other">%1$d photos could not be saved:</item>
+    </plurals>
+    <string name="photos_unreadable">Could not be opened</string>
+    <string name="instant_templates">Instant photo</string>
+    <string name="template_classic">Classic</string>
+    <string name="template_night">Night</string>
+    <string name="template_wide">Wide</string>
+    <string name="template_strip">Strip</string>
+    <string name="template_date">Date</string>
+    <string name="template_remove_text">Remove text</string>
+    <string name="instant_saved">Instant photo saved to Pictures/Galeria</string>
+    <string name="instant_error">Could not save the instant photo: %1$s</string>
     <string name="collage">Collage</string>
-    <string name="collage_desc">Combine 2 to 9 images into a 1600 x 1600 square composition.</string>
     <string name="saving">Saving…</string>
-    <string name="create_collage">Create collage</string>
     <string name="collage_saved">Collage saved to Pictures/Galeria</string>
     <string name="collage_error">Could not create the collage: %1$s</string>
-    <string name="image_edit">Image editing</string>
-    <string name="image_edit_desc">Rotate, flip and adjust filter, brightness and contrast without modifying the original.</string>
     <string name="edit_image">Edit image</string>
     <string name="image_to_video">Image to video</string>
-    <string name="image_to_video_desc">Export the selected images as MP4, four seconds per image, without altering the originals.</string>
-    <string name="export_mp4">Export MP4</string>
     <string name="video_saved">Video saved to Movies/Galeria</string>
-    <string name="video_import_error">Could not import the video: %1$s</string>
     <string name="video_export_error">Could not export the video: %1$s</string>
     <string name="instant_slideshow">Instant slideshow</string>
-    <string name="instant_slideshow_desc">Plays a slideshow of four seconds per item.</string>
-    <string name="play">Play</string>
-    <string name="video_editor">Video editor</string>
-    <string name="video_editor_desc">Trim the start and end and save an MP4 copy without modifying the original.</string>
     <string name="ai_notice">AI video generation and the photo community depend on private MagicOS services and are not simulated as local features.</string>
 
     <!-- Image editor -->

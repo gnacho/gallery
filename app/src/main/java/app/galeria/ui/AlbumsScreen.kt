@@ -54,7 +54,6 @@ import app.galeria.data.AlbumGrid
 import app.galeria.data.AlbumGrouper
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaSelection
-import app.galeria.data.SearchHistory
 import app.galeria.data.SortOrder
 import app.galeria.data.pinned
 import app.galeria.data.sortMediaItems
@@ -159,8 +158,6 @@ internal fun AlbumsScreen(
             items = sorted,
             expanded = expanded,
             selection = selection,
-            history = SearchHistory(),
-            onHistory = {},
             onSelection = onSelection,
             onOpen = { onOpen(ViewerRequest(it, detail.source)) },
             onRetry = onRetry,

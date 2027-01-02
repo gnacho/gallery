@@ -5,6 +5,7 @@ import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Apps
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Delete
@@ -90,6 +92,7 @@ import androidx.compose.ui.graphics.PathFillType
 
 object GalleryIcons {
     val Back = Icons.AutoMirrored.Outlined.ArrowBack
+    val Previous = Icons.AutoMirrored.Outlined.KeyboardArrowLeft
     val Forward = Icons.AutoMirrored.Outlined.KeyboardArrowRight
     val Remove = Icons.Outlined.Remove
     val GridHuge = Icons.Outlined.ViewAgenda
@@ -131,6 +134,7 @@ object GalleryIcons {
     val Settings = Icons.Outlined.Settings
     val Flip = Icons.Outlined.Flip
     val Crop = Icons.Outlined.Crop
+    val Trim = Icons.Outlined.ContentCut
     val Text = Icons.Outlined.TextFields
     val Draw = Icons.Outlined.Brush
     val Ai = Icons.Outlined.AutoAwesome

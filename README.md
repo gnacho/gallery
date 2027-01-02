@@ -18,7 +18,8 @@ The app ships as `app.galeria`, minSdk 35, targetSdk 36.
 - Image editor with crop, straighten, rotate, mirror, filters, color and tone
   adjustments, drawing, mosaic, text, borders, watermarks, moon composition and
   a magnifier.
-- Collage, image sequence export to MP4 and video trim with Media3.
+- Create grid with batch editing, instant photo templates, collage, image sequence
+  export to MP4 and video trim with Media3.
 - A home screen widget, a `GET_CONTENT` picker and `VIEW`, `SEND`,
   `SEND_MULTIPLE` and `EDIT` entry points.
 

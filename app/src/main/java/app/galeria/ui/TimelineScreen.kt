@@ -3,14 +3,15 @@ package app.galeria.ui
 import androidx.compose.runtime.derivedStateOf
 import java.time.format.FormatStyle
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,13 +28,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -83,8 +89,17 @@ import java.util.Locale
 internal data class SelectionActions(
     val onCompare: (List<MediaItem>) -> Unit = {},
     val onCreate: () -> Unit = {},
+    val onBatch: () -> Unit = {},
     val onPrint: (MediaItem) -> Unit = {},
     val onSelecting: (Boolean) -> Unit = {},
+)
+
+/** What makes a grid the results of a search in the whole library, which takes the screen. */
+internal class SearchHeader(
+    val onBack: () -> Unit,
+    /** The uris of each name. */
+    val people: Map<String, Set<String>>,
+    val albums: List<String>,
 )
 
 /** What makes a grid the view of one album. */
@@ -102,8 +117,6 @@ internal fun TimelineScreen(
     items: List<MediaItem>,
     expanded: Boolean,
     selection: MediaSelection,
-    history: SearchHistory,
-    onHistory: (SearchHistory) -> Unit,
     onSelection: (MediaSelection) -> Unit,
     onOpen: (MediaItem) -> Unit,
     onRetry: () -> Unit,
@@ -119,11 +132,13 @@ internal fun TimelineScreen(
     onPeople: () -> Unit,
     onSettings: () -> Unit,
     notes: Map<String, String> = emptyMap(),
-    searchInHeader: Boolean = true,
-    searchRequested: Boolean = false,
-    onSearchRequestHandled: () -> Unit = {},
+    /** Given where the header is the way to search. On a narrow screen that is the bottom bar. */
+    onSearch: (() -> Unit)? = null,
     selectionActions: SelectionActions = SelectionActions(),
     album: AlbumHeader? = null,
+    search: SearchHeader? = null,
+    history: SearchHistory = SearchHistory(),
+    onHistory: (SearchHistory) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var searchVisible by rememberSaveable { mutableStateOf(false) }
@@ -133,8 +148,12 @@ internal fun TimelineScreen(
     var detailsItem by remember { mutableStateOf<MediaItem?>(null) }
     val zone = remember { ZoneId.systemDefault() }
     // A bundle saved by an older version can hold a query with the bar closed: a filter nobody can see.
-    val activeQuery = if (searchVisible) query else ""
-    val filtered = remember(items, activeQuery, notes) { MediaSearch.filter(items, activeQuery, zone, notes) }
+    val activeQuery = if (searchVisible || search != null) query else ""
+    // The app's language, not a fixed one: "Dec 25, 2026" in English, "25 dic 2026" in Spanish.
+    val locale = LocalConfiguration.current.locales[0]
+    val people = search?.people.orEmpty()
+    val index = remember(items, notes, people, locale) { lazy { MediaSearch.index(items, zone, notes, people, locale) } }
+    val filtered = remember(index, activeQuery) { if (activeQuery.isBlank()) items else index.value.find(activeQuery) }
     // By name the dates are not in order, so they head nothing.
     val byName = album?.sort == SortOrder.NAME_ASC
     val sections = remember(filtered, byName) {
@@ -143,17 +162,9 @@ internal fun TimelineScreen(
     val selectedItems = items.filter { selection.contains(it.id) }
     val selecting = selection.count > 0
     val gridState = rememberLazyGridState()
-    // The app's language, not a fixed one: "Dec 25, 2026" in English, "25 dic 2026" in Spanish.
-    val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
     val undated = stringResource(R.string.undated)
 
-    LaunchedEffect(searchRequested) {
-        if (!searchRequested) return@LaunchedEffect
-        searchVisible = true
-        gridState.scrollToItem(0)
-        onSearchRequestHandled()
-    }
     val onSelecting by rememberUpdatedState(selectionActions.onSelecting)
     DisposableEffect(selecting) {
         onSelecting(selecting)
@@ -223,6 +234,16 @@ internal fun TimelineScreen(
                             onPrint = selectionActions.onPrint,
                             onDetails = { detailsItem = it },
                             onDelete = onDelete,
+                            onBatch = selectionActions.onBatch,
+                        )
+                    }
+                    search != null -> {
+                        RoundButton(GalleryIcons.Back, stringResource(R.string.close_search), onClick = search.onBack)
+                        SearchField(
+                            query = query,
+                            onQuery = { query = it },
+                            onSearch = { onHistory(history.record(query)) },
+                            modifier = Modifier.weight(1f).padding(start = 8.dp),
                         )
                     }
                     album != null -> {
@@ -243,14 +264,7 @@ internal fun TimelineScreen(
                     }
                     else -> {
                         HeaderTitle(topDate ?: title)
-                        // On a narrow screen search starts in the bottom bar.
-                        if (searchInHeader || searchVisible) {
-                            RoundButton(
-                                if (searchVisible) GalleryIcons.Close else GalleryIcons.Search,
-                                stringResource(if (searchVisible) R.string.close_search else R.string.search),
-                                onClick = toggleSearch,
-                            )
-                        }
+                        onSearch?.let { RoundButton(GalleryIcons.Search, stringResource(R.string.search), onClick = it) }
                         OverflowMenu { close ->
                             MenuAction(R.string.map, GalleryIcons.Map) { close(); onMap() }
                             MenuAction(R.string.people, GalleryIcons.Person) { close(); onPeople() }
@@ -261,32 +275,21 @@ internal fun TimelineScreen(
             }
             if (!selecting) album?.banner?.invoke()
             if (searchVisible) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp)) {
-                    TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        // Another query could hide items that are selected, and the actions would still take them.
-                        enabled = !selecting,
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                        leadingIcon = { Icon(GalleryIcons.Search, null) },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onHistory(history.record(query)) }),
-                    )
-                    if (!selecting && query.isBlank() && history.entries.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            history.entries.forEach { entry ->
-                                TextButton(onClick = { query = entry }) { Text(entry) }
-                            }
-                        }
-                    }
-                }
+                TextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
+                    // Another query could hide items that are selected, and the actions would still take them.
+                    enabled = !selecting,
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.search_placeholder)) },
+                    leadingIcon = { Icon(GalleryIcons.Search, null) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                )
             }
-            if (items.isEmpty()) {
+            if (search != null && activeQuery.isBlank()) {
+                SearchSuggestions(history.entries, search) { query = it }
+            } else if (items.isEmpty()) {
                 EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_message), onRetry)
             } else if (filtered.isEmpty()) {
                 MessageDestination(stringResource(R.string.no_results_title), stringResource(R.string.no_results_message))
@@ -300,9 +303,9 @@ internal fun TimelineScreen(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 ) {
-                    sections.forEachIndexed { index, section ->
+                    sections.forEachIndexed { position, section ->
                         // The header of the Photos screen already says the first date.
-                        if (!byName && (album != null || index > 0)) {
+                        if (!byName && (album != null || search != null || position > 0)) {
                             item(key = "date-${section.date}", span = { GridItemSpan(maxLineSpan) }) {
                                 Text(
                                     section.date?.format(formatter) ?: undated,
@@ -317,7 +320,14 @@ internal fun TimelineScreen(
                             MediaGridCell(
                                 item = item,
                                 selected = selection.contains(item.id),
-                                onClick = { if (selecting) onSelection(selection.toggle(item.id)) else onOpen(item) },
+                                onClick = {
+                                    if (selecting) {
+                                        onSelection(selection.toggle(item.id))
+                                    } else {
+                                        if (search != null) onHistory(history.record(query))
+                                        onOpen(item)
+                                    }
+                                },
                                 onLongClick = { onSelection(selection.toggle(item.id)) },
                                 onEnlarge = if (selecting) {
                                     { onOpen(item) }
@@ -343,6 +353,73 @@ internal fun TimelineScreen(
     }
     detailsItem?.let { item ->
         ModalBottomSheet(onDismissRequest = { detailsItem = null }) { MediaDetailsPanel(item) }
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier) {
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    // Only when it opens: not after folding, nor on the way back from a result.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) focus.requestFocus()
+        opened = true
+    }
+    TextField(
+        value = query,
+        onValueChange = onQuery,
+        modifier = modifier.focusRequester(focus),
+        singleLine = true,
+        placeholder = { Text(stringResource(R.string.search_all_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        trailingIcon = if (query.isEmpty()) {
+            null
+        } else {
+            { IconButton(onClick = { onQuery("") }) { Icon(GalleryIcons.Close, stringResource(R.string.clear_search)) } }
+        },
+        shape = CircleShape,
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            onSearch()
+            focusManager.clearFocus()
+        }),
+    )
+}
+
+private const val MAX_SUGGESTIONS = 12
+
+/** What to look for before anything is written. */
+@Composable
+private fun SearchSuggestions(recent: List<String>, search: SearchHeader, onQuery: (String) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        listOf(
+            R.string.recent_searches to recent,
+            R.string.people to search.people.keys.sorted(),
+            R.string.albums to search.albums,
+        ).forEach { (title, entries) ->
+            if (entries.isNotEmpty()) {
+                Text(
+                    stringResource(title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    entries.take(MAX_SUGGESTIONS).forEach { entry ->
+                        SuggestionChip(
+                            onClick = { onQuery(entry) },
+                            label = { Text(entry, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -417,6 +494,7 @@ private fun SelectionMenu(
     onPrint: (MediaItem) -> Unit,
     onDetails: (MediaItem) -> Unit,
     onDelete: (List<MediaItem>) -> Unit,
+    onBatch: () -> Unit,
 ) {
     // Albums are of the library, and what is in the trash is not in it.
     val inLibrary = selected.none { it.isTrashed }
@@ -426,6 +504,9 @@ private fun SelectionMenu(
             MenuAction(R.string.move_to_album, GalleryIcons.Album) { close(); onMoveToAlbum() }
             MenuAction(R.string.copy_to_album, GalleryIcons.Copy) { close(); onCopyToAlbum() }
             MenuAction(R.string.create_album, GalleryIcons.Album) { close(); onCreateAlbum() }
+            if (Creation.BATCH.takes(selected) && Creation.BATCH.of(selected) == selected) {
+                MenuAction(R.string.batch_edit, GalleryIcons.Adjust) { close(); onBatch() }
+            }
         }
         val allFavorite = selected.isNotEmpty() && selected.all { it.isFavorite }
         MenuAction(

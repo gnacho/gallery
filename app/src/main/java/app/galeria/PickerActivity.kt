@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,13 +51,16 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.galeria.R
+import app.galeria.data.LibraryOrganizerStore
 import app.galeria.data.MediaItem
+import app.galeria.data.MediaSelection
 import app.galeria.data.MediaStoreRepository
 import app.galeria.data.PickerContent
 import app.galeria.data.PickerResults
 import app.galeria.data.loadPickerContent
 import app.galeria.ui.GalleryTheme
 import app.galeria.ui.MediaImage
+import app.galeria.ui.MediaSelectionSaver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,17 +72,23 @@ class PickerActivity : ComponentActivity() {
         val allowMultiple = intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
         val requestedType = intent.type
         val requestedExtraTypes = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList()
+        val fewest = intent.getIntExtra(EXTRA_FEWEST, 1)
+        val most = intent.getIntExtra(EXTRA_MOST, Int.MAX_VALUE)
+        val onlyShown = intent.getBooleanExtra(EXTRA_ONLY_SHOWN, false)
         setResult(Activity.RESULT_CANCELED)
         setContent {
             GalleryTheme {
                 var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
-                var selected by remember { mutableStateOf<Set<Uri>>(emptySet()) }
+                var selected by rememberSaveable(stateSaver = MediaSelectionSaver) { mutableStateOf(MediaSelection()) }
                 var loading by remember { mutableStateOf(true) }
                 var denied by remember { mutableStateOf(false) }
                 suspend fun load() {
                     loading = true
                     val content = withContext(Dispatchers.IO) {
-                        loadPickerContent(requestedType, requestedExtraTypes) { MediaStoreRepository(this@PickerActivity).load() }
+                        loadPickerContent(requestedType, requestedExtraTypes) {
+                            val all = MediaStoreRepository(this@PickerActivity).load()
+                            if (onlyShown) LibraryOrganizerStore(this@PickerActivity).load().shown(all) else all
+                        }
                     }
                     denied = content is PickerContent.Denied
                     items = when (content) {
@@ -113,20 +123,27 @@ class PickerActivity : ComponentActivity() {
                     }
                 }
                 Scaffold(
-                    topBar = { TopAppBar(title = { Text(stringResource(if (allowMultiple) R.string.picker_select_multiple else R.string.picker_select_single)) }) },
+                    topBar = {
+                        val title = when {
+                            !allowMultiple -> stringResource(R.string.picker_select_single)
+                            most < Int.MAX_VALUE -> stringResource(R.string.picker_select_range, fewest, most)
+                            else -> stringResource(R.string.picker_select_multiple)
+                        }
+                        TopAppBar(title = { Text(title) })
+                    },
                     bottomBar = {
                         Button(
                             onClick = {
-                                val chosen = items.filter { selected.contains(Uri.parse(it.uri)) }.map { Uri.parse(it.uri) }
+                                val chosen = items.filter { selected.contains(it.id) }.map { Uri.parse(it.uri) }
                                 if (chosen.isNotEmpty()) {
                                     setResult(Activity.RESULT_OK, if (allowMultiple) PickerResults.multiple(chosen, getString(R.string.app_name)) else PickerResults.single(chosen.first()))
                                     finish()
                                 }
                             },
-                            enabled = selected.isNotEmpty(),
+                            enabled = selected.count >= fewest,
                             // The activity draws edge to edge: without this the button is under the system navigation.
                             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
-                        ) { Text(if (selected.isEmpty()) stringResource(R.string.picker_select_continue) else stringResource(R.string.picker_confirm, selected.size)) }
+                        ) { Text(if (selected.count == 0) stringResource(R.string.picker_select_continue) else stringResource(R.string.picker_confirm, selected.count)) }
                     },
                 ) { padding ->
                     when {
@@ -141,14 +158,13 @@ class PickerActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize().padding(padding),
                         ) {
                             items(items, key = { it.uri }) { item ->
-                                val uri = Uri.parse(item.uri)
-                                val isSelected = selected.contains(uri)
+                                val isSelected = selected.contains(item.id)
                                 Box(
                                     Modifier.aspectRatio(1f).clickable {
                                         selected = when {
-                                            isSelected -> selected - uri
-                                            allowMultiple -> selected + uri
-                                            else -> setOf(uri)
+                                            !allowMultiple && !isSelected -> MediaSelection(setOf(item.id))
+                                            isSelected || selected.count < most -> selected.toggle(item.id)
+                                            else -> selected
                                         }
                                     },
                                 ) {
@@ -172,7 +188,12 @@ class PickerActivity : ComponentActivity() {
         Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
     ).any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
-    private companion object {
-        const val TAG = "PickerActivity"
+    companion object {
+        private const val TAG = "PickerActivity"
+
+        /** For the screens of this app that need a number of items, and only what the library shows. */
+        const val EXTRA_FEWEST = "app.galeria.extra.FEWEST"
+        const val EXTRA_MOST = "app.galeria.extra.MOST"
+        const val EXTRA_ONLY_SHOWN = "app.galeria.extra.ONLY_SHOWN"
     }
 }

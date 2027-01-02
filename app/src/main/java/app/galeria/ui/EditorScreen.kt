@@ -13,15 +13,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -293,22 +290,7 @@ private fun ItemEditor(
                 ) { Text(stringResource(if (saving) R.string.saving else R.string.save), maxLines = 1) }
             }
         }
-        if (sideways) {
-            // A phone on its side has no height for the photo and the controls.
-            Row(Modifier.fillMaxSize()) {
-                photo(Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                    topBar()
-                    controls()
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                topBar()
-                photo(Modifier.weight(1f).fillMaxWidth())
-                controls()
-            }
-        }
+        EditorPanes(sideways, topBar, photo, controls)
     }
     when (dialog) {
         EditorDialog.NONE -> Unit
@@ -360,7 +342,7 @@ private fun ItemEditor(
 
 /** What the open tool offers, over the toolbar. */
 @Composable
-private fun ToolOptions(
+internal fun ToolOptions(
     tool: EditorTool,
     state: ImageEditState,
     source: Bitmap?,
@@ -372,6 +354,8 @@ private fun ToolOptions(
     onEditText: (TextOverlay) -> Unit,
     onSticker: (String) -> Unit,
     onEditWatermark: () -> Unit,
+    /** Whether the photo can be measured to adjust it by itself. */
+    auto: Boolean = true,
 ) {
     val onState = actions.change
     val geometry = source?.let { EditGeometry(it.width, it.height, state) }
@@ -424,10 +408,12 @@ private fun ToolOptions(
                 onFinished = actions.settle,
             )
             EditorOptions {
-                val auto = remember(source) { source?.let(AutoAdjust::of) } ?: AutoAdjust.NONE
-                val applied = auto != AutoAdjust.NONE && auto.isIn(state)
-                RoundOption(GalleryIcons.Ai, stringResource(R.string.auto), selected = applied) {
-                    onState((if (applied) AutoAdjust.NONE else auto).applyTo(state))
+                if (auto) {
+                    val measured = remember(source) { source?.let(AutoAdjust::of) } ?: AutoAdjust.NONE
+                    val applied = measured != AutoAdjust.NONE && measured.isIn(state)
+                    RoundOption(GalleryIcons.Ai, stringResource(R.string.auto), selected = applied) {
+                        onState((if (applied) AutoAdjust.NONE else measured).applyTo(state))
+                    }
                 }
                 Adjustment.entries.forEach { option ->
                     RoundOption(
@@ -486,7 +472,7 @@ private fun ToolOptions(
 }
 
 @Composable
-private fun EditorTextDialog(
+internal fun EditorTextDialog(
     title: String,
     label: String,
     action: String,

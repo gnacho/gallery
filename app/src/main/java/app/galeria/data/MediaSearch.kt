@@ -2,34 +2,76 @@ package app.galeria.data
 
 import java.text.Normalizer
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.chrono.IsoChronology
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.FormatStyle
 import java.util.Locale
 
 object MediaSearch {
+    /** What can be found in each item, worked out once: a query is then only looked up. */
+    class Index internal constructor(private val entries: List<Pair<MediaItem, String>>) {
+        /** The items with every word of [query], in any place and order. */
+        fun find(query: String): List<MediaItem> {
+            val terms = normalize(query).split(spaces).filter { it.isNotBlank() }
+            return entries.filter { (_, text) -> terms.all(text::contains) }.map { it.first }
+        }
+    }
+
+    /** [people] has the uris of each name. Dates are found as they are written in [locale]. */
+    fun index(
+        items: List<MediaItem>,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        notes: Map<String, String> = emptyMap(),
+        people: Map<String, Set<String>> = emptyMap(),
+        locale: Locale = Locale.getDefault(),
+    ): Index {
+        val names = mutableMapOf<String, MutableList<String>>()
+        people.forEach { (name, uris) -> uris.forEach { names.getOrPut(it) { mutableListOf() } += name } }
+        val formats = dateFormats(locale)
+        // Most of the items share their day with others.
+        val dates = mutableMapOf<LocalDate, String>()
+        return Index(
+            items.map { item ->
+                val date = item.dateTakenMillis?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
+                val fields = listOfNotNull(
+                    item.displayName,
+                    item.bucketName,
+                    item.mimeType,
+                    notes[item.uri],
+                    date?.let { day -> dates.getOrPut(day) { formats.joinToString("\n") { it.format(day) } } },
+                ) + names[item.uri].orEmpty()
+                item to normalize(fields.joinToString("\n"))
+            },
+        )
+    }
+
     fun filter(
         items: List<MediaItem>,
         query: String,
         zoneId: ZoneId = ZoneId.systemDefault(),
         notes: Map<String, String> = emptyMap(),
-    ): List<MediaItem> {
-        val terms = normalize(query).split(Regex("\\s+")).filter { it.isNotBlank() }
-        if (terms.isEmpty()) return items
-        return items.filter { item ->
-            val haystack = buildList {
-                add(normalize(item.displayName))
-                add(normalize(item.bucketName.orEmpty()))
-                add(normalize(item.mimeType))
-                add(normalize(notes[item.uri].orEmpty()))
-                item.dateTakenMillis?.let { timestamp ->
-                    add(Instant.ofEpochMilli(timestamp).atZone(zoneId).year.toString())
-                }
-            }.joinToString(" ")
-            terms.all { term -> haystack.contains(term) }
-        }
+    ): List<MediaItem> = if (query.isBlank()) items else index(items, zoneId, notes).find(query)
+
+    /** In words, in numbers with and without the zeros, and as in the names of many files. */
+    private fun dateFormats(locale: Locale): List<DateTimeFormatter> {
+        val numbers = DateTimeFormatterBuilder
+            .getLocalizedDateTimePattern(FormatStyle.SHORT, null, IsoChronology.INSTANCE, locale)
+            .replace(Regex("y+"), "yyyy")
+        return listOf(
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale),
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale),
+            DateTimeFormatter.ofPattern(numbers, locale),
+            DateTimeFormatter.ofPattern(numbers.replace(Regex("d+"), "dd").replace(Regex("M+"), "MM"), locale),
+            DateTimeFormatter.ISO_LOCAL_DATE,
+        )
     }
 
-    private fun normalize(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "")
-        .lowercase(Locale.ROOT)
-        .trim()
+    private val spaces = Regex("\\s+")
+    private val marks = Regex("\\p{Mn}+")
+
+    private fun normalize(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFD).replace(marks, "").lowercase(Locale.ROOT).trim()
 }

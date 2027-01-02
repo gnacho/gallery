@@ -1,5 +1,7 @@
 package app.galeria.data
 
+import java.time.ZoneOffset
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -29,5 +31,30 @@ class MediaSearchTest {
         assertEquals(listOf(2L), MediaSearch.filter(items, "video/mp4").map { it.id })
         assertEquals(listOf(1L, 2L), MediaSearch.filter(items, "2024").map { it.id })
         assertEquals(items, MediaSearch.filter(items, "   "))
+    }
+
+    @Test
+    fun findsPeopleByName() {
+        val people = mapOf("Lucía" to setOf("content://media/2", "content://media/3"), "Ana" to setOf("content://media/3"))
+
+        val index = MediaSearch.index(items, ZoneOffset.UTC, people = people)
+
+        assertEquals(listOf(2L, 3L), index.find("lucia").map { it.id })
+        assertEquals(listOf(3L), index.find("ana lucía").map { it.id })
+        assertEquals(listOf(2L), index.find("lucía playa").map { it.id })
+        assertEquals(emptyList<Long>(), index.find("lucía cámara").map { it.id })
+    }
+
+    @Test
+    fun findsDatesAsTheyAreWritten() {
+        // January 1st, 2024.
+        val spanish = MediaSearch.index(items, ZoneOffset.UTC, locale = Locale.forLanguageTag("es-ES"))
+        for (query in listOf("enero", "1 de enero", "enero 2024", "ENERO de 2024", "1/1/2024", "01/01/2024", "2024-01-01")) {
+            assertEquals(query, listOf(1L, 2L), spanish.find(query).map { it.id })
+        }
+        assertEquals(emptyList<Long>(), spanish.find("febrero").map { it.id })
+
+        val english = MediaSearch.index(items, ZoneOffset.UTC, locale = Locale.US)
+        assertEquals(listOf(1L, 2L), english.find("January 1, 2024").map { it.id })
     }
 }
