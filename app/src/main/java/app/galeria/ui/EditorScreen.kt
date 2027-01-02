@@ -59,7 +59,6 @@ import app.galeria.data.ImageEditState
 import app.galeria.data.ImageEditorRenderer
 import app.galeria.data.ImageFilter
 import app.galeria.data.MediaItem
-import app.galeria.data.OriginalMedia
 import app.galeria.data.TextOverlay
 import app.galeria.data.WatermarkSpec
 import kotlinx.coroutines.Dispatchers
@@ -86,9 +85,7 @@ internal fun EditorScreen(
     /** True once another item is waiting for the editor, even before a frame has put it here. */
     isReplaced: () -> Boolean = { false },
     save: (MediaItem, ImageEditState) -> Unit = LocalContext.current.let { context ->
-        { edited, state ->
-            ImageEditorRenderer.save(context.contentResolver, edited, state, OriginalMedia.canReadLocation(context))
-        }
+        { edited, state -> ImageEditorRenderer.save(context, edited, state) }
     },
 ) {
     val context = LocalContext.current

@@ -699,10 +699,7 @@ fun GalleryApp(
                         batch = work.batch,
                         onSave = { edit ->
                             val application = context.applicationContext
-                            val withLocation = OriginalMedia.canReadLocation(application)
-                            work.startBatch(creationItems) {
-                                ImageEditorRenderer.save(application.contentResolver, it, edit, withLocation)
-                            }
+                            work.startBatch(creationItems) { ImageEditorRenderer.save(application, it, edit) }
                         },
                         onCancel = work::cancelBatch,
                         onFinished = {

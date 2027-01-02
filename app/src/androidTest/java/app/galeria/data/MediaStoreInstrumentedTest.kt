@@ -64,7 +64,7 @@ class MediaStoreInstrumentedTest {
         val (sourceUri, sourceItem) = SyntheticMedia.importImage(resolver)
         created += sourceUri
 
-        val edited = ImageEditorRenderer.save(resolver, sourceItem, ImageEditState(rotationDegrees = 90))
+        val edited = ImageEditorRenderer.save(context, sourceItem, ImageEditState(rotationDegrees = 90))
         created += edited
 
         val bitmap = BitmapFactory.decodeStream(resolver.openInputStream(edited))
@@ -72,6 +72,20 @@ class MediaStoreInstrumentedTest {
         assertEquals(72, bitmap.width)
         assertEquals(96, bitmap.height)
         assertTrue(bitmap.getPixel(bitmap.width / 2, bitmap.height / 2) != 0)
+    }
+
+    @Test
+    fun anEditedUltraHdrPhotoIsStillUltraHdr() {
+        val plain = requireNotNull(BitmapFactory.decodeByteArray(SyntheticMedia.jpegBytes(), 0, SyntheticMedia.jpegBytes().size))
+        val (sourceUri, sourceItem) = SyntheticMedia.importImage(resolver, UltraHdrExport.encode(plain))
+        created += sourceUri
+
+        val edited = ImageEditorRenderer.save(context, sourceItem, ImageEditState(rotationDegrees = 90))
+        created += edited
+
+        val bitmap = requireNotNull(BitmapFactory.decodeStream(resolver.openInputStream(edited)))
+        val gainMap = assertNotNull(bitmap.gainmap).gainmapContents
+        assertTrue(gainMap.height > gainMap.width, "The gain map is turned like the photo")
     }
 
     private fun Uri.singleColumn(column: String): String {

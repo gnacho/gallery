@@ -235,6 +235,47 @@ class ImageEditorSaveTest {
     }
 
     @Test
+    fun theLimitFollowsTheFreeMemory() {
+        assertEquals(ImageEditorRenderer.MAX_DECODED_PIXELS, ImageEditorRenderer.maxPixelsFor(-1))
+        assertEquals(ImageEditorRenderer.MAX_DECODED_PIXELS, ImageEditorRenderer.maxPixelsFor(300_000_000))
+        // A photo of 50 MP is not reduced with 1 GB to spare.
+        assertEquals(1, ImageEditorRenderer.sampleSizeFor(8160, 6120, ImageEditorRenderer.maxPixelsFor(1_000_000_000)))
+        assertEquals(1, ImageEditorRenderer.sampleSizeFor(16320, 12240, ImageEditorRenderer.maxPixelsFor(8_000_000_000)))
+    }
+
+    /** The order of Android, whose XMP is moved to the front when the metadata is written. */
+    private fun withXmpAfterTheIndex(photo: ByteArray): ByteArray {
+        val xmpEnd = 4 + (ByteBuffer.wrap(photo).getShort(4).toInt() and 0xFFFF)
+        val indexEnd = xmpEnd + 90
+        val moved = photo.copyOfRange(0, 2) + photo.copyOfRange(xmpEnd, indexEnd) +
+            photo.copyOfRange(2, xmpEnd) + photo.copyOfRange(indexEnd, photo.size)
+        val gainMapOffset = 2 + 8 + 50 + 16 + 8
+        return moved.also { ByteBuffer.wrap(it).run { putInt(gainMapOffset, getInt(gainMapOffset) + xmpEnd - 2) } }
+    }
+
+    @Test
+    fun theIndexOfAnUltraHdrPhotoKnowsItsMetadata() {
+        val photo = withXmpAfterTheIndex(UltraHdrExport.encode(photo(64, 48)))
+        val file = File.createTempFile("index", ".jpg")
+        try {
+            file.writeBytes(photo)
+            MultiPictureFormat.keepingIndex(file) {
+                ExifInterface(file).apply { setAttribute(ExifInterface.TAG_MODEL, "Pixel 8") }.saveAttributes()
+            }
+
+            val bytes = file.readBytes()
+            val start = String(bytes, Charsets.ISO_8859_1).indexOf("MPF\u0000") + 4
+            val index = ByteBuffer.wrap(bytes, start, 82).slice()
+            val gainMap = start + index.getInt(50 + 16 + 8)
+            assertEquals("The first picture ends where the gain map starts", gainMap, index.getInt(50 + 4))
+            assertEquals(0xFFD8.toShort(), ByteBuffer.wrap(bytes).getShort(gainMap))
+            assertEquals(bytes.size, gainMap + index.getInt(50 + 16 + 4))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun savesTheImageWhenWritingExifFails() {
         var temporary: File? = null
 
