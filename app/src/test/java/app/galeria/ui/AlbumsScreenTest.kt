@@ -2,6 +2,8 @@ package app.galeria.ui
 
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,8 +11,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.galeria.data.AlbumGrid
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaSelection
+import app.galeria.data.PersonGroup
 import app.galeria.data.SortOrder
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -87,12 +91,12 @@ class AlbumsScreenTest {
     @Test
     fun longPressPinsAnAlbumAndTheOthersGoBelow() {
         show()
-        composeRule.onNodeWithText("Otros álbumes").assertDoesNotExist()
+        composeRule.onNodeWithText("Otros").assertDoesNotExist()
 
         thumbnail(3).performTouchInput { longClick() }
         composeRule.onNodeWithText("Anclar").performClick()
 
-        composeRule.onNodeWithText("Otros álbumes").assertExists()
+        composeRule.onNodeWithText("Otros").assertExists()
         thumbnail(3).performTouchInput { longClick() }
         composeRule.onNodeWithText("Desanclar").assertExists()
     }
@@ -121,24 +125,96 @@ class AlbumsScreenTest {
         composeRule.onNodeWithText("Álbumes").assertExists()
     }
 
+    @Test
+    fun thePinnedAlbumsFollowTheirOrder() {
+        pinned = listOf(city.bucketId, beach[0].bucketId)
+        show()
+
+        assertTrue(x("Ciudad") < x("Playa"))
+        composeRule.runOnIdle { pinned = pinned.reversed() }
+        assertTrue(x("Playa") < x("Ciudad"))
+    }
+
+    @Test
+    fun onlyTheSectionsWithContentsAreThere() {
+        show()
+        listOf("Personas", "Lugares", "Creaciones", "Otros").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+
+        composeRule.runOnIdle { sections = AlbumSections(people = listOf(PersonGroup("Ana", beach))) }
+
+        composeRule.onNodeWithText("Ana").assertExists()
+        composeRule.onNodeWithText("Personas").performClick()
+        composeRule.runOnIdle { assertEquals(listOf("people"), opened) }
+        composeRule.onNodeWithText("Creaciones").assertDoesNotExist()
+    }
+
+    @Test
+    fun theArrowOfTheCreationsOpensThemAll() {
+        sections = AlbumSections(creations = beach)
+        show()
+
+        composeRule.onNodeWithText("Creaciones").performClick()
+
+        composeRule.onNodeWithText("Álbumes").assertDoesNotExist()
+        composeRule.onNodeWithText("Creaciones").assertExists()
+        composeRule.onNodeWithContentDescription("Volver").performClick()
+        composeRule.onNodeWithText("Álbumes").assertExists()
+    }
+
+    @Test
+    fun theRestOfTheAlbumsOpensAndOutlivesTheActivity() {
+        pinned = listOf(city.bucketId)
+        show()
+        composeRule.onNodeWithText("Otros").performClick()
+        composeRule.onNodeWithText("Álbumes").assertDoesNotExist()
+        composeRule.onNodeWithText("Playa").assertExists()
+
+        composeRule.activityRule.scenario.recreate()
+        show()
+
+        composeRule.onNodeWithText("Álbumes").assertDoesNotExist()
+        composeRule.onNodeWithText("Playa").assertExists()
+    }
+
+    @Test
+    fun theMenuChangesTheGrid() {
+        show()
+        val before = x("Ciudad") - x("Playa")
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithContentDescription("Cuadrícula pequeña").performClick()
+
+        composeRule.runOnIdle { assertEquals(AlbumGrid.SMALL, grid) }
+        assertTrue(x("Ciudad") - x("Playa") < before)
+    }
+
+    private val opened = mutableListOf<String>()
+
+    private fun x(text: String) = composeRule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.x
+
     private var sort by mutableStateOf<SortOrder?>(null)
-    private var pinned by mutableStateOf(emptySet<Long>())
+    private var pinned by mutableStateOf(emptyList<Long>())
+    private var sections by mutableStateOf(AlbumSections())
+    private var grid by mutableStateOf(AlbumGrid.LARGE)
+
+    // One lambda for both activities: Compose finds the saved state by the place the content was composed from.
+    private val content: @Composable () -> Unit = {
+        GalleryTheme(dynamicColor = false, darkTheme = true) {
+            AlbumsScreen(
+                items = items, favoriteItems = emptyList(), trashItems = trash, expanded = true,
+                selection = MediaSelection(), onSelection = {}, onOpen = {}, onRetry = {},
+                onShare = {}, onTrash = {}, onFavorite = {}, onDelete = {}, onCreateAlbum = {},
+                onMoveToAlbum = {}, onCopyToAlbum = {}, onHideAlbum = {}, customAlbumNames = emptySet(),
+                onRenameAlbum = {}, onDeleteAlbum = {}, onPrivate = {}, onOpenPrivate = {}, onMap = {},
+                onPeople = { opened += "people" }, onSettings = {}, pinnedAlbums = pinned,
+                onTogglePin = { pinned = if (it in pinned) pinned - it else pinned + it },
+                albumSort = sort, onAlbumSort = { sort = it },
+                sections = sections, grid = grid, onGrid = { grid = it },
+            )
+        }
+    }
 
     private fun show() {
-        composeRule.setContent {
-            GalleryTheme(dynamicColor = false, darkTheme = true) {
-                AlbumsScreen(
-                    items = items, favoriteItems = emptyList(), trashItems = trash, expanded = true,
-                    selection = MediaSelection(), onSelection = {}, onOpen = {}, onRetry = {},
-                    onShare = {}, onTrash = {}, onFavorite = {}, onDelete = {}, onCreateAlbum = {},
-                    onMoveToAlbum = {}, onCopyToAlbum = {}, onHideAlbum = {}, customAlbumNames = emptySet(),
-                    onRenameAlbum = {}, onDeleteAlbum = {}, onPrivate = {}, onOpenPrivate = {}, onMap = {},
-                    onPeople = {}, onSettings = {}, pinnedAlbums = pinned,
-                    onTogglePin = { pinned = if (it in pinned) pinned - it else pinned + it },
-                    albumSort = sort, onAlbumSort = { sort = it },
-                )
-            }
-        }
+        composeRule.activityRule.scenario.onActivity { it.setContent(content = content) }
         composeRule.waitForIdle()
     }
 

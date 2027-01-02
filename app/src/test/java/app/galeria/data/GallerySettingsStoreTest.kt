@@ -13,7 +13,7 @@ class GallerySettingsStoreTest {
     @Test
     fun restoresAppearanceAndPlaybackPreferences() {
         val context = RuntimeEnvironment.getApplication()
-        val expected = GallerySettings(dynamicColor = false, showVideos = false, slideshowSeconds = 8)
+        val expected = GallerySettings(dynamicColor = false, showVideos = false, slideshowSeconds = 8, albumGrid = AlbumGrid.SMALL)
 
         GallerySettingsStore(context).save(expected)
 

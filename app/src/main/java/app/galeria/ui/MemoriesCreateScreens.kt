@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +47,6 @@ import app.galeria.R
 import app.galeria.data.CollageRenderer
 import app.galeria.data.MediaItem
 import app.galeria.data.MemoryGrouper
-import app.galeria.data.MemorySection
 import app.galeria.data.MediaStoreOperations
 import app.galeria.data.SlideshowPlan
 import app.galeria.data.SlideshowVideoExporter
@@ -62,16 +62,17 @@ import java.util.UUID
 @Composable
 internal fun MemoriesScreen(items: List<MediaItem>, onOpen: (MediaItem) -> Unit, slideshowSeconds: Int = 4) {
     val memories = remember(items) { MemoryGrouper.group(items, LocalDate.now(), ZoneId.systemDefault()) }
-    var playing by remember { mutableStateOf<MemorySection?>(null) }
-    var annualVisible by remember { mutableStateOf(false) }
+    var playingYear by rememberSaveable { mutableStateOf<Int?>(null) }
+    val playing = memories.firstOrNull { it.year == playingYear }
+    var annualVisible by rememberSaveable { mutableStateOf(false) }
     if (annualVisible) {
         AnnualReviewScreen(items = items, onOpen = onOpen, onClose = { annualVisible = false })
         return
     }
     if (playing != null) {
         OnDark {
-            Slideshow(items = requireNotNull(playing).items, title = stringResource(R.string.memory_of_year, requireNotNull(playing).year), slideshowSeconds = slideshowSeconds) {
-                playing = null
+            Slideshow(items = playing.items, title = stringResource(R.string.memory_of_year, playing.year), slideshowSeconds = slideshowSeconds) {
+                playingYear = null
             }
         }
         return
@@ -103,7 +104,7 @@ internal fun MemoriesScreen(items: List<MediaItem>, onOpen: (MediaItem) -> Unit,
                                 Text(stringResource(R.string.on_this_day), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium)
                                 Text(memory.year.toString(), style = MaterialTheme.typography.headlineMedium)
                             }
-                            IconButton(onClick = { playing = memory }) {
+                            IconButton(onClick = { playingYear = memory.year }) {
                                 Icon(GalleryIcons.Slideshow, stringResource(R.string.play_memory))
                             }
                         }

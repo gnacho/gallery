@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import app.galeria.PickerActivity
 import app.galeria.R
+import app.galeria.data.AlbumGrid
 import app.galeria.data.AlbumGrouper
 import app.galeria.data.AlbumTransferPlan
 import app.galeria.data.GalleryContentFilter
@@ -79,6 +80,7 @@ import app.galeria.data.MediaSelection
 import app.galeria.data.MediaStoreOperations
 import app.galeria.data.MediaStoreRequests
 import app.galeria.data.OriginalMedia
+import app.galeria.data.PeopleStore
 import app.galeria.data.SearchHistory
 import app.galeria.data.ShareIntents
 import app.galeria.data.SortOrder
@@ -86,6 +88,7 @@ import app.galeria.data.sortMediaItems
 import app.galeria.data.UltraHdrExport
 import app.galeria.data.VaultAuthenticator
 import app.galeria.data.isInMediaStore
+import app.galeria.data.pinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -151,10 +154,10 @@ fun GalleryApp(
     // Saved, because the system dialog that decides about it can outlive this activity.
     var pendingExternalRemoval by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingRename by rememberSaveable(stateSaver = PendingRenameSaver) { mutableStateOf(null) }
-    var albumDialogVisible by remember { mutableStateOf(false) }
-    var albumName by remember { mutableStateOf("") }
-    var renamingAlbum by remember { mutableStateOf<String?>(null) }
-    var albumPendingDeletion by remember { mutableStateOf<String?>(null) }
+    var albumDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var albumName by rememberSaveable { mutableStateOf("") }
+    var renamingAlbum by rememberSaveable { mutableStateOf<String?>(null) }
+    var albumPendingDeletion by rememberSaveable { mutableStateOf<String?>(null) }
     var transferDialogVisible by rememberSaveable { mutableStateOf(false) }
     var transferIsMove by rememberSaveable { mutableStateOf(false) }
     var transferAlbumName by rememberSaveable { mutableStateOf("") }
@@ -167,9 +170,10 @@ fun GalleryApp(
         transferDialogVisible = true
     }
     var pendingMove by rememberSaveable(stateSaver = PendingMoveSaver) { mutableStateOf(null) }
-    var settingsVisible by remember { mutableStateOf(false) }
-    var mapVisible by remember { mutableStateOf(false) }
-    var peopleVisible by remember { mutableStateOf(false) }
+    var settingsVisible by rememberSaveable { mutableStateOf(false) }
+    var mapVisible by rememberSaveable { mutableStateOf(false) }
+    var peopleVisible by rememberSaveable { mutableStateOf(false) }
+    var customizing by rememberSaveable { mutableStateOf(false) }
     // Whether a grid on screen is in selection mode, which takes the place of the bottom bar.
     var selecting by remember { mutableStateOf(false) }
     // By uri and saved, so that it survives folding the phone.
@@ -413,8 +417,18 @@ fun GalleryApp(
         // It follows what is hidden.
         GalleryWidgetProvider.requestRefresh(context)
     }
+    // The pins of an earlier version had no order, they were shown by the date of their albums: they start from there.
+    LaunchedEffect(organizer.pinsOrdered, items) {
+        if (!organizer.pinsOrdered && items.isNotEmpty()) {
+            updateOrganizer(organizer.orderPins(AlbumGrouper.group(items).map { it.id }))
+        }
+    }
+    val places = remember { ViewModelProvider(context as ComponentActivity)[PlacesViewModel::class.java] }
+    // Read again on the way back from the screen that names them.
+    val people = remember(peopleVisible, vault.extrasVersion) { PeopleStore(context).assignments() }
+    val sections = remember(items, rawItems, people, places.found) { AlbumSections.of(items, rawItems, people, places.found) }
     // A new album starts empty: its name is asked first, and then its photos in the picker of the app.
-    var newAlbumFromPicker by remember { mutableStateOf(false) }
+    var newAlbumFromPicker by rememberSaveable { mutableStateOf(false) }
     var pendingAlbum by rememberSaveable { mutableStateOf<String?>(null) }
     val albumPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val name = pendingAlbum
@@ -467,6 +481,21 @@ fun GalleryApp(
                         mapVisible = false
                         onOpen(libraryRequest(it, timelineItems))
                     },
+                )
+            }
+            customizing -> {
+                BackHandler { customizing = false }
+                val unnamed = stringResource(R.string.unnamed_album)
+                CustomizeAlbumsScreen(
+                    albums = remember(items, unnamed) { AlbumGrouper.group(items, unnamed) },
+                    listed = remember(rawItems, organizer, unnamed) { AlbumGrouper.group(organizer.listed(rawItems), unnamed) },
+                    pinned = organizer.pinnedBuckets,
+                    hidden = organizer.hiddenBuckets,
+                    onTogglePin = { updateOrganizer(organizer.togglePinned(it)) },
+                    onOrder = { updateOrganizer(organizer.orderPins(it)) },
+                    onRestore = { updateOrganizer(organizer.copy(pinnedBuckets = emptyList())) },
+                    onToggleHidden = { updateOrganizer(organizer.toggleHidden(it)) },
+                    onClose = { customizing = false },
                 )
             }
             settingsVisible -> {
@@ -527,6 +556,7 @@ fun GalleryApp(
                     ViewerSource.Favorites -> favoriteItems
                     ViewerSource.Trash -> trashItems
                     ViewerSource.External -> state.externalItems
+                    ViewerSource.Creations -> sections.creations
                     is ViewerSource.Album -> remember(items, source) {
                         AlbumGrouper.group(items).firstOrNull { it.id == source.id }?.items.orEmpty()
                     }
@@ -534,7 +564,7 @@ fun GalleryApp(
                 // An album is paged in the order its grid shows.
                 val order = albumSort
                 val viewerItems = when (state.viewerSource) {
-                    is ViewerSource.Album, ViewerSource.Favorites, ViewerSource.Trash ->
+                    is ViewerSource.Album, ViewerSource.Favorites, ViewerSource.Trash, ViewerSource.Creations ->
                         remember(sourceItems, order) { order?.let { sortMediaItems(sourceItems, it) } ?: sourceItems }
                     else -> sourceItems
                 }
@@ -689,6 +719,11 @@ fun GalleryApp(
                                 albumSort = albumSort,
                                 defaultSort = settings.sortOrder,
                                 onAlbumSort = { albumSort = it },
+                                sections = sections,
+                                onFindPlaces = { places.find(items) },
+                                grid = settings.albumGrid,
+                                onGrid = { onSettings(settings.copy(albumGrid = it)) },
+                                onCustomize = { customizing = true },
                                 requestedAlbum = requestedAlbum,
                                 onAlbumRequestHandled = { requestedAlbum = null },
                             )
@@ -696,38 +731,37 @@ fun GalleryApp(
                         }
                     }
                 }
-                if (expanded) {
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        val unnamed = stringResource(R.string.unnamed_album)
-                        GallerySidePanel(
-                            selected = state.destination.section,
-                            open = panelOpen,
-                            // The pinned ones, or all of them while none is.
-                            albums = remember(items, unnamed, organizer.pinnedBuckets) {
-                                val all = AlbumGrouper.group(items, unnamed)
-                                all.filter { it.id in organizer.pinnedBuckets }.ifEmpty { all }
-                            },
-                            onToggle = { panelOpen = !panelOpen },
-                            onDestination = onDestination,
-                            onAlbum = {
-                                requestedAlbum = it
-                                onDestination(GalleryDestination.Albums)
-                            },
-                        )
+                // The library is called from one place for both widths: from two, folding the phone would lose what is saved in it.
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        if (expanded) {
+                            val unnamed = stringResource(R.string.unnamed_album)
+                            GallerySidePanel(
+                                selected = state.destination.section,
+                                open = panelOpen,
+                                // The pinned ones, or all of them while none is.
+                                albums = remember(items, unnamed, organizer.pinnedBuckets) {
+                                    val all = AlbumGrouper.group(items, unnamed)
+                                    all.pinned(organizer.pinnedBuckets).ifEmpty { all }
+                                },
+                                onToggle = { panelOpen = !panelOpen },
+                                onDestination = onDestination,
+                                onAlbum = {
+                                    requestedAlbum = it
+                                    onDestination(GalleryDestination.Albums)
+                                },
+                            )
+                        }
                         library(Modifier.weight(1f).fillMaxHeight())
                     }
-                } else {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        library(Modifier.weight(1f).fillMaxWidth())
-                        if (!selecting) GalleryBottomBar(
-                            selected = state.destination.section,
-                            onDestination = onDestination,
-                            onSearch = {
-                                searchRequested = true
-                                onDestination(GalleryDestination.Photos)
-                            },
-                        )
-                    }
+                    if (!expanded && !selecting) GalleryBottomBar(
+                        selected = state.destination.section,
+                        onDestination = onDestination,
+                        onSearch = {
+                            searchRequested = true
+                            onDestination(GalleryDestination.Photos)
+                        },
+                    )
                 }
             }
         }
@@ -958,12 +992,17 @@ private fun GalleryContent(
     requestedAlbum: Long?,
     onAlbumRequestHandled: () -> Unit,
     onNewAlbum: () -> Unit,
-    pinnedAlbums: Set<Long>,
+    pinnedAlbums: List<Long>,
     onTogglePin: (Long) -> Unit,
     selectionActions: SelectionActions,
     albumSort: SortOrder?,
     defaultSort: SortOrder,
     onAlbumSort: (SortOrder) -> Unit,
+    sections: AlbumSections,
+    onFindPlaces: () -> Unit,
+    grid: AlbumGrid,
+    onGrid: (AlbumGrid) -> Unit,
+    onCustomize: () -> Unit,
 ) {
     // Keeps the open album while its selection is taken to Create, so that going back finds it.
     val albumsState = rememberSaveableStateHolder()
@@ -1003,6 +1042,7 @@ private fun GalleryContent(
             selectionActions = selectionActions,
         )
         GalleryDestination.Albums -> albumsState.SaveableStateProvider(ALBUMS_STATE) {
+            LaunchedEffect(items) { onFindPlaces() }
             AlbumsScreen(
                 items = items,
                 favoriteItems = favoriteItems,
@@ -1038,6 +1078,10 @@ private fun GalleryContent(
                 albumSort = albumSort,
                 defaultSort = defaultSort,
                 onAlbumSort = onAlbumSort,
+                sections = sections,
+                grid = grid,
+                onGrid = onGrid,
+                onCustomize = onCustomize,
             )
         }
         GalleryDestination.Memories -> MemoriesScreen(items, { onOpen(libraryRequest(it, timelineItems)) }, slideshowSeconds)
@@ -1125,7 +1169,7 @@ private fun hdrName(name: String): String {
     return if (dot > 0) "${name.substring(0, dot)}-hdr${name.substring(dot)}" else "$name-hdr.jpg"
 }
 
-private val ItemSaver = listSaver<MediaItem?, String>(
+internal val ItemSaver = listSaver<MediaItem?, String>(
     save = { it?.saved().orEmpty() },
     restore = ::restoredItem,
 )

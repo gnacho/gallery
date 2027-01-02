@@ -51,7 +51,53 @@ class LibraryOrganizerTest {
 
         val renamed = organizer.renameAlbum("Viaje", "Sierra")
 
-        assertEquals(setOf("Sierra".hashCode().toLong()), renamed.pinnedBuckets)
-        assertEquals(emptySet(), renamed.deleteAlbum("Sierra").pinnedBuckets)
+        assertEquals(listOf("Sierra".hashCode().toLong()), renamed.pinnedBuckets)
+        assertEquals(emptyList(), renamed.deleteAlbum("Sierra").pinnedBuckets)
+    }
+
+    @Test
+    fun aRenamedAlbumKeepsItsPlaceAmongThePins() {
+        val trip = "Viaje".hashCode().toLong()
+        val organizer = LibraryOrganizer(customAlbums = mapOf("uri" to "Viaje"), pinnedBuckets = listOf(1, trip, 2))
+
+        assertEquals(listOf(1L, "Sierra".hashCode().toLong(), 2L), organizer.renameAlbum("Viaje", "Sierra").pinnedBuckets)
+    }
+
+    @Test
+    fun aNewPinGoesLast() {
+        assertEquals(listOf(5L, 1L, 3L), LibraryOrganizer(pinnedBuckets = listOf(5, 1)).togglePinned(3).pinnedBuckets)
+    }
+
+    @Test
+    fun orderingThePinsLeavesTheOnesThatAreNotOnScreenInTheirPlace() {
+        val organizer = LibraryOrganizer(pinnedBuckets = listOf(1, 9, 2, 3), pinsOrdered = false)
+
+        val ordered = organizer.orderPins(listOf(3, 7, 1, 2))
+
+        assertEquals(listOf(3L, 9L, 1L, 2L), ordered.pinnedBuckets)
+        assertEquals(true, ordered.pinsOrdered)
+    }
+
+    @Test
+    fun hiddenAlbumsAreListedButPrivateAndTrashedItemsAreNot() {
+        fun item(id: Long, bucket: Long) = MediaItemFactory.from(MediaRecord(id = id, kind = MediaKind.Image, bucketId = bucket))
+        val shown = item(1, 10)
+        val hidden = item(2, 20)
+        val private = item(3, 10)
+        val trashed = item(4, 10).copy(isTrashed = true)
+        val own = item(5, 10)
+        val organizer = LibraryOrganizer(
+            hiddenBuckets = setOf(20, "Viaje".hashCode().toLong()),
+            privateUris = setOf(private.uri),
+            customAlbums = mapOf(own.uri to "Viaje", hidden.uri to "Viaje"),
+        )
+
+        val listed = organizer.listed(listOf(shown, hidden, private, trashed, own))
+
+        // An item of a hidden folder is under the folder, which is what hides it.
+        assertEquals(
+            mapOf(shown.uri to 10L, hidden.uri to 20L, own.uri to "Viaje".hashCode().toLong()),
+            listed.associate { it.uri to it.bucketId },
+        )
     }
 }

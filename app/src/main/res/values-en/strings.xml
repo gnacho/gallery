@@ -375,7 +375,7 @@
     <string name="unpin_album">Unpin</string>
     <string name="hide">Hide</string>
     <string name="album_actions">Actions for %1$s</string>
-    <string name="albums_other">Other albums</string>
+    <string name="albums_other">Others</string>
     <string name="compare">Compare</string>
     <string name="enlarge">Enlarge %1$s</string>
     <plurals name="selected_count">
@@ -390,4 +390,24 @@
     <string name="note">Note</string>
     <string name="rename_item">Rename</string>
     <string name="invalid_name">Invalid name. It cannot start with a dot or contain / \\ : * ? \" &lt; &gt; |</string>
+    <string name="customize_albums">Customize and reorder</string>
+    <string name="customize_pinned">Pinned</string>
+    <string name="customize_display">Album display</string>
+    <string name="customize_pinned_help">Touch and hold an album to move it.</string>
+    <string name="customize_no_pins">With none pinned, all albums are shown. Add the ones you want to see first.</string>
+    <string name="customize_display_help">Albums that are off are not shown in the gallery. Their photos and videos stay on the phone.</string>
+    <string name="restore_defaults">Restore defaults</string>
+    <string name="restore_pins_confirm">All pins and their order will be removed. Hidden albums do not change.</string>
+    <string name="pin_album_named">Pin %1$s</string>
+    <string name="unpin_album_named">Unpin %1$s</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="view_all">View all</string>
+    <string name="places">Places</string>
+    <string name="creations">Creations</string>
+    <string name="place_coordinates">%1$.1f° · %2$.1f°</string>
+    <string name="grid_huge">Extra large grid</string>
+    <string name="grid_large">Large grid</string>
+    <string name="grid_medium">Medium grid</string>
+    <string name="grid_small">Small grid</string>
 </resources>

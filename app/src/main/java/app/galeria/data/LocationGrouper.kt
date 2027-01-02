@@ -15,11 +15,12 @@ data class LocationCluster(
 )
 
 object LocationGrouper {
-    fun group(locations: List<MediaLocation>): List<LocationCluster> {
+    /** Together are those that fall in the same cell, of one degree divided by [cellsPerDegree]. */
+    fun group(locations: List<MediaLocation>, cellsPerDegree: Int = 1_000): List<LocationCluster> {
         return locations
             .groupBy { location ->
-                val latitude = (location.latitude * 1_000).roundToInt()
-                val longitude = (location.longitude * 1_000).roundToInt()
+                val latitude = (location.latitude * cellsPerDegree).roundToInt()
+                val longitude = (location.longitude * cellsPerDegree).roundToInt()
                 latitude to longitude
             }
             .values

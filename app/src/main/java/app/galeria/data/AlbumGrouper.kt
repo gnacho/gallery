@@ -23,3 +23,6 @@ object AlbumGrouper {
         }
         .sortedByDescending { it.cover.dateTakenMillis ?: Long.MIN_VALUE }
 }
+
+/** The albums of [ids], in that order. */
+fun List<AlbumSummary>.pinned(ids: List<Long>): List<AlbumSummary> = ids.mapNotNull { id -> firstOrNull { it.id == id } }
