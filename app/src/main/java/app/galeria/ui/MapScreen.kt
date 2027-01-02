@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -120,7 +121,8 @@ internal fun MapScreen(
             Text(pluralStringResource(R.plurals.located_count, clusters.sumOf { it.items.size }, clusters.sumOf { it.items.size }), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView(factory = { map }, modifier = Modifier.fillMaxSize())
+            // The map draws outside of its bounds unless it is clipped.
+            AndroidView(factory = { map }, modifier = Modifier.fillMaxSize().clipToBounds())
             if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter))
             if (!loading && clusters.isEmpty()) {
                 Text(
