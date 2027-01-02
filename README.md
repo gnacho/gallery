@@ -15,8 +15,9 @@ The app ships as `app.galeria`, minSdk 35, targetSdk 36.
   annual review.
 - Image and video viewer with zoom, slideshow, playback speed, EXIF details,
   histogram, share, duplicate, rename and print.
-- Image editor with crop, rotate, flip, filters, color adjustments, drawing,
-  mosaic, text, borders, watermarks, moon composition and a magnifier.
+- Image editor with crop, straighten, rotate, mirror, filters, color and tone
+  adjustments, drawing, mosaic, text, borders, watermarks, moon composition and
+  a magnifier.
 - Collage, image sequence export to MP4 and video trim with Media3.
 - A home screen widget, a `GET_CONTENT` picker and `VIEW`, `SEND`,
   `SEND_MULTIPLE` and `EDIT` entry points.

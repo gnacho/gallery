@@ -84,29 +84,33 @@ class EditorItemChangeTest {
     @Test
     fun aSecondEditIntentOpensACleanEditor() {
         edit(1)
-        click("Monocromo")
         brightness().performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
+        click("Filtros")
+        click("Monocromo")
         click("Recortar")
-        composeRule.onNodeWithText("Recorte 1").assertExists()
+        click("16:9")
         click("Texto")
+        click("Añadir texto")
         composeRule.onNode(hasSetTextAction()).performTextReplacement("Hola")
         click("Cancelar")
-        click("Dibujar")
-        composeRule.onNodeWithText("Arrastra para dibujar en rojo").assertExists()
         click("Marca")
+        click("Texto de la marca")
         composeRule.onNode(hasSetTextAction()).performTextReplacement("Mía")
 
         another(2)
 
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
-        composeRule.onNodeWithText("Original").assertIsSelected()
         assertEquals(0f, brightness().fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current)
-        composeRule.onNodeWithText("Recortar").assertExists()
-        composeRule.onNodeWithText("Arrastra para dibujar en rojo").assertDoesNotExist()
+        click("Filtros")
+        composeRule.onNodeWithText("Original").assertIsSelected()
+        click("Recortar")
+        composeRule.onNodeWithText("Libre").assertIsSelected()
         click("Texto")
+        click("Añadir texto")
         composeRule.onNodeWithText("Hola").assertDoesNotExist()
         click("Cancelar")
         click("Marca")
+        click("Texto de la marca")
         composeRule.onNodeWithText("Mía").assertDoesNotExist()
     }
 
@@ -121,7 +125,7 @@ class EditorItemChangeTest {
             release.await(10, TimeUnit.SECONDS)
             throw FileNotFoundException("disk gone")
         }
-        click("Guardar copia")
+        click("Guardar")
         waitUntil("the save") { opening.count == 0L }
 
         another(2)
@@ -208,7 +212,7 @@ class EditorItemChangeTest {
             release.await(10, TimeUnit.SECONDS)
             failure?.let { throw it }
         }
-        click("Guardar copia")
+        click("Guardar")
         waitUntil("the save") { opening.count == 0L }
         return release
     }

@@ -175,7 +175,7 @@ object MediaStoreOperations {
      * MediaStore also needs it to accept a capture date that has no time zone. Call it before publishing, which
      * is when MediaStore reads the file. Without it the copy is still good, so a failure is not an error.
      */
-    private fun keepDate(resolver: ContentResolver, target: Uri, item: MediaItem) {
+    internal fun keepDate(resolver: ContentResolver, target: Uri, item: MediaItem) {
         val date = item.dateTakenMillis?.takeIf { it > 0 } ?: return
         runCatching {
             @Suppress("DEPRECATION")

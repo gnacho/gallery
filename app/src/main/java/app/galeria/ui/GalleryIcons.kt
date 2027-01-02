@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -48,6 +47,21 @@ import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Rotate90DegreesCcw
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.PhotoFilter
+import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.FilterFrames
+import androidx.compose.material.icons.outlined.BrandingWatermark
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.Brightness7
+import androidx.compose.material.icons.outlined.Brightness4
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.outlined.Colorize
+import androidx.compose.material.icons.outlined.ChangeHistory
+import androidx.compose.material.icons.outlined.FilterBAndW
 
 object GalleryIcons {
     val Back = Icons.AutoMirrored.Outlined.ArrowBack
@@ -90,7 +104,6 @@ object GalleryIcons {
     val Private = Icons.Outlined.Lock
     val Restore = Icons.Outlined.Restore
     val Settings = Icons.Outlined.Settings
-    val Rotate = Icons.AutoMirrored.Outlined.RotateRight
     val Flip = Icons.Outlined.Flip
     val Crop = Icons.Outlined.Crop
     val Text = Icons.Outlined.TextFields
@@ -99,4 +112,19 @@ object GalleryIcons {
     val Save = Icons.Outlined.Save
     val Visibility = Icons.Outlined.Visibility
     val VisibilityOff = Icons.Outlined.VisibilityOff
+    val Rotate = Icons.Outlined.Rotate90DegreesCcw
+    val Adjust = Icons.Outlined.Tune
+    val Filters = Icons.Outlined.PhotoFilter
+    val Mosaic = Icons.Outlined.GridOn
+    val Border = Icons.Outlined.FilterFrames
+    val Watermark = Icons.Outlined.BrandingWatermark
+    val Brightness = Icons.Outlined.LightMode
+    val Contrast = Icons.Outlined.Contrast
+    val Highlights = Icons.Outlined.Brightness7
+    val Shadows = Icons.Outlined.Brightness4
+    val Saturation = Icons.Outlined.WaterDrop
+    val Warmth = Icons.Outlined.Thermostat
+    val Tint = Icons.Outlined.Colorize
+    val Sharpness = Icons.Outlined.ChangeHistory
+    val BlackAndWhite = Icons.Outlined.FilterBAndW
 }

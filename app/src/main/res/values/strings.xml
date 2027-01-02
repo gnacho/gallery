@@ -243,7 +243,6 @@
     <!-- Editor de imagen -->
     <string name="close_editor">Cerrar editor</string>
     <string name="reset">Restablecer</string>
-    <string name="save_copy">Guardar copia</string>
     <string name="edit_preview">Vista previa editada</string>
     <string name="draw_red_hint">Arrastra para dibujar en rojo</string>
     <string name="mosaic_hint">Arrastra un rectángulo para pixelar</string>
@@ -257,9 +256,7 @@
     <string name="filter_vivid">Vívido</string>
     <string name="filter_intensity">Intensidad del filtro</string>
     <string name="rotate">Girar</string>
-    <string name="flip">Voltear</string>
     <string name="crop">Recortar</string>
-    <string name="crop_index">Recorte %1$d</string>
     <string name="text_tool">Texto</string>
     <string name="draw_tool">Dibujar</string>
     <string name="mosaic_tool">Mosaico</string>
@@ -272,6 +269,36 @@
     <string name="watermark_dialog">Marca de agua</string>
     <string name="watermark_text_label">Texto de la marca</string>
     <string name="apply">Aplicar</string>
+    <string name="adjust">Ajustar</string>
+    <string name="filters">Filtros</string>
+    <string name="auto">Auto</string>
+    <string name="highlights">Reflejos</string>
+    <string name="shadows">Sombras</string>
+    <string name="tint">Matiz</string>
+    <string name="sharpness">Nitidez</string>
+    <string name="black_and_white">Blanco y negro</string>
+    <string name="reset_value">Restablecer: %1$s</string>
+    <string name="straighten">Enderezar</string>
+    <string name="degrees_value">%1$.1f°</string>
+    <string name="flip_horizontal">Espejo horizontal</string>
+    <string name="flip_vertical">Espejo vertical</string>
+    <string name="crop_free">Libre</string>
+    <string name="crop_ratio">%1$d:%2$d</string>
+    <string name="crop_top_left">Esquina superior izquierda</string>
+    <string name="crop_top">Borde superior</string>
+    <string name="crop_top_right">Esquina superior derecha</string>
+    <string name="crop_right">Borde derecho</string>
+    <string name="crop_bottom_right">Esquina inferior derecha</string>
+    <string name="crop_bottom">Borde inferior</string>
+    <string name="crop_bottom_left">Esquina inferior izquierda</string>
+    <string name="crop_left">Borde izquierdo</string>
+    <string name="crop_grow">Ampliar el recorte</string>
+    <string name="crop_shrink">Reducir el recorte</string>
+    <string name="border_none">Sin borde</string>
+    <string name="border_white">Blanco</string>
+    <string name="watermark_none">Sin marca</string>
+    <string name="discard_changes">¿Descartar cambios?</string>
+    <string name="discard">Descartar</string>
 
     <!-- Diálogos de álbum (GalleryApp) -->
     <string name="destination_album_name">Nombre del álbum de destino</string>

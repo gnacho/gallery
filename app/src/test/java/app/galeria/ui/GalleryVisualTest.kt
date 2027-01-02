@@ -91,11 +91,12 @@ class GalleryVisualTest {
     @Test
     fun editorCaptureContainsCoreControls() {
         render(GalleryNavigation.initial(), "04-editor.png", requestedEditor = items.first())
-        composeRule.onNodeWithText("Girar").assertExists()
-        composeRule.onNodeWithText("Voltear").assertExists()
         composeRule.onNodeWithText("Brillo").assertExists()
         composeRule.onNodeWithText("Contraste").assertExists()
-        composeRule.onNodeWithText("Guardar copia").assertExists()
+        composeRule.onNodeWithText("Guardar").assertExists()
+        listOf("Recortar", "Ajustar", "Filtros", "Dibujar", "Mosaico", "Texto", "Borde", "Marca").forEach {
+            composeRule.onNodeWithText(it).assertExists()
+        }
     }
 
     private fun render(state: GalleryUiState, fileName: String, requestedEditor: MediaItem? = null) {

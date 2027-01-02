@@ -151,6 +151,152 @@ class ImageEditorRendererTest {
     }
 
     @Test
+    fun aQuarterTurnAndACropCopyThePixelsAsTheyAre() {
+        val source = noise(40, 30)
+        val edited = ImageEditorRenderer.render(source, ImageEditState(90, crop = CropSpec(0.2f, 0.1f, 0.8f, 0.9f)))
+
+        assertEquals(18, edited.width)
+        assertEquals(32, edited.height)
+        for (x in 0 until edited.width) for (y in 0 until edited.height) {
+            assertEquals(source.getPixel(y + 4, 29 - (x + 6)), edited.getPixel(x, y))
+        }
+    }
+
+    @Test
+    fun straighteningLeavesNoEmptyOrDarkPixels() {
+        val source = whiteBitmap(301, 200)
+        for (degrees in listOf(-45f, -3f, 0.1f, 20f, 45f)) {
+            val edited = ImageEditorRenderer.render(source, ImageEditState(straighten = degrees))
+            assertTrue("$degrees", pixels(edited).all { it == Color.WHITE })
+        }
+    }
+
+    @Test
+    fun aPositiveAngleTurnsThePhotoClockwise() {
+        val source = blackBitmap(200, 200).apply { for (x in 0 until 200) for (y in 98..101) setPixel(x, y, Color.WHITE) }
+        val edited = ImageEditorRenderer.render(source, ImageEditState(straighten = 10f))
+        val x = edited.width - 10
+        val line = (0 until edited.height).first { Color.red(edited.getPixel(x, it)) > 127 }
+        assertTrue("$line of ${edited.height}", line > edited.height / 2 + 5)
+    }
+
+    @Test
+    fun aMosaicStaysOnWhatItHidesAfterACropAndATurn() {
+        val source = noise(200, 200)
+        val mosaic = MosaicRegion(CropSpec(0.5f, 0.5f, 0.7f, 0.7f), blockFraction = 0.1f)
+        val whole = ImageEditorRenderer.render(source, ImageEditState(mosaics = listOf(mosaic)))
+        assertEquals(whole.getPixel(101, 101), whole.getPixel(118, 118))
+
+        val edited = ImageEditorRenderer.render(
+            source,
+            ImageEditState(rotationDegrees = 180, crop = CropSpec(0.2f, 0.2f, 0.6f, 0.6f), mosaics = listOf(mosaic)),
+        )
+        // The pixel (110, 110) of the photo.
+        assertEquals(whole.getPixel(110, 110), edited.getPixel(49, 49))
+    }
+
+    @Test
+    fun highlightsAndShadowsChangeTheirTonesAndKeepTheOrder() {
+        fun level(before: Int, state: ImageEditState) = Color.red(
+            ImageEditorRenderer.render(
+                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(before, before, before)) },
+                state,
+            ).getPixel(0, 0),
+        )
+        assertTrue(level(60, ImageEditState(shadows = 100f)) > 90)
+        assertTrue(level(60, ImageEditState(shadows = -100f)) < 40)
+        assertEquals(230f, level(230, ImageEditState(shadows = 100f)).toFloat(), 4f)
+        assertTrue(level(190, ImageEditState(highlights = -100f)) < 160)
+        assertTrue(level(190, ImageEditState(highlights = 100f)) > 205)
+        assertEquals(25f, level(25, ImageEditState(highlights = -100f)).toFloat(), 4f)
+        for (highlights in listOf(-100f, 0f, 100f)) for (shadows in listOf(-100f, 0f, 100f)) {
+            val levels = PixelAdjuster.toneGains(highlights, shadows).mapIndexed { level, gain -> level * gain }
+            assertTrue("$highlights $shadows", levels.zipWithNext().all { (a, b) -> b >= a })
+            assertEquals(255f, levels.last(), 0.01f)
+        }
+    }
+
+    @Test
+    fun tintGoesFromGreenToMagenta() {
+        val source = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(120, 120, 120)) }
+        val magenta = ImageEditorRenderer.render(source, ImageEditState(tint = 100f)).getPixel(0, 0)
+        val green = ImageEditorRenderer.render(source, ImageEditState(tint = -100f)).getPixel(0, 0)
+        assertTrue(Color.green(magenta) < Color.red(magenta) && Color.red(magenta) == Color.blue(magenta))
+        assertTrue(Color.green(green) > Color.red(green))
+    }
+
+    @Test
+    fun blackAndWhiteIsGradualAndNeutralOverOtherColors() {
+        val source = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(200, 100, 50)) }
+        fun spread(amount: Float): Int {
+            val color = ImageEditorRenderer.render(source, ImageEditState(blackAndWhite = amount, warmth = 30f)).getPixel(0, 0)
+            return Color.red(color) - Color.blue(color)
+        }
+        assertEquals(0, spread(100f))
+        assertTrue(spread(50f) in 1 until spread(0f))
+    }
+
+    @Test
+    fun sharpnessRaisesAnEdgeAndLeavesPlainAreas() {
+        val source = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888).apply {
+            for (x in 0 until 20) for (y in 0 until 20) setPixel(x, y, if (x < 10) Color.rgb(100, 100, 100) else Color.rgb(150, 150, 150))
+        }
+        val edited = ImageEditorRenderer.render(source, ImageEditState(sharpness = 100f))
+        assertTrue(Color.red(edited.getPixel(9, 10)) < 90)
+        assertTrue(Color.red(edited.getPixel(10, 10)) > 160)
+        for (y in listOf(0, 10, 19)) {
+            assertEquals(Color.rgb(100, 100, 100), edited.getPixel(0, y))
+            assertEquals(Color.rgb(150, 150, 150), edited.getPixel(19, y))
+        }
+    }
+
+    @Test
+    fun adjustmentsLookTheSameOnThePreviewAndOnThePhoto() {
+        val state = ImageEditState(
+            straighten = 6f,
+            brightness = 10f,
+            contrast = 1.2f,
+            highlights = -60f,
+            shadows = 70f,
+            saturation = 1.3f,
+            warmth = 20f,
+            tint = -15f,
+            sharpness = 80f,
+            blackAndWhite = 20f,
+            crop = CropSpec(0.1f, 0.2f, 0.9f, 0.9f),
+        )
+        val small = ImageEditorRenderer.render(horizontalRamp(2048, 256), state)
+        val large = ImageEditorRenderer.render(horizontalRamp(4096, 512), state)
+        for (x in listOf(0.1f, 0.3f, 0.5f, 0.7f, 0.9f)) for (y in listOf(0.2f, 0.8f)) {
+            val a = small.getPixel((x * small.width).toInt(), (y * small.height).toInt())
+            val b = large.getPixel((x * large.width).toInt(), (y * large.height).toInt())
+            assertEquals(Color.red(a).toFloat(), Color.red(b).toFloat(), 2f)
+            assertEquals(Color.green(a).toFloat(), Color.green(b).toFloat(), 2f)
+            assertEquals(Color.blue(a).toFloat(), Color.blue(b).toFloat(), 2f)
+        }
+    }
+
+    @Test
+    fun autoOnlyCorrectsAPhotoThatNeedsIt() {
+        val balanced = AutoAdjust.of(horizontalRamp(256, 4))
+        assertEquals(1f, balanced.contrast, 0.01f)
+        assertEquals(0f, balanced.brightness, 2f)
+        assertEquals(AutoAdjust.NONE, AutoAdjust.of(whiteBitmap(20, 20)))
+
+        val dull = AutoAdjust.of(IntArray(256) { if (it in 20..110) 10 else 0 })
+        assertTrue(dull.contrast > 1.3f && dull.brightness > 0f)
+        assertEquals(dull, AutoAdjust.of(IntArray(256) { if (it in 20..110) 10 else 0 }))
+        assertTrue(dull.isIn(dull.applyTo(ImageEditState(warmth = 5f))))
+        assertTrue(AutoAdjust.NONE.isIn(ImageEditState()))
+    }
+
+    private fun noise(width: Int, height: Int): Bitmap {
+        val random = java.util.Random(7)
+        val colors = IntArray(width * height) { Color.rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256)) }
+        return Bitmap.createBitmap(colors, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    @Test
     fun rotatesFlipsAndAppliesMonochrome() {
         val source = Bitmap.createBitmap(2, 1, Bitmap.Config.ARGB_8888).apply {
             setPixel(0, 0, Color.RED)

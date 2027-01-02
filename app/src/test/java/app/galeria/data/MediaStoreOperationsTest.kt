@@ -1,6 +1,7 @@
 package app.galeria.data
 
 import android.content.ContentValues
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
 import kotlin.test.Test
@@ -56,6 +57,10 @@ class MediaStoreOperationsTest {
             { MediaStoreOperations.duplicate(resolver, item) },
             { MediaStoreOperations.copyToAlbum(resolver, item, AlbumTransferPlan("Album")) },
             { MediaStoreOperations.importBytes(resolver, item, byteArrayOf(4, 5)) },
+            {
+                val edited = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+                MediaStoreSaver.saveBitmap(resolver, edited, "edit.jpg", datedAs = item)
+            },
         ).forEach { operation ->
             media.target.setLastModified(1_700_000_000_000)
             operation()
