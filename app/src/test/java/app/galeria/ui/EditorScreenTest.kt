@@ -14,6 +14,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,14 +26,17 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import app.galeria.data.CropSpec
+import app.galeria.data.FrameStyle
 import app.galeria.data.ImageEditState
 import app.galeria.data.ImageFilter
 import app.galeria.data.MediaItem
+import app.galeria.data.StrokeShape
 import app.galeria.ui.VaultTestSupport.waitUntil
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.After
@@ -258,6 +264,149 @@ class EditorScreenTest {
         }
         save()
         assertEquals(1f - (dragged.right - dragged.left) * 0.05f, requireNotNull(saves.last().second.crop).right, 0.001f)
+    }
+
+    @Test
+    fun undoAndRedoGoOverEveryTool() {
+        show()
+        composeRule.onNodeWithContentDescription("Deshacer").assertIsNotEnabled()
+        click("Dibujar")
+        drag()
+        click("Filtros")
+        click("Sepia")
+        click("Ajustar")
+        slide("Brillo", 30f)
+        press("Deshacer")
+        press("Deshacer")
+        save()
+        assertEquals(ImageFilter.ORIGINAL to 1, saves.last().second.run { filter to drawings.size })
+
+        awaitEnabledSave()
+        press("Rehacer")
+        press("Rehacer")
+        composeRule.onNodeWithContentDescription("Rehacer").assertIsNotEnabled()
+        save()
+        assertEquals(ImageFilter.SEPIA to 30f, saves.last().second.run { filter to brightness })
+
+        awaitEnabledSave()
+        click("Restablecer")
+        press("Deshacer")
+        save()
+        assertEquals(ImageFilter.SEPIA, saves.last().second.filter)
+    }
+
+    @Test
+    fun aShapeWithItsColorAndTheEraserSurviveARecreation() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Editor() }
+        awaitPreview()
+        click("Dibujar")
+        press("Flecha")
+        click("Color")
+        press("Azul")
+        drag()
+        click("Goma")
+
+        restoration.emulateSavedInstanceStateRestore()
+        awaitPreview()
+
+        composeRule.onNodeWithText("Goma").assertIsSelected()
+        drag()
+        click("Formas")
+        composeRule.onNodeWithContentDescription("Flecha").assertIsSelected()
+        press("Deshacer")
+        press("Rehacer")
+        save()
+        val (arrow, eraser) = saves.single().second.drawings
+        assertEquals(StrokeShape.ARROW to EditorColor.BLUE.argb, arrow.shape to arrow.color)
+        assertTrue(eraser.eraser && !arrow.eraser)
+    }
+
+    @Test
+    fun aTextIsAddedMovedChangedAndDeleted() {
+        show()
+        click("Texto")
+        click("Añadir texto")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("Hola")
+        click("Añadir")
+        press("Amarillo")
+        composeRule.onNodeWithContentDescription("Vista previa editada")
+            .performTouchInput { swipe(center, center + Offset(width * 0.2f, 0f)) }
+        settle()
+        click("Editar")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("Adiós")
+        click("Aplicar")
+        save()
+        val text = saves.last().second.texts.single()
+        assertEquals("Adiós" to EditorColor.YELLOW.argb, text.text to text.color)
+        assertTrue(text.x > 0.6f && abs(text.y - 0.5f) < 0.02f, "$text")
+
+        awaitEnabledSave()
+        composeRule.runOnUiThread {
+            composeRule.onNodeWithContentDescription("Adiós").fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions].first { it.label == "Mover hacia arriba" }.action()
+        }
+        composeRule.waitForIdle()
+        save()
+        assertTrue(saves.last().second.texts.single().y < text.y)
+
+        awaitEnabledSave()
+        click("Eliminar")
+        save()
+        assertEquals(emptyList(), saves.last().second.texts)
+    }
+
+    @Test
+    fun twoFingersScaleAndTurnASticker() {
+        show()
+        click("Pegatina")
+        click("⭐")
+        composeRule.onNodeWithContentDescription("Vista previa editada").performTouchInput {
+            down(0, center - Offset(60f, 0f))
+            down(1, center + Offset(60f, 0f))
+            for (step in 1..10) {
+                moveTo(0, center - Offset(60f - 6f * step, 12f * step))
+                moveTo(1, center + Offset(60f - 6f * step, 12f * step))
+            }
+            up(0)
+            up(1)
+        }
+        settle()
+        save()
+        val sticker = saves.single().second.texts.single()
+        assertTrue(sticker.sticker)
+        assertEquals(90f, sticker.rotation, 2f)
+        assertEquals(0.5f, sticker.sizeFraction, 0.02f)
+        assertEquals(0.5f, sticker.x, 0.02f)
+    }
+
+    @Test
+    fun aFrameAndABlurAreChosenAndTakenAway() {
+        show()
+        click("Marco")
+        click("Doble")
+        click("Desenfoque")
+        click("Lineal")
+        slide("Intensidad", 80f)
+        drag()
+        save()
+        val state = saves.last().second
+        assertEquals(FrameStyle.DOUBLE, state.border?.style)
+        val blur = requireNotNull(state.blur)
+        assertTrue(blur.linear && blur.x > 0.7f, "$blur")
+        assertEquals(0.8f, blur.intensity, 0.001f)
+
+        awaitEnabledSave()
+        click("Ninguno")
+        click("Marco")
+        click("Sin marco")
+        save()
+        assertEquals(ImageEditState(), saves.last().second)
+    }
+
+    private fun press(description: String) {
+        composeRule.onNodeWithContentDescription(description).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
     }
 
     private fun slide(label: String, value: Float) {

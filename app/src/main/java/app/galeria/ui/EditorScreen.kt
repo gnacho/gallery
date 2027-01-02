@@ -5,15 +5,14 @@ import android.net.Uri
 import android.util.Size
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.magnifier
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -41,43 +39,36 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import app.galeria.R
 import app.galeria.data.AutoAdjust
-import app.galeria.data.BorderSpec
 import app.galeria.data.CropRatio
 import app.galeria.data.EditGeometry
+import app.galeria.data.EditHistory
 import app.galeria.data.ImageEditState
 import app.galeria.data.ImageEditorRenderer
 import app.galeria.data.ImageFilter
 import app.galeria.data.MediaItem
-import app.galeria.data.NormalizedPoint
 import app.galeria.data.OriginalMedia
 import app.galeria.data.TextOverlay
 import app.galeria.data.WatermarkSpec
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class EditorDialog { NONE, TEXT, WATERMARK, DISCARD }
+/** More could not be read on a photo. */
+private const val MAX_TEXT = 200
+
+private enum class EditorDialog { NONE, TEXT, EDIT_TEXT, WATERMARK, DISCARD }
 
 /** A rendered edit. The crop tool gets it [uncropped] and turns it by itself. */
 private class EditorPreview(val bitmap: Bitmap, val uncropped: Boolean)
@@ -137,12 +128,24 @@ private fun ItemEditor(
     onSave: (ImageEditState) -> Unit,
 ) {
     val resolver = LocalContext.current.contentResolver
-    var state by rememberSaveable(stateSaver = ImageEditStateSaver) { mutableStateOf(ImageEditState()) }
+    var history by rememberSaveable(stateSaver = EditHistorySaver) { mutableStateOf(EditHistory()) }
+    val state = history.state
+    val markup = rememberSaveable(saver = MarkupState.Saver) { MarkupState() }
     var tool by rememberSaveable { mutableStateOf(EditorTool.ADJUST) }
     var adjustment by rememberSaveable { mutableStateOf(Adjustment.BRIGHTNESS) }
     var dialog by rememberSaveable { mutableStateOf(EditorDialog.NONE) }
     var draftText by rememberSaveable { mutableStateOf("") }
     var draftWatermark by rememberSaveable { mutableStateOf("") }
+    val actions = EditActions(
+        change = { history = history.change(it) },
+        drag = { history = history.drag(it) },
+        settle = { history = history.settle() },
+    )
+    val goTo = { next: EditHistory ->
+        // The selection is a position, which would now be that of another text.
+        if (next.state.texts.size != history.state.texts.size) markup.selected = MarkupState.NOTHING
+        history = next
+    }
     val close = { if (state.hasChanges) dialog = EditorDialog.DISCARD else onClose() }
     // Consumed while saving: the editor has to be here to report how it ends.
     BackHandler { if (!saving) close() }
@@ -157,16 +160,29 @@ private fun ItemEditor(
             }
         }.getOrNull()
     }
+    val addText = { text: String, color: Int, sticker: Boolean ->
+        source?.let {
+            val added = newText(text, color, sticker, state, EditGeometry(it.width, it.height, state), it.width, it.height)
+            actions.change(state.copy(texts = state.texts + added))
+            markup.selected = state.texts.size
+        }
+    }
     var preview by remember { mutableStateOf<EditorPreview?>(null) }
     LaunchedEffect(source) {
         val photo = source ?: return@LaunchedEffect
+        // What is drawn or moved over the photo does not need its pixels again.
+        var plain: Pair<ImageEditState, Bitmap>? = null
         // One at a time and always the latest: a slider asks for more of them than can be rendered.
-        snapshotFlow { if (tool == EditorTool.CROP) state.uncropped() to true else state to false }
+        snapshotFlow { history.state.let { if (tool == EditorTool.CROP) it.uncropped() to true else it to false } }
             .collect { (edit, uncropped) ->
-                preview = EditorPreview(
-                    withContext(Dispatchers.Default) { ImageEditorRenderer.render(photo, edit) },
-                    uncropped,
-                )
+                val bitmap = withContext(Dispatchers.Default) {
+                    val key = edit.undecorated()
+                    val pixels = plain?.takeIf { it.first == key }?.second
+                        ?: ImageEditorRenderer.renderPhoto(photo, key).also { plain = key to it }
+                    pixels.copy(Bitmap.Config.ARGB_8888, true)
+                        .also { ImageEditorRenderer.decorate(it, photo.width, photo.height, edit) }
+                }
+                preview = EditorPreview(bitmap, uncropped)
             }
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -186,8 +202,17 @@ private fun ItemEditor(
                     source = source,
                     adjustment = adjustment,
                     onAdjustment = { adjustment = it },
-                    onState = { state = it },
-                    onAddText = { dialog = EditorDialog.TEXT },
+                    markup = markup,
+                    actions = actions,
+                    onAddText = {
+                        draftText = ""
+                        dialog = EditorDialog.TEXT
+                    },
+                    onEditText = {
+                        draftText = it.text
+                        dialog = EditorDialog.EDIT_TEXT
+                    },
+                    onSticker = { addText(it, EditorColor.WHITE.argb, true) },
                     onEditWatermark = {
                         draftWatermark = state.watermark?.takeIf { !it.lunar }?.text.orEmpty()
                         dialog = EditorDialog.WATERMARK
@@ -204,51 +229,71 @@ private fun ItemEditor(
                     shown.uncropped && tool == EditorTool.CROP -> CropView(
                         photo = shown.bitmap,
                         state = state,
-                        onCrop = { state = state.copy(crop = it) },
+                        onCrop = { actions.drag(history.state.copy(crop = it)) },
+                        onFinished = actions.settle,
                         modifier = Modifier.fillMaxSize(),
                     )
                     // Leaving the crop tool, until the cropped preview arrives.
                     shown.uncropped -> Unit
-                    else -> EditedPhoto(
-                        preview = shown.bitmap,
-                        tool = tool,
-                        onStroke = { points ->
-                            source?.let {
-                                val stroke = EditGeometry(it.width, it.height, state).stroke(points, android.graphics.Color.RED)
-                                state = state.copy(drawings = state.drawings + stroke)
-                            }
-                        },
-                        onMosaic = { first, last ->
-                            source?.let { EditGeometry(it.width, it.height, state).mosaic(first, last) }
-                                ?.let { state = state.copy(mosaics = state.mosaics + it) }
-                        },
-                    )
+                    else -> source?.let {
+                        EditedPhoto(
+                            preview = shown.bitmap,
+                            photo = it,
+                            tool = tool,
+                            markup = markup,
+                            history = { history },
+                            onHistory = { next -> history = next },
+                        )
+                    }
                 }
             }
         }
+        val sideways = maxHeight < 480.dp && maxWidth > maxHeight
+        val narrow = sideways || maxWidth < 420.dp
         val topBar: @Composable () -> Unit = {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RoundButton(GalleryIcons.Back, stringResource(R.string.close_editor)) { if (!saving) close() }
-                Spacer(Modifier.weight(1f))
-                TextButton(
-                    onClick = { state = state.reset() },
-                    enabled = state.hasChanges && !saving,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                // Scrolls rather than pushing out the button to save, when the letters are large.
+                Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.reset))
+                    IconButton(onClick = { goTo(history.undo()) }, enabled = history.canUndo && !saving) {
+                        Icon(GalleryIcons.Undo, stringResource(R.string.undo))
+                    }
+                    IconButton(onClick = { goTo(history.redo()) }, enabled = history.canRedo && !saving) {
+                        Icon(GalleryIcons.Redo, stringResource(R.string.redo))
+                    }
+                    val reset = { goTo(history.change(ImageEditState())) }
+                    val canReset = state.hasChanges && !saving
+                    if (narrow) {
+                        IconButton(onClick = reset, enabled = canReset) {
+                            Icon(GalleryIcons.Restore, stringResource(R.string.reset))
+                        }
+                    } else {
+                        TextButton(
+                            onClick = reset,
+                            enabled = canReset,
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                        ) {
+                            Text(stringResource(R.string.reset))
+                        }
+                    }
                 }
                 Button(
                     onClick = { onSave(state) },
                     enabled = source != null && !saving,
                     colors = ButtonDefaults.buttonColors(containerColor = EditorAccent, contentColor = Color.Black),
+                    contentPadding = if (narrow) PaddingValues(horizontal = 16.dp) else ButtonDefaults.ContentPadding,
                     modifier = Modifier.padding(start = 8.dp),
-                ) { Text(stringResource(if (saving) R.string.saving else R.string.save)) }
+                ) { Text(stringResource(if (saving) R.string.saving else R.string.save), maxLines = 1) }
             }
         }
-        if (maxHeight < 480.dp && maxWidth > maxHeight) {
+        if (sideways) {
             // A phone on its side has no height for the photo and the controls.
             Row(Modifier.fillMaxSize()) {
                 photo(Modifier.weight(1f).fillMaxHeight())
@@ -267,20 +312,23 @@ private fun ItemEditor(
     }
     when (dialog) {
         EditorDialog.NONE -> Unit
-        EditorDialog.TEXT -> EditorTextDialog(
-            title = stringResource(R.string.add_text),
+        EditorDialog.TEXT, EditorDialog.EDIT_TEXT -> EditorTextDialog(
+            title = stringResource(if (dialog == EditorDialog.TEXT) R.string.add_text else R.string.edit_text),
             label = stringResource(R.string.text_on_image),
-            action = stringResource(R.string.add),
+            action = stringResource(if (dialog == EditorDialog.TEXT) R.string.add else R.string.apply),
             text = draftText,
             onText = { draftText = it },
             onDismiss = { dialog = EditorDialog.NONE },
             onConfirm = {
-                state = state.copy(
-                    texts = state.texts + TextOverlay(draftText, 0.08f, 0.85f, android.graphics.Color.WHITE, 0.12f),
-                )
-                draftText = ""
+                val selected = markup.selectedIn(state, sticker = false)
+                if (dialog == EditorDialog.TEXT) {
+                    addText(draftText.trim(), markup.textColor, false)
+                } else if (selected != null) {
+                    actions.change(state.withText(markup.selected, selected.copy(text = draftText.trim())))
+                }
                 dialog = EditorDialog.NONE
             },
+            singleLine = false,
         )
         EditorDialog.WATERMARK -> EditorTextDialog(
             title = stringResource(R.string.watermark_dialog),
@@ -290,7 +338,7 @@ private fun ItemEditor(
             onText = { draftWatermark = it },
             onDismiss = { dialog = EditorDialog.NONE },
             onConfirm = {
-                state = state.copy(watermark = WatermarkSpec(draftWatermark.trim()))
+                actions.change(state.copy(watermark = WatermarkSpec(draftWatermark.trim())))
                 dialog = EditorDialog.NONE
             },
         )
@@ -310,81 +358,6 @@ private fun ItemEditor(
     }
 }
 
-/** The preview, on which a drag draws or pixelates. The points go from 0 to 1. */
-@Composable
-private fun EditedPhoto(
-    preview: Bitmap,
-    tool: EditorTool,
-    onStroke: (List<NormalizedPoint>) -> Unit,
-    onMosaic: (NormalizedPoint, NormalizedPoint) -> Unit,
-) {
-    var draft by remember { mutableStateOf<List<NormalizedPoint>>(emptyList()) }
-    var magnifierPosition by remember { mutableStateOf<Offset?>(null) }
-    var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    val currentPreview by rememberUpdatedState(preview)
-    val currentOnStroke by rememberUpdatedState(onStroke)
-    val currentOnMosaic by rememberUpdatedState(onMosaic)
-    fun pointAt(offset: Offset): NormalizedPoint {
-        val scale = minOf(
-            viewSize.width / currentPreview.width.toFloat(),
-            viewSize.height / currentPreview.height.toFloat(),
-        )
-        val contentWidth = currentPreview.width * scale
-        val contentHeight = currentPreview.height * scale
-        return NormalizedPoint(
-            ((offset.x - (viewSize.width - contentWidth) / 2f) / contentWidth).coerceIn(0f, 1f),
-            ((offset.y - (viewSize.height - contentHeight) / 2f) / contentHeight).coerceIn(0f, 1f),
-        )
-    }
-    Image(
-        bitmap = preview.asImageBitmap(),
-        contentDescription = stringResource(R.string.edit_preview),
-        modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged { viewSize = it }
-            // Not keyed on the preview: a new one would restart the handler and lose the stroke under way.
-            .pointerInput(tool) {
-                if (tool != EditorTool.DRAW && tool != EditorTool.MOSAIC) return@pointerInput
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        magnifierPosition = offset
-                        draft = listOf(pointAt(offset))
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        magnifierPosition = change.position
-                        val point = pointAt(change.position)
-                        val last = draft.last()
-                        draft = when {
-                            tool == EditorTool.MOSAIC -> listOf(draft.first(), point)
-                            // Points that cannot be told apart would only make the saved state larger.
-                            maxOf(abs(point.x - last.x), abs(point.y - last.y)) < 0.002f -> draft
-                            else -> draft + point
-                        }
-                    },
-                    onDragEnd = {
-                        if (tool == EditorTool.DRAW) currentOnStroke(draft) else currentOnMosaic(draft.first(), draft.last())
-                        magnifierPosition = null
-                    },
-                    onDragCancel = { magnifierPosition = null },
-                )
-            }
-            .then(
-                if (magnifierPosition == null) Modifier else Modifier.magnifier(
-                    // Read once more after the finger is lifted, before this modifier is gone.
-                    sourceCenter = { magnifierPosition ?: Offset.Unspecified },
-                    magnifierCenter = {
-                        magnifierPosition?.let {
-                            Offset(it.x, (it.y - 72.dp.toPx()).coerceAtLeast(0f))
-                        } ?: Offset.Unspecified
-                    },
-                    zoom = 3f,
-                ),
-            ),
-        contentScale = ContentScale.Fit,
-    )
-}
-
 /** What the open tool offers, over the toolbar. */
 @Composable
 private fun ToolOptions(
@@ -393,17 +366,27 @@ private fun ToolOptions(
     source: Bitmap?,
     adjustment: Adjustment,
     onAdjustment: (Adjustment) -> Unit,
-    onState: (ImageEditState) -> Unit,
+    markup: MarkupState,
+    actions: EditActions,
     onAddText: () -> Unit,
+    onEditText: (TextOverlay) -> Unit,
+    onSticker: (String) -> Unit,
     onEditWatermark: () -> Unit,
 ) {
+    val onState = actions.change
+    val geometry = source?.let { EditGeometry(it.width, it.height, state) }
     when (tool) {
         EditorTool.CROP -> {
             Row(Modifier.widthIn(max = 480.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onState(state.rotateCounterClockwise()) }) {
                     Icon(GalleryIcons.Rotate, stringResource(R.string.rotate))
                 }
-                StraightenRuler(state.straighten, { onState(state.copy(straighten = it)) }, Modifier.weight(1f))
+                StraightenRuler(
+                    degrees = state.straighten,
+                    onDegrees = { actions.drag(state.copy(straighten = it)) },
+                    onFinished = actions.settle,
+                    modifier = Modifier.weight(1f),
+                )
                 IconButton(onClick = { onState(state.toggleFlip()) }) {
                     Icon(GalleryIcons.Flip, stringResource(R.string.flip_horizontal))
                 }
@@ -419,8 +402,7 @@ private fun ToolOptions(
                         else -> stringResource(R.string.crop_ratio, ratio.horizontal, ratio.vertical)
                     }
                     EditorChip(label, selected = state.cropRatio == ratio) {
-                        source?.let {
-                            val geometry = EditGeometry(it.width, it.height, state)
+                        geometry?.let {
                             val crop = when (val value = geometry.ratioOf(ratio)) {
                                 // Free keeps the frame, to go on from it.
                                 null -> state.crop
@@ -438,7 +420,8 @@ private fun ToolOptions(
                 value = adjustment.value(state),
                 range = adjustment.lowest.toFloat()..100f,
                 neutral = 0f,
-                onValue = { onState(adjustment.change(state, it)) },
+                onValue = { actions.drag(adjustment.change(state, it)) },
+                onFinished = actions.settle,
             )
             EditorOptions {
                 val auto = remember(source) { source?.let(AutoAdjust::of) } ?: AutoAdjust.NONE
@@ -463,7 +446,8 @@ private fun ToolOptions(
                     value = state.filterIntensity * 100f,
                     range = 0f..100f,
                     neutral = 100f,
-                    onValue = { onState(state.copy(filterIntensity = it / 100f)) },
+                    onValue = { actions.drag(state.copy(filterIntensity = it / 100f)) },
+                    onFinished = actions.settle,
                 )
             }
             EditorOptions {
@@ -478,19 +462,12 @@ private fun ToolOptions(
                 }
             }
         }
-        EditorTool.DRAW -> ToolHint(stringResource(R.string.draw_red_hint))
+        EditorTool.DRAW -> DrawOptions(markup)
         EditorTool.MOSAIC -> ToolHint(stringResource(R.string.mosaic_hint))
-        EditorTool.TEXT -> EditorOptions {
-            EditorChip(stringResource(R.string.add_text), selected = false, onClick = onAddText)
-        }
-        EditorTool.BORDER -> EditorOptions {
-            EditorChip(stringResource(R.string.border_none), selected = state.border == null) {
-                onState(state.copy(border = null))
-            }
-            EditorChip(stringResource(R.string.border_white), selected = state.border != null) {
-                onState(state.copy(border = BorderSpec(0.03f, android.graphics.Color.WHITE)))
-            }
-        }
+        EditorTool.TEXT -> geometry?.let { TextOptions(state, markup, it, actions, onAddText, onEditText) }
+        EditorTool.STICKER -> geometry?.let { StickerOptions(state, markup, it, actions, onSticker) }
+        EditorTool.BLUR -> geometry?.let { BlurOptions(state, markup, it, actions) }
+        EditorTool.BORDER -> FrameOptions(state, markup, actions)
         EditorTool.WATERMARK -> EditorOptions {
             val lunarNight = stringResource(R.string.lunar_night)
             EditorChip(stringResource(R.string.watermark_none), selected = state.watermark == null) {
@@ -509,14 +486,6 @@ private fun ToolOptions(
 }
 
 @Composable
-private fun ToolHint(text: String) = Text(
-    text,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    textAlign = TextAlign.Center,
-    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-)
-
-@Composable
 private fun EditorTextDialog(
     title: String,
     label: String,
@@ -525,11 +494,20 @@ private fun EditorTextDialog(
     onText: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    singleLine: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value = text, onValueChange = onText, label = { Text(label) }, singleLine = true) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { onText(it.take(MAX_TEXT)) },
+                label = { Text(label) },
+                singleLine = singleLine,
+                maxLines = if (singleLine) 1 else 5,
+            )
+        },
         confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = onConfirm) { Text(action) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

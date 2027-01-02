@@ -1,6 +1,8 @@
 package app.galeria.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.materialIcon
+import androidx.compose.material.icons.materialPath
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -62,6 +64,29 @@ import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material.icons.outlined.ChangeHistory
 import androidx.compose.material.icons.outlined.FilterBAndW
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.automirrored.outlined.Redo
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.BlurCircular
+import androidx.compose.material.icons.outlined.BlurLinear
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.LineWeight
+import androidx.compose.material.icons.outlined.FormatSize
+import androidx.compose.material.icons.automirrored.outlined.RotateRight
+import androidx.compose.material.icons.outlined.Opacity
+import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.HorizontalRule
+import androidx.compose.material.icons.outlined.NorthEast
+import androidx.compose.material.icons.outlined.Rectangle
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.outlined.RoundedCorner
+import androidx.compose.material.icons.outlined.CropFree
+import androidx.compose.material.icons.outlined.FilterNone
+import androidx.compose.material.icons.outlined.Portrait
+import androidx.compose.ui.graphics.PathFillType
 
 object GalleryIcons {
     val Back = Icons.AutoMirrored.Outlined.ArrowBack
@@ -127,4 +152,46 @@ object GalleryIcons {
     val Tint = Icons.Outlined.Colorize
     val Sharpness = Icons.Outlined.ChangeHistory
     val BlackAndWhite = Icons.Outlined.FilterBAndW
+    val Undo = Icons.AutoMirrored.Outlined.Undo
+    val Redo = Icons.AutoMirrored.Outlined.Redo
+    val Sticker = Icons.Outlined.EmojiEmotions
+    val Blur = Icons.Outlined.BlurOn
+    val BlurCircular = Icons.Outlined.BlurCircular
+    val BlurLinear = Icons.Outlined.BlurLinear
+    val Palette = Icons.Outlined.Palette
+    val LineSize = Icons.Outlined.LineWeight
+    val ItemSize = Icons.Outlined.FormatSize
+    val Turn = Icons.AutoMirrored.Outlined.RotateRight
+    val Strength = Icons.Outlined.Opacity
+    val Freehand = Icons.Outlined.Gesture
+    val Line = Icons.Outlined.HorizontalRule
+    val Arrow = Icons.Outlined.NorthEast
+    val Rectangle = Icons.Outlined.Rectangle
+    val Circle = Icons.Outlined.Circle
+    val None = Icons.Outlined.Block
+    val FrameSolid = Icons.Outlined.CropSquare
+    val FrameRounded = Icons.Outlined.RoundedCorner
+    val FrameLine = Icons.Outlined.CropFree
+    val FrameDouble = Icons.Outlined.FilterNone
+    val FrameInstant = Icons.Outlined.Portrait
+
+    /** A tilted rubber on the line that it leaves. */
+    val Eraser = materialIcon("Galeria.Eraser") {
+        materialPath(pathFillType = PathFillType.EvenOdd) {
+            moveTo(14.5f, 3f)
+            lineTo(21f, 9.5f)
+            lineTo(12.5f, 18f)
+            lineTo(21f, 18f)
+            lineTo(21f, 20f)
+            lineTo(8f, 20f)
+            lineTo(3f, 15f)
+            lineTo(3f, 14.5f)
+            close()
+            moveTo(14.5f, 5.8f)
+            lineTo(10.4f, 9.9f)
+            lineTo(14.1f, 13.6f)
+            lineTo(18.2f, 9.5f)
+            close()
+        }
+    }
 }

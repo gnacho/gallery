@@ -1,9 +1,11 @@
 package app.galeria.data
 
 import android.graphics.Matrix
+import android.graphics.PointF
 import android.graphics.RectF
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -198,17 +200,101 @@ internal class EditGeometry(private val sourceWidth: Int, private val sourceHeig
         postTranslate(frame.width / 2f, frame.height / 2f)
     }
 
+    private val fromOutput = Matrix().also { toOutput.invert(it) }
+
     /** The point of the photo under a point of the result, both from 0 to 1. */
     fun toPhoto(x: Float, y: Float): NormalizedPoint {
         val point = floatArrayOf(x * outputWidth, y * outputHeight)
-        Matrix().also { toOutput.invert(it) }.mapPoints(point)
+        fromOutput.mapPoints(point)
         return NormalizedPoint((point[0] / sourceWidth).coerceIn(0f, 1f), (point[1] / sourceHeight).coerceIn(0f, 1f))
     }
 
-    /** A stroke through [points] of the result, as wide for the result as the default is for a photo. */
-    fun stroke(points: List<NormalizedPoint>, color: Int): DrawingStroke {
-        val scale = minOf(outputWidth, outputHeight) / minOf(sourceWidth, sourceHeight).toFloat()
-        return DrawingStroke(points.map { toPhoto(it.x, it.y) }, color, DEFAULT_STROKE * scale)
+    /** The other way around: where a point of the photo is on the result, in its pixels and maybe outside. */
+    fun toOutput(x: Float, y: Float): PointF {
+        val point = floatArrayOf(x * sourceWidth, y * sourceHeight)
+        toOutput.mapPoints(point)
+        return PointF(point[0], point[1])
+    }
+
+    /** From how tilted a box is on the photo to how it is seen, or back. Mirroring it does not turn it around. */
+    fun toOutputAngle(degrees: Float): Float = normalizedDegrees(
+        if (state.flipHorizontal) state.straighten - state.rotationDegrees - degrees
+        else degrees + state.straighten + state.rotationDegrees,
+    )
+
+    fun toPhotoAngle(degrees: Float): Float = normalizedDegrees(
+        if (state.flipHorizontal) state.straighten - state.rotationDegrees - degrees
+        else degrees - state.straighten - state.rotationDegrees,
+    )
+
+    /** From a fraction of the short side of the result to one of the photo. */
+    val sizeScale: Float = minOf(outputWidth, outputHeight) / minOf(sourceWidth, sourceHeight).toFloat()
+
+    /** How far from an upright box a point is, in its own directions and in pixels of the photo. */
+    fun offsetIn(box: NormalizedPoint, rotation: Float, outputX: Float, outputY: Float): PointF {
+        val point = floatArrayOf(outputX, outputY)
+        fromOutput.mapPoints(point)
+        val offset = floatArrayOf(point[0] - box.x * sourceWidth, point[1] - box.y * sourceHeight)
+        Matrix().apply { setRotate(-rotation) }.mapPoints(offset)
+        return PointF(offset[0], offset[1])
+    }
+
+    /**
+     * A stroke through [points] of the result, whose width is a fraction of the result too. A shape goes from the first
+     * point to the last one. Null if it is too small to be meant.
+     */
+    fun stroke(
+        points: List<NormalizedPoint>,
+        color: Int,
+        widthFraction: Float = DEFAULT_STROKE,
+        shape: StrokeShape = StrokeShape.FREEHAND,
+        eraser: Boolean = false,
+    ): DrawingStroke? {
+        val first = points.first()
+        val last = points.last()
+        if (shape != StrokeShape.FREEHAND && maxOf(abs(first.x - last.x), abs(first.y - last.y)) < 0.01f) return null
+        val path = when (shape) {
+            StrokeShape.FREEHAND -> simplified(points)
+            StrokeShape.LINE, StrokeShape.ARROW -> listOf(first, last)
+            StrokeShape.RECTANGLE, StrokeShape.CIRCLE ->
+                listOf(first, NormalizedPoint(last.x, first.y), last, NormalizedPoint(first.x, last.y))
+        }
+        return DrawingStroke(path.map { toPhoto(it.x, it.y).packable() }, color, widthFraction * sizeScale, shape, eraser)
+    }
+
+    /** Without the points that a straight line goes through anyway, which would only make the saved state larger. */
+    private fun simplified(points: List<NormalizedPoint>): List<NormalizedPoint> {
+        if (points.size < 3) return points
+        val tolerance = maxOf(outputWidth, outputHeight) * 0.0005f
+        val kept = BooleanArray(points.size)
+        kept[0] = true
+        kept[points.lastIndex] = true
+        val pending = ArrayDeque(listOf(0 to points.lastIndex))
+        while (pending.isNotEmpty()) {
+            val (from, to) = pending.removeLast()
+            val x = points[from].x * outputWidth
+            val y = points[from].y * outputHeight
+            val dx = points[to].x * outputWidth - x
+            val dy = points[to].y * outputHeight - y
+            val length = dx * dx + dy * dy
+            var farthest = -1
+            var distance = tolerance
+            for (index in from + 1 until to) {
+                val px = points[index].x * outputWidth - x
+                val py = points[index].y * outputHeight - y
+                val along = if (length == 0f) 0f else ((px * dx + py * dy) / length).coerceIn(0f, 1f)
+                val away = hypot(px - along * dx, py - along * dy)
+                if (away > distance) {
+                    farthest = index
+                    distance = away
+                }
+            }
+            if (farthest < 0) continue
+            kept[farthest] = true
+            pending += from to farthest
+            pending += farthest to to
+        }
+        return points.filterIndexed { index, _ -> kept[index] }
     }
 
     /** Covers at least the rectangle of the result between two corners. Null if it is too small to be meant. */
