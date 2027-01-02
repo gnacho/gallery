@@ -149,6 +149,63 @@ class CropGeometryTest {
         assertNull(geometry.mosaic(NormalizedPoint(0.5f, 0.5f), NormalizedPoint(0.505f, 0.9f)))
     }
 
+    /** Everything that turns and crops the photo. */
+    private val views = listOf(0, 90, 180, 270).flatMap { turn ->
+        listOf(false, true).flatMap { flip ->
+            listOf(0f, 20f).map { ImageEditState(turn, flip, straighten = it, crop = CropSpec(0.3f, 0.3f, 0.7f, 0.6f)) }
+        }
+    }
+
+    @Test
+    fun aPointAndAnAngleComeBackFromThePhoto() {
+        for (view in views) {
+            val geometry = EditGeometry(4000, 3000, view)
+            val photo = geometry.toPhoto(0.3f, 0.8f)
+            val result = geometry.toOutput(photo.x, photo.y)
+            assertEquals("$view", 0.3f, result.x / geometry.outputWidth, 0.001f)
+            assertEquals("$view", 0.8f, result.y / geometry.outputHeight, 0.001f)
+            for (degrees in listOf(-170f, -30f, 0f, 75f)) {
+                assertEquals("$view", degrees, geometry.toOutputAngle(geometry.toPhotoAngle(degrees)), 0.01f)
+                // The same as the line between two points of the photo, which a mirror also turns around.
+                val radians = Math.toRadians(geometry.toPhotoAngle(degrees).toDouble())
+                val from = geometry.toOutput(0.5f, 0.5f)
+                val to = geometry.toOutput(0.5f + cos(radians).toFloat() * 0.1f, 0.5f + sin(radians).toFloat() * 0.1f * 4f / 3f)
+                val seen = Math.toDegrees(kotlin.math.atan2((to.y - from.y).toDouble(), (to.x - from.x).toDouble())).toFloat()
+                assertEquals("$view $degrees", 0f, normalizedDegrees(2f * (seen - degrees)), 0.2f)
+            }
+        }
+    }
+
+    @Test
+    fun aShapeIsUprightOnTheResultThatItWasDrawnOn() {
+        for (view in views) {
+            val geometry = EditGeometry(4000, 3000, view)
+            val drag = listOf(NormalizedPoint(0.2f, 0.3f), NormalizedPoint(0.7f, 0.9f))
+            val stroke = requireNotNull(geometry.stroke(drag, 0, 0.02f, StrokeShape.RECTANGLE))
+            val (a, b, c, d) = stroke.points.map { geometry.toOutput(it.x, it.y) }
+            assertEquals("$view", a.y, b.y, 0.5f)
+            assertEquals("$view", b.x, c.x, 0.5f)
+            assertEquals("$view", c.y, d.y, 0.5f)
+            assertEquals("$view", d.x, a.x, 0.5f)
+            assertEquals(0.02f * geometry.outputHeight.coerceAtMost(geometry.outputWidth), stroke.widthFraction * 3000, 0.01f)
+        }
+        val tap = listOf(NormalizedPoint(0.5f, 0.5f))
+        assertNull(EditGeometry(4000, 3000, ImageEditState()).stroke(tap, 0, 0.02f, StrokeShape.LINE))
+        assertEquals(1, EditGeometry(4000, 3000, ImageEditState()).stroke(tap, 0)?.points?.size)
+    }
+
+    @Test
+    fun aStrokeKeepsItsCornersAndNotThePointsOfAStraightLine() {
+        val geometry = EditGeometry(4000, 3000, ImageEditState())
+        val corner = List(100) { NormalizedPoint(it / 200f, 0.2f) } + List(100) { NormalizedPoint(0.5f, 0.2f + it / 200f) }
+        val points = requireNotNull(geometry.stroke(corner, 0)).points
+        assertTrue("${points.size}", points.size in 3..4)
+        assertTrue(points.any { abs(it.x - 0.5f) < 0.01f && abs(it.y - 0.2f) < 0.01f })
+
+        val circle = List(300) { NormalizedPoint(0.5f + 0.3f * cos(it / 48f), 0.5f + 0.3f * sin(it / 48f)) }
+        assertTrue(requireNotNull(geometry.stroke(circle, 0)).points.size in 20..150)
+    }
+
     private fun assertSamePoint(a: ImageEditState, ax: Float, ay: Float, b: ImageEditState, bx: Float, by: Float) {
         val first = EditGeometry(4000, 3000, a).toPhoto(ax, ay)
         val second = EditGeometry(4000, 3000, b).toPhoto(bx, by)

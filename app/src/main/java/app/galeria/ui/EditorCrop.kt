@@ -75,7 +75,14 @@ private data class CropCamera(val x: Float, val y: Float, val zoom: Float, val t
  * so none of them waits for another preview.
  */
 @Composable
-internal fun CropView(photo: Bitmap, state: ImageEditState, onCrop: (CropSpec?) -> Unit, modifier: Modifier = Modifier) {
+internal fun CropView(
+    photo: Bitmap,
+    state: ImageEditState,
+    onCrop: (CropSpec?) -> Unit,
+    /** When the finger is lifted. */
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val density = LocalDensity.current
     // Wide enough for a handle not to start the back gesture of the system.
     val margin = with(density) { 32.dp.toPx() }
@@ -110,6 +117,7 @@ internal fun CropView(photo: Bitmap, state: ImageEditState, onCrop: (CropSpec?) 
     val currentCamera by rememberUpdatedState(camera)
     val currentFrame by rememberUpdatedState(frame)
     val currentOnCrop by rememberUpdatedState(onCrop)
+    val currentOnFinished by rememberUpdatedState(onFinished)
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
     Box(modifier.clipToBounds().onSizeChanged { size = it }) {
         Canvas(
@@ -118,6 +126,7 @@ internal fun CropView(photo: Bitmap, state: ImageEditState, onCrop: (CropSpec?) 
                 var start = CropFrame(0f, 0f, 1f, 1f)
                 var total = Offset.Zero
                 val release = {
+                    currentOnFinished()
                     if (handle != null) {
                         scope.launch {
                             holding.animateTo(0f)
@@ -176,6 +185,7 @@ internal fun CropView(photo: Bitmap, state: ImageEditState, onCrop: (CropSpec?) 
                     currentGeometry.ratio,
                 )
                 currentOnCrop(currentGeometry.crop.spec(next))
+                currentOnFinished()
                 return true
             }
             Box(
@@ -270,12 +280,19 @@ private fun DrawScope.drawFrame(frame: Rect) {
 
 /** A ruler that is dragged under a fixed mark, from -45 to 45 degrees. It holds on to zero. */
 @Composable
-internal fun StraightenRuler(degrees: Float, onDegrees: (Float) -> Unit, modifier: Modifier = Modifier) {
+internal fun StraightenRuler(
+    degrees: Float,
+    onDegrees: (Float) -> Unit,
+    /** When the finger is lifted. */
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val limit = ImageEditState.MAX_STRAIGHTEN
     val label = stringResource(R.string.straighten)
     val shown = stringResource(R.string.degrees_value, degrees)
     val current by rememberUpdatedState(degrees)
     val currentOnDegrees by rememberUpdatedState(onDegrees)
+    val currentOnFinished by rememberUpdatedState(onFinished)
     Column(
         modifier
             .height(56.dp)
@@ -285,12 +302,17 @@ internal fun StraightenRuler(degrees: Float, onDegrees: (Float) -> Unit, modifie
                 progressBarRangeInfo = ProgressBarRangeInfo(degrees, -limit..limit, steps = 89)
                 setProgress {
                     currentOnDegrees(it.coerceIn(-limit, limit))
+                    currentOnFinished()
                     true
                 }
             }
             .pointerInput(Unit) {
                 var dragged = 0f
-                detectHorizontalDragGestures(onDragStart = { dragged = current }) { change, amount ->
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = current },
+                    onDragEnd = { currentOnFinished() },
+                    onDragCancel = { currentOnFinished() },
+                ) { change, amount ->
                     change.consume()
                     dragged = (dragged - amount / DEGREE_WIDTH.toPx()).coerceIn(-limit, limit)
                     currentOnDegrees(if (abs(dragged) < 0.5f) 0f else (dragged * 10).roundToInt() / 10f)

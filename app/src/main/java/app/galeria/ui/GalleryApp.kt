@@ -453,10 +453,18 @@ fun GalleryApp(
 
     // Before the content, so that the window is already secure when the vault is first drawn.
     SecureWindow(vault.unlocked || vault.gate != null)
+    // In the order of the screens below: the ones that are black in any theme are so up to the edges.
+    val onBlack = when {
+        vault.unlocked -> vault.preview != null
+        comparison.size == 2 -> true
+        peopleVisible || mapVisible || customizing || settingsVisible || videoEditingItem != null -> false
+        else -> editingItem != null || state.viewerItem != null
+    }
+    SystemBarIcons(onBlack)
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (onBlack) Color.Black else MaterialTheme.colorScheme.background)
             .systemBarsPadding(),
     ) {
         val expanded = maxWidth >= 600.dp

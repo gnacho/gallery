@@ -1,5 +1,6 @@
 package app.galeria.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -10,8 +11,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
 
 private val GalleryDarkColors = darkColorScheme(
     primary = Color(0xFF6B9BFF),
@@ -75,5 +78,20 @@ fun GalleryTheme(dynamicColor: Boolean = false, darkTheme: Boolean? = null, cont
 fun OnDark(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = GalleryDarkColors) {
         CompositionLocalProvider(LocalContentColor provides Color.White, content = content)
+    }
+}
+
+/** Keeps the icons of the system bars readable: light ones over black, whatever the theme of the app is. */
+@Composable
+internal fun SystemBarIcons(onBlack: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    val light = !onBlack && !isSystemInDarkTheme()
+    SideEffect {
+        // The veil that the system puts behind the buttons for contrast, which black does not need.
+        window.isNavigationBarContrastEnforced = !onBlack
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
     }
 }

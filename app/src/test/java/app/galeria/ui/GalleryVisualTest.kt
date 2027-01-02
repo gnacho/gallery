@@ -94,7 +94,7 @@ class GalleryVisualTest {
         composeRule.onNodeWithText("Brillo").assertExists()
         composeRule.onNodeWithText("Contraste").assertExists()
         composeRule.onNodeWithText("Guardar").assertExists()
-        listOf("Recortar", "Ajustar", "Filtros", "Dibujar", "Mosaico", "Texto", "Borde", "Marca").forEach {
+        listOf("Recortar", "Ajustar", "Filtros", "Dibujar", "Mosaico", "Texto", "Pegatina", "Desenfoque", "Marco", "Marca").forEach {
             composeRule.onNodeWithText(it).assertExists()
         }
     }

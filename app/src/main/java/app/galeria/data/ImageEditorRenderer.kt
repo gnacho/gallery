@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -28,8 +29,14 @@ object ImageEditorRenderer {
     /** The longest side of the preview, which is what the photo is edited on. */
     const val PREVIEW_SIZE = 2048
 
+    private const val LAYER_ROWS = 512
+
     /** Never recycles [source]: it belongs to the caller. */
-    fun render(source: Bitmap, state: ImageEditState): Bitmap {
+    fun render(source: Bitmap, state: ImageEditState): Bitmap =
+        renderPhoto(source, state).also { decorate(it, source.width, source.height, state) }
+
+    /** The pixels of the photo, without what [decorate] draws over them. */
+    internal fun renderPhoto(source: Bitmap, state: ImageEditState): Bitmap {
         val geometry = EditGeometry(source.width, source.height, state)
         val output = Bitmap.createBitmap(geometry.outputWidth, geometry.outputHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
@@ -42,7 +49,20 @@ object ImageEditorRenderer {
                 isFilterBitmap = state.straighten != 0f
             },
         )
-        canvas.withPhoto(geometry) { state.mosaics.forEach { drawMosaic(canvas, source, it) } }
+        // The finest first: where two overlap, the one that hides more stays.
+        val mosaics = state.mosaics.sortedBy { it.blockFraction }
+        canvas.withPhoto(geometry) { mosaics.forEach { drawMosaic(canvas, source, it) } }
+        state.blur?.let { blur ->
+            val blurred = PhotoBlur.of(source, blur) { small -> Canvas(small).let { on -> mosaics.forEach { drawMosaic(on, small, it) } } }
+            val shader = BitmapShader(blurred, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            shader.setLocalMatrix(
+                Matrix(geometry.toOutput).apply {
+                    preScale(source.width / blurred.width.toFloat(), source.height / blurred.height.toFloat())
+                },
+            )
+            canvas.drawPaint(Paint(Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader })
+            blurred.recycle()
+        }
         PixelAdjuster.apply(
             output,
             colorMatrix(state).array,
@@ -51,23 +71,30 @@ object ImageEditorRenderer {
             sharpness = state.sharpness,
             detailScale = maxOf(source.width, source.height) / PREVIEW_SIZE.toFloat(),
         )
-        canvas.withPhoto(geometry) { state.drawings.forEach { drawStroke(canvas, source, it) } }
-        state.texts.forEach { overlay ->
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = overlay.color
-                textSize = overlay.sizeFraction * output.height
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+        return output
+    }
+
+    /** Draws on [output], which [renderPhoto] made from a photo of these sides. */
+    internal fun decorate(output: Bitmap, sourceWidth: Int, sourceHeight: Int, state: ImageEditState) {
+        val geometry = EditGeometry(sourceWidth, sourceHeight, state)
+        val canvas = Canvas(output)
+        val drawings = { canvas.withPhoto(geometry) { state.drawings.forEach { StrokePainter.draw(canvas, sourceWidth, sourceHeight, it) } } }
+        if (state.drawings.any { it.eraser }) {
+            // The eraser needs the strokes on a layer of their own. In bands, because a layer as large as the photo is
+            // as heavy as another copy of it.
+            for (top in 0 until output.height step LAYER_ROWS) {
+                canvas.save()
+                canvas.clipRect(0, top, output.width, minOf(top + LAYER_ROWS, output.height))
+                canvas.saveLayer(null, null)
+                drawings()
+                canvas.restore()
+                canvas.restore()
             }
-            canvas.drawText(overlay.text, overlay.x * output.width, overlay.y * output.height, textPaint)
+        } else {
+            drawings()
         }
-        state.border?.let { border ->
-            val borderPaint = Paint().apply { color = border.color }
-            val thickness = (border.widthFraction * minOf(output.width, output.height)).toInt().coerceAtLeast(1)
-            canvas.drawRect(0f, 0f, output.width.toFloat(), thickness.toFloat(), borderPaint)
-            canvas.drawRect(0f, (output.height - thickness).toFloat(), output.width.toFloat(), output.height.toFloat(), borderPaint)
-            canvas.drawRect(0f, 0f, thickness.toFloat(), output.height.toFloat(), borderPaint)
-            canvas.drawRect((output.width - thickness).toFloat(), 0f, output.width.toFloat(), output.height.toFloat(), borderPaint)
-        }
+        canvas.withPhoto(geometry) { state.texts.forEach { TextPainter(it, sourceWidth, sourceHeight).draw(canvas) } }
+        state.border?.let { FramePainter.draw(canvas, output.width.toFloat(), output.height.toFloat(), it) }
         state.watermark?.let { watermark ->
             val margin = output.height * 0.03f
             val watermarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -95,7 +122,6 @@ object ImageEditorRenderer {
                 watermarkPaint,
             )
         }
-        return output
     }
 
     fun save(resolver: ContentResolver, item: MediaItem, state: ImageEditState, withLocation: Boolean = false): Uri =
@@ -144,28 +170,6 @@ object ImageEditorRenderer {
         concat(geometry.toOutput)
         draw()
         restore()
-    }
-
-    private fun drawStroke(canvas: Canvas, photo: Bitmap, stroke: DrawingStroke) {
-        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = stroke.color
-            style = Paint.Style.STROKE
-            strokeWidth = stroke.widthFraction * minOf(photo.width, photo.height)
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
-        if (stroke.points.size == 1) {
-            val point = stroke.points.single()
-            canvas.drawCircle(point.x * photo.width, point.y * photo.height, strokePaint.strokeWidth / 2f, strokePaint)
-        } else {
-            val path = Path()
-            stroke.points.forEachIndexed { index, point ->
-                val x = point.x * photo.width
-                val y = point.y * photo.height
-                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            canvas.drawPath(path, strokePaint)
-        }
     }
 
     /** Draws over the region a small bitmap with one pixel for each block. */

@@ -3,6 +3,8 @@ package app.galeria.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -29,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +63,8 @@ internal enum class EditorTool(@param:StringRes val labelRes: Int, val icon: Ima
     DRAW(R.string.draw_tool, GalleryIcons.Draw),
     MOSAIC(R.string.mosaic_tool, GalleryIcons.Mosaic),
     TEXT(R.string.text_tool, GalleryIcons.Text),
+    STICKER(R.string.sticker_tool, GalleryIcons.Sticker),
+    BLUR(R.string.blur_tool, GalleryIcons.Blur),
     BORDER(R.string.border, GalleryIcons.Border),
     WATERMARK(R.string.watermark, GalleryIcons.Watermark),
 }
@@ -101,6 +109,9 @@ internal enum class Adjustment(
 
 @Composable
 internal fun EditorToolbar(selected: EditorTool, onTool: (EditorTool) -> Unit, modifier: Modifier = Modifier) {
+    // Also after folding, which leaves room for fewer tools.
+    val shown = remember { BringIntoViewRequester() }
+    LaunchedEffect(selected) { shown.bringIntoView() }
     Box(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Row(
             Modifier
@@ -114,6 +125,7 @@ internal fun EditorToolbar(selected: EditorTool, onTool: (EditorTool) -> Unit, m
                 val color = if (tool == selected) EditorAccent else MaterialTheme.colorScheme.onSurface
                 Column(
                     Modifier
+                        .then(if (tool == selected) Modifier.bringIntoViewRequester(shown) else Modifier)
                         .clip(RoundedCornerShape(20.dp))
                         .selectable(tool == selected, role = Role.Tab) { onTool(tool) }
                         .widthIn(min = 68.dp)
@@ -139,6 +151,8 @@ internal fun EditorSlider(
     range: ClosedFloatingPointRange<Float>,
     neutral: Float,
     onValue: (Float) -> Unit,
+    /** When the finger is lifted. */
+    onFinished: () -> Unit,
 ) {
     val shown = value.roundToInt().toString()
     val rest = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -153,6 +167,7 @@ internal fun EditorSlider(
         Slider(
             value = value,
             onValueChange = { onValue(it.roundToInt().toFloat()) },
+            onValueChangeFinished = onFinished,
             valueRange = range,
             modifier = Modifier.weight(1f).semantics {
                 contentDescription = label
@@ -165,11 +180,17 @@ internal fun EditorSlider(
                     fun at(point: Float) =
                         Offset((point - range.start) / (range.endInclusive - range.start) * size.width, center.y)
                     drawLine(rest, at(range.start), at(range.endInclusive), size.height, StrokeCap.Round)
-                    drawLine(EditorAccent, at(0f), at(value), size.height, StrokeCap.Round)
+                    drawLine(EditorAccent, at(0f.coerceIn(range)), at(value), size.height, StrokeCap.Round)
                 }
             },
         )
-        IconButton(onClick = { onValue(neutral) }, enabled = value != neutral) {
+        IconButton(
+            onClick = {
+                onValue(neutral)
+                onFinished()
+            },
+            enabled = value.roundToInt() != neutral.roundToInt(),
+        ) {
             Icon(GalleryIcons.Restore, stringResource(R.string.reset_value, label))
         }
     }
@@ -188,13 +209,26 @@ internal fun EditorOptions(content: @Composable RowScope.() -> Unit) {
     }
 }
 
-/** A round option with its name below. [changed] marks the ones that do something to the photo. */
+/**
+ * A round option with its name below. [selected] is null for one that only does something, [changed] marks the ones
+ * that do something to the photo, and a [swatch] takes the place of the icon.
+ */
 @Composable
-internal fun RoundOption(icon: ImageVector, label: String, selected: Boolean, changed: Boolean = false, onClick: () -> Unit) {
+internal fun RoundOption(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean?,
+    changed: Boolean = false,
+    swatch: Color? = null,
+    onClick: () -> Unit,
+) {
     Column(
         Modifier
             .clip(RoundedCornerShape(16.dp))
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .then(
+                if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick)
+                else Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick),
+            )
             .widthIn(min = 68.dp, max = 92.dp)
             .padding(vertical = 4.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -202,10 +236,19 @@ internal fun RoundOption(icon: ImageVector, label: String, selected: Boolean, ch
         Box(
             Modifier
                 .size(44.dp)
-                .background(if (selected) EditorAccent else MaterialTheme.colorScheme.surfaceContainer, CircleShape),
+                .background(if (selected == true) EditorAccent else MaterialTheme.colorScheme.surfaceContainer, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+            if (swatch != null) {
+                Box(Modifier.size(24.dp).background(swatch, CircleShape).border(2.dp, if (selected == true) Color.Black else Color.White, CircleShape))
+            } else {
+                Icon(
+                    icon,
+                    null,
+                    tint = if (selected == true) Color.Black else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
         Text(
             label,
@@ -217,6 +260,14 @@ internal fun RoundOption(icon: ImageVector, label: String, selected: Boolean, ch
         )
     }
 }
+
+@Composable
+internal fun ToolHint(text: String) = Text(
+    text,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = TextAlign.Center,
+    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+)
 
 @Composable
 internal fun EditorChip(label: String, selected: Boolean, onClick: () -> Unit) {
