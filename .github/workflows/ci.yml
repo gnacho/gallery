@@ -123,7 +123,9 @@ jobs:
       # Release is built as well so that an R8 or resource shrinking build
       # failure shows up before a tag. It does not prove the minified app runs.
       # It comes out unsigned: CI holds no secrets.
-      - run: ./gradlew :app:assembleDebug :app:assembleRelease --console=plain
+      # The instrumented tests need a device, so CI does not run them, but it
+      # compiles them: a signature change must not leave them broken (#100).
+      - run: ./gradlew :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin --console=plain
 
       # Installable from the run page, which is how a change gets onto a phone
       # before there is a signed release.
