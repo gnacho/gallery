@@ -400,7 +400,7 @@
     <string name="widget_no_photos">Keine Fotos</string>
     <string name="widget_grant_access">Öffne Galerie, um den Zugriff zu erlauben</string>
 
-    <string name="exif_date_original">Aufnahmedatum</string>
+    <string name="exif_date_original">Aufgenommen</string>
     <string name="exif_exposure">Belichtung</string>
     <string name="exif_aperture">Blende</string>
     <string name="exif_focal_length">Brennweite</string>
