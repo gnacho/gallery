@@ -226,7 +226,7 @@
     <string name="search">Search</string>
     <string name="close_search">Close search</string>
     <string name="search_placeholder">Name, album, type, year or note</string>
-    <string name="search_all_placeholder">Photos, people, dates</string>
+    <string name="search_all_placeholder">Photos, people, dates…</string>
     <string name="clear_search">Clear search</string>
     <string name="recent_searches">Recent searches</string>
     <string name="cancel_selection">Cancel selection</string>
@@ -247,7 +247,6 @@
     <string name="on_this_day">On this day</string>
     <string name="play_memory">Play memory</string>
     <string name="close_slideshow">Close slideshow</string>
-    <string name="create_help">Choose what to create and then its photos or videos. Creations are saved as new copies.</string>
     <string name="create_help_selected">Your selection will be used. If it does not fit, you can pick again.</string>
     <string name="batch_edit">Batch edit</string>
     <string name="batch_position">%1$d of %2$d</string>
@@ -270,6 +269,8 @@
     </plurals>
     <string name="photos_unreadable">Could not be opened</string>
     <string name="instant_templates">Instant photo</string>
+    <!-- Title over the styles of an instant photo, such as Classic or Night. -->
+    <string name="templates">Templates</string>
     <string name="template_classic">Classic</string>
     <string name="template_night">Night</string>
     <string name="template_wide">Wide</string>

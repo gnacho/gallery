@@ -82,7 +82,7 @@ class TimelineSearchTest {
     fun theSearchScreenOffersWhatWasSearchedPeopleAndAlbumsAndFindsThem() {
         composeRule.setContent(searchScreen)
         assertShown()
-        composeRule.onNodeWithText("Fotos, personas, fechas").assertExists()
+        composeRule.onNodeWithText("Fotos, personas, fechas…").assertExists()
         composeRule.onNodeWithText("Camera").assertExists()
 
         composeRule.onNodeWithText("Lucía").performClick()

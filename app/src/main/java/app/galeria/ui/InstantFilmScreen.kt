@@ -2,6 +2,7 @@ package app.galeria.ui
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,13 +49,29 @@ import kotlinx.coroutines.withContext
 /** It is written in one line, which a longer text would make too small to read. */
 private const val MAX_CAPTION = 60
 
+@get:StringRes
+internal val InstantTemplate.labelRes: Int
+    get() = when (this) {
+        InstantTemplate.CLASSIC -> R.string.template_classic
+        InstantTemplate.NIGHT -> R.string.template_night
+        InstantTemplate.WIDE -> R.string.template_wide
+        InstantTemplate.STRIP -> R.string.template_strip
+    }
+
 private data class PrintOptions(val template: InstantTemplate, val dates: List<String>, val text: String)
 
 @Composable
-internal fun InstantFilmScreen(items: List<MediaItem>, saving: Boolean, onSave: (Bitmap) -> Unit, onClose: () -> Unit) {
+internal fun InstantFilmScreen(
+    items: List<MediaItem>,
+    saving: Boolean,
+    onSave: (Bitmap) -> Unit,
+    onClose: () -> Unit,
+    /** The one to start with, if it takes these photos. */
+    chosen: InstantTemplate? = null,
+) {
     val resolver = LocalContext.current.contentResolver
     val locale = LocalConfiguration.current.locales[0]
-    var template by rememberSaveable { mutableStateOf(InstantTemplate.CLASSIC) }
+    var template by rememberSaveable { mutableStateOf(chosen?.takeIf { items.size in it.photos } ?: InstantTemplate.CLASSIC) }
     var dated by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf("") }
     // What is being written, or null while its dialog is closed.
@@ -117,13 +134,13 @@ internal fun InstantFilmScreen(items: List<MediaItem>, saving: Boolean, onSave: 
                 ) {
                     EditorOptions {
                         InstantTemplate.entries.filter { items.size in it.photos }.forEach { option ->
-                            val (icon, label) = when (option) {
-                                InstantTemplate.CLASSIC -> GalleryIcons.FrameInstant to R.string.template_classic
-                                InstantTemplate.NIGHT -> GalleryIcons.Shadows to R.string.template_night
-                                InstantTemplate.WIDE -> GalleryIcons.Rectangle to R.string.template_wide
-                                InstantTemplate.STRIP -> GalleryIcons.GridHuge to R.string.template_strip
+                            val icon = when (option) {
+                                InstantTemplate.CLASSIC -> GalleryIcons.FrameInstant
+                                InstantTemplate.NIGHT -> GalleryIcons.Shadows
+                                InstantTemplate.WIDE -> GalleryIcons.Rectangle
+                                InstantTemplate.STRIP -> GalleryIcons.GridHuge
                             }
-                            RoundOption(icon, stringResource(label), selected = option == template) { template = option }
+                            RoundOption(icon, stringResource(option.labelRes), selected = option == template) { template = option }
                         }
                     }
                     EditorOptions {

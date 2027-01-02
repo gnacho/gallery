@@ -49,9 +49,13 @@ Material 3 type scale; no hand-picked `fontSize`.
 
 ## Navigation
 
-- A left navigation rail (`GalleryRail`): 80 dp on compact, 160 dp on expanded
-  (width >= 600 dp). Destinations: Gallery, Photos, Memories, Create, Albums,
-  plus Settings.
+- A floating bar at the bottom with Photos, Albums and Create, and a round Search
+  button as tall as the bar. On expanded widths (>= 600 dp), a side panel instead.
+- Floating bars (`FloatingBar`, `BarItem`): the name of an action is always whole
+  and in one line. Its shape clips only the background, and the text gets smaller
+  before it is cut.
+- Create: pastel circles with a filled icon of the same hue, four in a row, or
+  three where a name would not fit without being split.
 - System Back is honored everywhere (`BackHandler`), including predictive back.
 - Edge-to-edge with `systemBarsPadding` so content never sits under system bars.
 
@@ -60,7 +64,8 @@ Material 3 type scale; no hand-picked `fontSize`.
 - Material 3: `IconButton`, `TextButton`, `Button`, `OutlinedTextField`,
   `AlertDialog`, `ModalBottomSheet`, `DropdownMenu`, `Snackbar`, `Slider`,
   `FilterChip`, `Switch`, `Card`.
-- Material outlined icons, one consistent weight (`GalleryIcons`).
+- Material outlined icons, one consistent weight, and our own filled ones for the
+  navigation and Create (`GalleryIcons`).
 - One primary action per screen; a single FAB is not used (the gallery has no
   single primary creation action on its main screens).
 

@@ -104,7 +104,7 @@ class CreateAndSearchTest {
         composeRule.onNodeWithTag("nav_Create").assertExists()
         // The next one starts again.
         composeRule.onNodeWithContentDescription("Buscar").performClick()
-        composeRule.onNodeWithText("Fotos, personas, fechas").assertExists()
+        composeRule.onNodeWithText("Fotos, personas, fechas…").assertExists()
     }
 
     @Test
@@ -244,6 +244,48 @@ class CreateAndSearchTest {
         composeRule.onNodeWithText("Tira").assertExists()
         back()
         composeRule.onNodeWithTag("nav_Create").assertExists()
+    }
+
+    @Test
+    fun aTemplateOfCreateOpensChosenAndAsksForThePhotosItTakes() {
+        start(Row(1), Row(2))
+        composeRule.onNodeWithTag("nav_Create").performClick()
+        composeRule.onNodeWithText("Tira").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        val request = assertNotNull(shadowOf(controller.get()).nextStartedActivityForResult)
+        assertEquals(4, request.intent.getIntExtra(PickerActivity.EXTRA_MOST, 0))
+        // The picker can be open while the phone is folded.
+        fold("w656dp")
+        answer(request.requestCode, Intent().apply { clipData = ClipData.newRawUri(null, uriOf(1)) })
+
+        composeRule.onNodeWithText("Tira").assertIsSelected()
+        composeRule.onNodeWithText("Noche").performClick()
+        fold("w400dp")
+        composeRule.onNodeWithText("Noche").assertIsSelected()
+        back()
+
+        // Without a template it starts with the first one, as before.
+        pick(Creation.INSTANT, 1)
+        composeRule.onNodeWithText("Clásica").assertIsSelected()
+    }
+
+    @Test
+    fun aTemplateUsesWhatIsSelectedOnlyIfItTakesAll() {
+        start(*(1L..5L).map { Row(it) }.toTypedArray())
+        composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").performTouchInput { longClick() }
+        composeRule.onNodeWithContentDescription("Seleccionar todo").performClick()
+        composeRule.onNodeWithText("Crear").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Tira").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        val request = assertNotNull(shadowOf(controller.get()).nextStartedActivityForResult)
+        answer(request.requestCode, null)
+        composeRule.onNodeWithText("Noche").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertNull(shadowOf(controller.get()).nextStartedActivityForResult)
+        composeRule.onNodeWithText("Noche").assertIsSelected()
     }
 
     @Test

@@ -488,7 +488,7 @@ private fun ViewerTitle(item: MediaItem, modifier: Modifier) {
 
 /** The floating actions of the viewer: share and delete apart, at both sides of the rest. */
 @Composable
-private fun ViewerBar(
+internal fun ViewerBar(
     item: MediaItem,
     inMediaStore: Boolean,
     onShare: () -> Unit,
@@ -498,19 +498,14 @@ private fun ViewerBar(
     onTrash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f)
-    val buttonColors = IconButtonDefaults.iconButtonColors(containerColor = color)
+    val color = floatingColor.copy(alpha = 0.9f)
     Row(
-        modifier = modifier.testTag(VIEWER_BAR_TAG).padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.testTag(VIEWER_BAR_TAG).padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onShare, modifier = Modifier.size(48.dp), colors = buttonColors) {
-            Icon(GalleryIcons.Share, stringResource(R.string.share))
-        }
-        Row(
-            modifier = Modifier.weight(1f, fill = false).widthIn(max = 260.dp).background(color, CircleShape).padding(4.dp),
-        ) {
+        FloatingButton(GalleryIcons.Share, stringResource(R.string.share), color, onShare)
+        FloatingBar(Modifier.weight(1f, fill = false).widthIn(max = 260.dp), color) {
             if (inMediaStore) {
                 BarAction(
                     icon = if (item.isFavorite) GalleryIcons.Favorite else GalleryIcons.FavoriteBorder,
@@ -524,12 +519,12 @@ private fun ViewerBar(
             BarAction(GalleryIcons.Details, stringResource(R.string.details), onClick = onDetails)
         }
         if (inMediaStore) {
-            IconButton(onClick = onTrash, modifier = Modifier.size(48.dp), colors = buttonColors) {
-                Icon(
-                    if (item.isTrashed) GalleryIcons.Restore else GalleryIcons.Delete,
-                    stringResource(if (item.isTrashed) R.string.restore else R.string.delete),
-                )
-            }
+            FloatingButton(
+                if (item.isTrashed) GalleryIcons.Restore else GalleryIcons.Delete,
+                stringResource(if (item.isTrashed) R.string.restore else R.string.delete),
+                color,
+                onTrash,
+            )
         }
     }
 }

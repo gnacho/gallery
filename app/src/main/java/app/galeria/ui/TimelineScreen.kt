@@ -26,8 +26,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,9 +37,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,17 +54,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.galeria.R
 import app.galeria.data.TimelineSection
 import app.galeria.data.SortOrder
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.rememberUpdatedState
@@ -265,11 +271,7 @@ internal fun TimelineScreen(
                     else -> {
                         HeaderTitle(topDate ?: title)
                         onSearch?.let { RoundButton(GalleryIcons.Search, stringResource(R.string.search), onClick = it) }
-                        OverflowMenu { close ->
-                            MenuAction(R.string.map, GalleryIcons.Map) { close(); onMap() }
-                            MenuAction(R.string.people, GalleryIcons.Person) { close(); onPeople() }
-                            MenuAction(R.string.settings, GalleryIcons.Settings) { close(); onSettings() }
-                        }
+                        LibraryMenu(onMap, onPeople, onSettings)
                     }
                 }
             }
@@ -366,22 +368,49 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onSearch: () -
         if (!opened) focus.requestFocus()
         opened = true
     }
-    TextField(
+    val style = MaterialTheme.typography.bodyLarge.copy(letterSpacing = 0.sp)
+    val discreet = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+    BasicTextField(
         value = query,
         onValueChange = onQuery,
-        modifier = modifier.focusRequester(focus),
+        // The whole height can be touched, and what is seen is as tall as the button beside it.
+        modifier = modifier.heightIn(min = 48.dp).focusRequester(focus).semantics(mergeDescendants = true) {},
         singleLine = true,
-        placeholder = { Text(stringResource(R.string.search_all_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingIcon = if (query.isEmpty()) {
-            null
-        } else {
-            { IconButton(onClick = { onQuery("") }) { Icon(GalleryIcons.Close, stringResource(R.string.clear_search)) } }
+        textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        decorationBox = { field ->
+            Box(contentAlignment = Alignment.Center) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp)
+                        .background(floatingColor, CircleShape)
+                        .border(floatingBorder, CircleShape)
+                        .padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(GalleryIcons.Search, null, tint = discreet, modifier = Modifier.size(20.dp))
+                    Box(Modifier.weight(1f).padding(start = 8.dp, end = 12.dp), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                stringResource(R.string.search_all_placeholder),
+                                color = discreet,
+                                style = style,
+                                maxLines = 1,
+                                softWrap = false,
+                                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
+                            )
+                        }
+                        field()
+                    }
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQuery("") }, modifier = Modifier.size(40.dp)) {
+                            Icon(GalleryIcons.Close, stringResource(R.string.clear_search), modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }
         },
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = {
             onSearch()
@@ -406,15 +435,21 @@ private fun SearchSuggestions(recent: List<String>, search: SearchHeader, onQuer
             if (entries.isNotEmpty()) {
                 Text(
                     stringResource(title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp).semantics { heading() },
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     entries.take(MAX_SUGGESTIONS).forEach { entry ->
                         SuggestionChip(
                             onClick = { onQuery(entry) },
                             label = { Text(entry, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            shape = CircleShape,
+                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                labelColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            border = null,
                         )
                     }
                 }
@@ -424,12 +459,16 @@ private fun SearchSuggestions(recent: List<String>, search: SearchHeader, onQuer
 }
 
 @Composable
-private fun RowScope.HeaderTitle(text: String, style: TextStyle = MaterialTheme.typography.titleLarge) {
+internal fun RowScope.HeaderTitle(
+    text: String,
+    style: TextStyle = MaterialTheme.typography.titleLarge,
+    weight: FontWeight = FontWeight.SemiBold,
+) {
     Text(
         text,
         color = MaterialTheme.colorScheme.onBackground,
         style = style,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = weight,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
@@ -443,6 +482,13 @@ private fun OverflowMenu(content: @Composable (close: () -> Unit) -> Unit) {
         RoundButton(GalleryIcons.More, stringResource(R.string.more)) { visible = true }
         DropdownMenu(expanded = visible, onDismissRequest = { visible = false }) { content { visible = false } }
     }
+}
+
+@Composable
+internal fun LibraryMenu(onMap: () -> Unit, onPeople: () -> Unit, onSettings: () -> Unit) = OverflowMenu { close ->
+    MenuAction(R.string.map, GalleryIcons.Map) { close(); onMap() }
+    MenuAction(R.string.people, GalleryIcons.Person) { close(); onPeople() }
+    MenuAction(R.string.settings, GalleryIcons.Settings) { close(); onSettings() }
 }
 
 @Composable
@@ -526,7 +572,7 @@ private fun SelectionMenu(
 
 /** The floating actions of a selection. What is in the trash can only be shared or restored from here. */
 @Composable
-private fun SelectionBar(
+internal fun SelectionBar(
     selected: List<MediaItem>,
     onShare: (List<MediaItem>) -> Unit,
     onCompare: (List<MediaItem>) -> Unit,
@@ -536,20 +582,13 @@ private fun SelectionBar(
 ) {
     val inLibrary = selected.none { it.isTrashed }
     val restores = selected.isNotEmpty() && selected.all { it.isTrashed }
-    Row(
-        modifier = modifier
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .widthIn(max = 420.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
-            .padding(6.dp),
-    ) {
+    FloatingBar(modifier.padding(horizontal = 16.dp, vertical = 10.dp).widthIn(max = 420.dp).fillMaxWidth()) {
         BarAction(GalleryIcons.Share, stringResource(R.string.share)) { onShare(selected) }
         if (inLibrary) {
             BarAction(GalleryIcons.Compare, stringResource(R.string.compare), enabled = selected.size == 2) {
                 onCompare(selected)
             }
-            BarAction(GalleryIcons.Create, stringResource(R.string.create), onClick = onCreate)
+            BarAction(GalleryIcons.Creations, stringResource(R.string.create), onClick = onCreate)
         }
         BarAction(
             if (restores) GalleryIcons.Restore else GalleryIcons.Delete,
@@ -568,16 +607,8 @@ internal fun RowScope.BarAction(
     onClick: () -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f)
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, description, tint = color, modifier = Modifier.size(22.dp))
-        Text(label, color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    BarItem(icon, label, color, description = description) { source ->
+        clickable(source, null, enabled, role = Role.Button, onClick = onClick)
     }
 }
 
