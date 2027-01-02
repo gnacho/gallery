@@ -1,0 +1,821 @@
+4	Rio Grande
+244	Bariloche
+423	Bahia Blanca
+762	Olavarria
+800	bendigo
+846	Mar del Tuyu
+1034	Camberra
+1139	Montevidéu
+1499	Porto Elizabeth
+1514	Cidade do Cabo
+1579	Uitenhage
+1698	Santiago do Chile
+1705	Costa Central
+1743	San Nicolas de los Arroyos
+1810	San Martin
+1891	Bisho
+2021	Villa Maria
+2068	Colon
+2234	Santa Fé
+2274	Santa Lucia
+2310	Córdova
+2830	Rioja
+3456	Praia da Armação
+3627	Obera
+3642	Resistência
+3713	Encarnação
+3984	Presidência Roque Sáenz Peña
+4234	Joanesburgo
+4390	Pretória
+4425	Rustemburgo
+4453	São Luiz do Purunã Balsa Nova
+4592	Assunção
+4677	Tolanaro
+4924	Chókwè
+5200	Caragua
+5247	Tamboré
+5631	Búzios
+5795	Bairro de São Pedro
+5923	São José do Rio Preto
+6312	Morro Alto
+6386	São João del-Rei
+6389	Mirandopólis
+6553	Sao Jose do Rio Preto
+7106	Onça de Pitangui
+7606	Pasto da Mata
+8004	Chipundo
+8085	Santa Teresa
+8303	Riacho Fundo I
+8336	Tômbwa
+8347	Cruziero
+8350	SCIA
+8490	Gurué
+8600	Moçâmedes
+8861	Viti-Vivali
+9211	Camuíne
+9303	Chongorói
+9341	Boa Esperança
+9394	Andoany
+9668	Mamudzu
+9727	Ecunha
+9767	Administração Municipal dos Navegantes
+9775	Cachiungo
+10059	El Callao
+10113	Alta Floresta d’Oeste
+10332	Nharea
+10583	Guajará-Mirim
+10789	Coronel João Sá
+11221	Ndalatando
+11302	Cuango
+11345	Tabocão
+11381	Muvuluege
+11467	Quima Quieza
+11507	Quicolo
+11605	Dempassar
+11674	Díli
+12397	Uige
+12697	Surabaia
+14033	Agrovila do Projeto de Assentamento Quilombo dos Palmares
+14038	Punaú
+14043	Colônia Agrícola de Punaú
+14097	Boqueirão Vila Um
+14105	Baixa do Quim-Quim
+14135	Macassar
+14462	Quinxassa
+14574	Mombaça
+15025	Província de Bandundu
+15071	Melinde
+15194	Palimbão
+15513	Guaiaquil
+15765	Jambi
+15819	Ruhengeri
+15915	Nairóbi
+16454	São Gabriel
+16930	São Luiz do Anauá
+17042	Singapura
+17227	Florência
+17377	Mogadíscio
+17427	Malaca
+17562	San Jose del Guaviare
+17687	Ebolowa
+18156	Villavicêncio
+18166	Buéa
+18172	Malé
+18214	Berberati
+18299	Ibaguê
+18504	San-Pedro
+18686	Caiena
+19296	Penang
+19481	Banda Achém
+19506	Acra
+19609	Kavanayén
+19711	Ashiaman
+20241	Igbo Ukwu
+20581	Avka
+20634	Medelim
+20720	Monróvia
+20794	Benim
+20947	Tsevie
+21656	Irgalem
+21710	Galkayo
+21939	Kotte
+22328	Barracana Bermeja
+22617	Abomei
+22677	Negumbo
+22929	Ngaundere
+23181	Tagum
+23189	Cidade Pilar
+23662	Jima
+24083	Oió
+24270	Segu
+24404	San Juan de Colón
+24706	Nagercoil
+25076	Cidade Guaiana
+25333	Laascanood
+25801	Monteria
+25985	Coulão
+26140	Sokode
+26156	Panamá
+26206	Adis Abeba
+26407	Ca Mau
+26499	Magangue
+26664	Djidjiga
+26877	Odienne
+26923	Conacri
+26954	Hargeisa
+26960	Nga Nam
+27025	Soc Trang
+27527	San Juan de Los Morros
+27581	Cochim
+27598	Thanh pho Tra Vinh
+27715	Bodinayakkanur
+27716	Rach Gia
+27760	Can Tho
+27894	Ocumare
+27970	Valência
+28060	Puerto Cruz
+28108	Ben Tre
+28135	Vinh Long
+28250	Cidade de Cebu
+28321	My Tho
+28354	Puducotai
+28365	Long Xuyen
+28384	Cartagena das Índias
+28489	Cao Lanh
+28559	Thanh Pho Ba Ria
+28621	Bago
+28627	Tan An
+28876	Bacólod
+29148	Cidade de Ho Chi Minh
+29317	Phan Thiet
+29335	Bien Hoa
+29380	Barranquilha
+29396	Thu Dau Mot
+29598	Leo
+29739	Bobo Dioulasso
+29897	Boosaaso
+29930	Tay Ninh
+30196	Hounde
+30248	Gjong Xoai
+30295	Pnom Penh
+30297	Phan Rang-Thap Cham
+30678	Cananor
+30750	Pondicherry
+30762	Da Lat
+30814	Gia Nghia
+30846	Niala
+30884	Kousseri
+30934	Manágua
+31112	Mysore
+31284	Dedougou
+31458	Gondar
+31519	Buon Ma Thuot
+31555	En Nahud
+31638	Adem
+31801	Mangalore
+31870	Robertson Pet
+32043	Tuy Hoa
+32113	Madavaram
+32210	Chittur
+32581	Segou
+33100	Banguecoque
+33240	Abechê
+34027	Ayutthaya
+34250	Mukala
+34252	Dhamar
+34309	Mandaluyong
+34398	Cidade da Guatemala
+34476	Dacar
+34664	Al Hudaydah
+34822	Tapachula
+34867	Cidade da Praia
+35190	Pakxe
+35191	Quang Ngai
+35840	Cartum
+35870	Tam Ky
+36019	Amrão
+36746	Kaedi
+36797	Bagalakote
+36798	Masulipatão
+37200	Hue
+37500	Nema
+37774	Tuxtla Gutiérrez
+37817	Timbouctou
+37896	Rangum
+37918	Dong Ha
+37986	Acapulco
+38190	Sadá
+38264	Agadèz
+38351	Rajahmundry
+38373	Salalá
+38470	Oaxaca de Juárez
+38582	Saint John's
+39057	Thakhek
+39153	Dong Hoi
+39195	Najran
+39203	Belize
+39285	Chilpancingo de los Bravo
+39484	Solapur
+39497	Vishakhapatnam
+39555	Santa Cruz
+39869	Vienciana
+40407	Mayaguez
+40765	Ha Tinh
+41213	Porto Príncipe
+41234	Taxco
+41350	Pimpri Chinchwad
+41395	Jeremias
+41703	Prome
+42005	Taungû
+43392	Cidade do México
+43636	Texcoco
+43675	Xalapa
+43928	Porto Sudão
+44093	Adilabad
+44330	Naipidau
+44359	Cabo Haitiano
+44482	Thanh Hoa
+44845	Porto-da-Paz
+44869	Chandrapur
+45276	Pachuca
+45620	Ninh Binh
+46031	Nam Dinh
+46272	Poza Rica
+46300	Phu Ly
+46551	Hung Yen
+47154	Nouadibou
+47179	Ha Long
+47348	Hanói
+47547	León
+47656	Bac Ninh
+47673	Surate
+47792	Bac Giang
+47873	Viet Tri
+47876	Son La
+48023	Meca
+48108	Jidá
+48221	Thai Nguyen
+48306	Chaozhou
+48479	Tuyen Quang
+48515	Lang Son
+48613	Sancti Spiritus
+49154	Rajkot
+49306	Chittagong
+49471	Pinar del Rio
+49569	Lao Cai
+49710	Calcutá
+49880	Cao Bang
+49986	Zouerat
+49999	Titagarh
+50068	Tamanrasset
+50224	Nizwa
+50254	San Jose de las Lajas
+50399	Cantão
+50695	Nabadwip
+50802	Mascate
+50827	Raniganj
+50889	Asansol
+50916	Daca
+51282	Daltonganj
+51327	Assuão
+51405	Al Ain
+51423	Renukoot
+51436	Al Buraimi
+51596	Abu Dabi
+51609	Medina
+51690	Ashok Nagar
+51786	Riade
+51971	Carachi
+52035	Jamalpur
+52164	Taipé
+52172	Nova Taipé
+52375	Ar Rayyan
+52477	Ajmã
+52526	Allahabad
+52668	Umm Al Quwain
+52685	Az Za'ayin
+52836	Monterrei
+53390	Nag Hammadi
+53411	Fucheu
+53491	Madinat Hamad
+53519	Ar Rifa'
+54456	Cidade Antiga de Lijiang
+54539	Júpiter
+54725	Shikohabad
+54758	El Aaiún
+55113	Thimbu
+55127	Novo Laredo
+55158	Matura
+55174	Hail
+55278	Banepa
+55332	Butwal
+55339	Catmandu
+55446	Kasganj
+55529	Aligarh
+55783	Las Palmas
+55867	Delicias
+55973	Bisalpur
+56057	Bareli
+56157	Sikandrabad
+56171	Gurgaon
+56197	San Cristóbal de La Laguna
+56373	Nova Deli
+56413	Deli
+56430	Gaziabade
+56503	Pilkhuwa
+56582	Muradnagar
+56906	Al Ahmadi
+56939	Mawana
+57080	Haldwani-cum-Kathgodam
+57145	Borazjan
+57156	Al Farwaniyah
+57231	Hawalli
+57293	Kuwait
+57341	Kairana
+57412	Shamli
+57550	Éilat
+57635	Xiraz
+57687	Lassa
+58095	Nova Orleães
+58164	Bahawalpur
+58184	Gizé
+58588	Cidade do Ramadão
+58870	Tarudante
+58931	Baçorá
+59079	Ismaília
+59210	Panchkula Urban Estate
+59307	Ajdabiyah
+59664	Al-Mansurah
+59813	Alarixe
+59975	Xangai
+60019	Bersebá
+60036	Porto Said
+60047	Jhang Sadar
+60224	Kapurthala
+60253	Roseta
+60282	Damieta
+60457	Hebrom
+60582	Kandahar
+60586	Bechar
+60615	Marrakech
+60750	Juárez
+60775	Miyakonojo
+60825	Jerusalém
+60857	Asdode
+61040	Rehovot
+61152	Lida
+61159	Amã
+61291	An-Najaf
+61336	Cufa
+61355	Nanquim
+61394	Bene Beraq
+61415	Petah Tikva
+61466	Bengasi
+61614	Susa
+61788	Pathankot
+61838	Safim
+61926	Béni Mellal
+61996	Misrata
+62264	Ghardaia
+62351	Al Aziziyah
+62527	Dara
+62698	Nazaré
+62808	Nangasaque
+62824	Az Zawiyah
+62842	Al Bayda
+62853	Derna
+62911	Tiberíades
+63089	Trípoli
+63148	Omura
+63312	Nahariya
+63348	Omuta
+63648	Oita
+63679	Mazagão
+63696	Tiro
+63792	Khost
+63794	Bagdá
+63805	Faluja
+63849	Nabatiye et Tahta
+64096	Damasco
+64099	Jeju
+64152	Onojo
+64198	Sídon
+64273	Gardiz
+64515	Islamabade
+64798	Zahle
+64870	Gabés
+64908	Beirute
+64911	Meknès
+64968	Saijo
+65174	Colúmbia
+65193	Pexauar
+65229	Santa Mónica
+65259	Fez
+65584	Xuzhou
+65738	Xian
+65743	Kénitra
+65894	Herat
+65935	Muzaffarabad
+65994	Hiroxima
+66024	Santa Bárbara
+66037	Jalalabad
+66051	Trípoli
+66181	Tondabayashi
+66242	Cabul
+66306	Palmira
+66521	Ujda
+66536	Nara
+66752	Kakogawa
+66911	Bamyan
+66937	Saida
+66947	Gamagori
+67103	Tartus
+67173	Lárnaca
+67273	Anjo
+67296	Ito
+67387	Otsu
+67390	Chiryu
+67439	Obu
+67447	Quioto
+67718	Omihachiman
+67724	Hama
+67826	Nicósia
+67845	Nagoia
+67863	Laraxe
+68152	Ain Temouchent
+68165	Owari-ichinomiya
+68193	Bazarak
+68228	Iráclio
+68275	Ogaki
+68400	Tebessa
+68677	Chania
+68730	Lataquia
+68792	Togane
+68844	Tetuão
+69032	Hachioji
+69090	Cairuão
+69115	Santa Fé
+69122	Tóquio
+69133	Teerão
+69146	Orã
+69328	Higashi-yamato
+69335	Tânger
+69377	Ome
+69533	Hanno
+69587	Umm al-Bawaqui
+69656	Ryugasaki
+69711	Meymaneh
+69762	Pul-e Khumri
+69777	Raqqa
+69926	Hergla
+70164	Baghlan
+70198	Gyoda
+70255	Hanyu
+70333	Alepo
+70342	Antioquia
+70476	Ain Defla
+70477	Medea
+70566	Mexed
+70577	Yuki
+70661	Mossul
+70731	Constantina
+70759	Bouira
+70827	Kiryu
+70921	Rodes
+71074	Hasaka
+71131	Cádiz
+71521	Shibirghan
+71662	Mazar-e Sharif
+71674	Tizi-Ouzou
+71718	Beja
+71733	Konduz
+71740	Argel
+71808	Nikko
+71831	Bugia
+72041	Tunes
+72101	Almeria
+72134	Kelibia
+72165	Módica
+72169	Ariana
+72196	Otawara
+73312	Termez
+73475	Bizerta
+73675	San José
+73821	Sevilha
+73893	Koriyama
+74163	Catânia
+74345	Úrmia
+74387	Seul
+74417	Hakkari
+74557	Sanjo
+75031	São Francisco
+75119	Niitsu
+75293	Aydín
+75464	Córdova
+75668	Pireu
+75693	Kallithea
+75697	Aşgabat
+75779	Kaesong
+75787	São Rafael
+75835	Atenas
+75853	Múrcia
+76352	Reggio di Calabria
+76794	Patras
+76847	Elx
+77096	Alacante
+77241	Lajes do Pico
+77310	Esmirna
+77604	Sariwon
+77852	Osaki
+78030	Costa de Caparica
+78142	Usak
+78245	Torre de Belém
+78269	Alcoi
+78359	Lisboa
+78422	Nampo
+78435	Campo Pequeno, Lisboa
+78599	St. Charles
+79345	San Antonio
+79369	Santa Eulalia del Río
+79566	Pionguiangue
+79725	Turkmenabat
+79899	Pérgamo
+79969	Oshu
+80025	Wonsan
+80206	Nakhchivan
+80352	Pyongsong
+80805	Vólos
+80864	Yurihonjo
+81167	Valência
+81417	Mira d’Aire
+81525	Palma de Maiorca
+81859	Samarcanda
+82180	Erzincã
+82299	Indianápolis
+82304	St. Joseph
+82313	Bucara
+82914	Pequim
+82943	Istarawshan
+82974	Hamhung
+82981	Ancara
+83065	Sirvan
+83135	Filadélfia
+83306	Castellón de la Plana
+83480	Turkmenbachi
+83802	Navoi
+83912	Sinuiju
+84117	Jizzak
+84851	Odate
+85794	Pitsburgo
+86082	Gulistan
+86593	El Escorial
+86873	Collado Villalba
+86920	Salónica
+86996	Amásia
+87304	Cava de' Tirreni
+87374	Nova Iorque
+87746	Izmit
+88306	Oliveira de Azeméis
+88391	Nápoles
+89007	Cavala
+89028	Lushnja
+89045	Jalal-Abad
+89065	Segóvia
+89397	Namangã
+89448	Trebizonda
+89507	Istambul
+90002	Serres
+90349	São Pedro da Afurada
+90606	Marco de Canaveses
+91064	San Pedro de Ribas
+91650	Castamonu
+92113	Xacmaz
+92383	Kruya
+92637	Urgench
+92714	Caldas de Estrach
+92867	Aprília
+92986	Lérida
+93219	Saragoça
+93430	Tiblíssi
+94066	Santa Cristina de Aro
+94168	Dasoguz
+94427	Roma
+94987	Escópia
+95044	Palência
+95118	Valença
+95349	Derbente
+96957	Gjakova
+98264	Téramo
+98405	Perpinhã
+98406	Sófia
+98896	Vitória
+98967	Bisqueque
+99021	Mitrovica
+99352	Mahackala
+99445	Sukhumi
+99742	Veliko Tarnovo
+100194	Narbona
+100559	Bilbau
+100697	Turquistão
+100710	Marselha
+100789	São Sebastião
+101052	Corunha
+102742	Florença
+102844	Urumqi
+103489	Avinhão
+104406	Constança
+105362	Génova
+105480	Bucareste
+105766	Bolonha
+106347	Sebastopol
+106626	Semêndria
+107432	Belgrado
+107443	Nova Belgrado
+107493	Bihac
+107645	Bordéus
+108062	Alexandria
+108162	Targoviste
+108848	Teodósia
+108998	Targu Jiu
+109166	Turim
+109384	Ramnicu Valcea
+109791	Buzau
+110842	Resita
+111621	Pádua
+111644	Otava
+111841	Veneza
+112044	Milão
+112372	Montreal
+112585	Bréscia
+113872	Bérgamo
+113910	Focsani
+115410	Sfantu Gheorghe
+116655	Liubliana
+116731	Alba Júlia
+117608	Genebra
+118449	Astracã
+119116	Sudbury
+119214	Lausana
+119347	Târgu Mureș
+119757	Klagenfurt
+120679	Quebec
+120810	Tighina
+121358	Berna
+121399	Iujno-Sakhalinsk
+121664	Chişinău
+121858	Lucerna
+122323	Bistrița
+122352	Bienna
+122756	Zalau
+122908	Rostov do Don
+123090	Vesanção
+123904	Zurique
+124794	Budapeste
+125182	Basileia
+126456	Rîbnița
+126613	Salzburgo
+127262	Orleães
+127302	Ulã Bator
+127852	Freiburg im Breisgau
+128908	Munique
+129386	Viena
+130451	Augsburgo
+131359	Tubinga
+131750	Estrasburgo
+132330	Heidenheim
+132535	Volgogrado
+132918	Estugarda
+132989	Birobidjan
+133053	Versalhes
+133577	Ludwigsburgo
+134085	Presov
+134231	Evreux
+135404	Vancôver
+135932	Neustadt an der Weinstrasse
+136207	Heidelberga
+136356	Ruão
+136375	Tcherkássi
+136409	Nuremberga
+137183	Luxemburgo
+137896	Plzeň
+137938	Tréveris
+138120	Wurtzburgo
+138177	Karaganda
+138276	Bielsko-Biała
+139128	Ust-Kamenogorsk
+139188	Mogúncia
+139201	Carcóvia
+139623	Cracóvia
+139774	Praga
+140637	Blagoveschensk
+140649	Aqtöbe
+141024	Coblença
+143309	Bona
+143560	Aquisgrão
+143753	Marburgo
+143856	Courtrai
+143983	Mastrique
+143995	Bruxelas
+144205	Lovaina
+144237	Coriovalo
+144553	Colônia
+145127	Dunquerque
+145208	Gante
+145478	Breslávia
+146043	Bruges
+146071	Oostende
+146088	Antuérpia
+146353	Cantuária
+146636	Lípsia
+147053	Duisburgo
+147305	Halle an der Saale
+147433	Londres
+147581	Gotinga
+147694	Tilburgo
+148635	Oxónia
+148695	Oremburgo
+148869	Dordreque
+148994	Nimegue
+149330	Roterdão
+149382	Zielona Gora
+149562	Arnhemia
+149901	A Haia
+149964	Utreque
+150009	Hamelin
+150106	Magdeburgo
+150225	Leida
+150239	Volfembutel
+150515	Varsóvia
+150966	Frankfurt an der Oder
+151058	Hanôver
+151068	Amesterdã
+151183	Poznan
+151272	Gomel
+151544	Berlim
+151657	Royal Sutton Coldfield
+151812	Ielets
+152230	Gorzow Wielkopolski
+152838	Orel
+153058	Petropavlovsk-Kamchatski
+153273	Oldemburgo
+153504	Qostanay
+153624	Luneburgo
+153694	Briansk
+154197	Estetino
+154463	Togliatti
+154531	Hamburgo
+154882	Mejdurechensk
+155428	Mogilev
+155588	Uzlovaia
+156216	Ulianovsk
+156673	Ryazan
+156777	Caliningrado
+157364	Vitebsk
+157771	Ramenskoie
+157951	Copenhaga
+157953	Liubertsi
+158021	Panevezys
+158033	Naberejnye Chelny
+158057	Moscovo
+158117	Cazã
+158237	Noguinsk
+158326	Mitischi
+158331	Koroliov
+158362	Siauliai
+158395	Edimburgo
+158630	Chadrinsk
+158881	Rjev
+158947	Nijni Novgorod
+159361	Ijevsk
+159363	Ekaterinburg
+159567	Tiumen
+159834	Iaroslavl
+159892	Gotemburgo
+160176	Tchussovoi
+160239	Borovichí
+160304	Novgorod
+160641	Estocolmo
+160984	São Petersburgo
+161108	Helsínquia
+162299	Reiquiavique
+162352	Arcangelo

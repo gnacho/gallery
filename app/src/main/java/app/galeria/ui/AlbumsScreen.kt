@@ -316,7 +316,11 @@ internal fun AlbumsScreen(
             SectionCard(person.items.first(), person.name, onPeople)
         }
         section(R.string.places, sections.places, onMap) { place ->
-            SectionCard(place.items.first(), stringResource(R.string.place_coordinates, place.latitude, place.longitude), onMap)
+            SectionCard(
+                place.items.first(),
+                place.place?.name ?: stringResource(R.string.place_coordinates, place.latitude, place.longitude),
+                onMap,
+            )
         }
         section(R.string.creations, sections.creations, { opened = AlbumDetail(creationsName, ViewerSource.Creations) }) { item ->
             SectionCard(item, null, { onOpen(ViewerRequest(item, ViewerSource.Creations)) })

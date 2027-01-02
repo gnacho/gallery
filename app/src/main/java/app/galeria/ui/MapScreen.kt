@@ -25,6 +25,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ import app.galeria.data.LocationCluster
 import app.galeria.data.LocationGrouper
 import app.galeria.data.MediaItem
 import app.galeria.data.OriginalMedia
+import app.galeria.data.PlaceNames
 import app.galeria.data.MediaLocationReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -133,7 +135,14 @@ internal fun MapScreen(
             }
         }
         selected?.let { cluster ->
+            val place by produceState<String?>(null, cluster) {
+                value = null
+                value = withContext(Dispatchers.IO) {
+                    runCatching { PlaceNames.get(context).nearest(cluster.latitude, cluster.longitude)?.name }.getOrNull()
+                }
+            }
             Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                place?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground) }
                 Text(
                     pluralStringResource(R.plurals.cluster_near, cluster.items.size, cluster.items.size, cluster.latitude, cluster.longitude),
                     color = MaterialTheme.colorScheme.onBackground,

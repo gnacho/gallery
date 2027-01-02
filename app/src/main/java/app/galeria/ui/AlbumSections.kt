@@ -54,7 +54,7 @@ internal data class AlbumSections(
     val motionPhotos: List<MediaItem> = emptyList(),
 ) {
     companion object {
-        /** About 11 km: a town, not a corner of it. */
+        /** About 11 km, for the photos out of any town. */
         private const val PLACES_PER_DEGREE = 10
 
         /** From [items], the ones the library shows. [rawItems] are the same with the folders they are really in. */
@@ -72,7 +72,7 @@ internal data class AlbumSections(
             return AlbumSections(
                 memories = if (withMemories) MemoryGrouper.group(items, today, zone) else emptyList(),
                 people = PeopleOrganizer.groups(items, people).filter { it.items.isNotEmpty() },
-                places = LocationGrouper.group(
+                places = LocationGrouper.groupByPlace(
                     locations.mapNotNull { location -> shown[location.item.uri]?.let { location.copy(item = it) } },
                     PLACES_PER_DEGREE,
                 ),

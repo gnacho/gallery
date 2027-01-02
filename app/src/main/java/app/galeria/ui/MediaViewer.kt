@@ -121,6 +121,9 @@ import androidx.print.PrintHelper
 import app.galeria.R
 import app.galeria.data.MediaDetails
 import app.galeria.data.MediaDetailsReader
+import app.galeria.data.PlaceNames
+import app.galeria.data.OriginalMedia
+import app.galeria.data.MediaLocationReader
 import app.galeria.data.MediaItem
 import app.galeria.data.MotionPhotoReader
 import app.galeria.data.MotionVideo
@@ -128,6 +131,7 @@ import app.galeria.data.PlaybackSpeed
 import app.galeria.data.RenamePlan
 import app.galeria.data.TrashRetention
 import app.galeria.data.TrashRetentionReader
+import app.galeria.data.isInMediaStore
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -463,6 +467,11 @@ private fun ViewerTitle(item: MediaItem, modifier: Modifier) {
     val taken = remember(item.dateTakenMillis) {
         item.dateTakenMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()) }
     }
+    val context = LocalContext.current
+    val place by produceState<String?>(null, item.uri, item.sizeBytes) {
+        value = null
+        value = withContext(Dispatchers.IO) { placeOf(context, item) }
+    }
     val style = MaterialTheme.typography.titleMedium
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier = modifier.semantics { this[ViewerItemKey] = item.displayName }) {
@@ -474,17 +483,25 @@ private fun ViewerTitle(item: MediaItem, modifier: Modifier) {
         } ?: stringResource(R.string.undated)
         Column {
             Text(title, color = Color.White, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            taken?.let {
+            val time = taken?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+            listOfNotNull(time, place).takeIf { it.isNotEmpty() }?.let {
                 Text(
-                    it.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)),
+                    it.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
     }
 }
+
+private fun placeOf(context: Context, item: MediaItem): String? = runCatching {
+    val original = item.isInMediaStore && OriginalMedia.canReadLocation(context)
+    MediaLocationReader(context.contentResolver, original).read(listOf(item)).firstOrNull()
+        ?.let { PlaceNames.get(context).nearest(it.latitude, it.longitude)?.name }
+}.getOrNull()
 
 /** The floating actions of the viewer: share and delete apart, at both sides of the rest. */
 @Composable
@@ -988,6 +1005,7 @@ internal fun MediaDetailsPanel(
         }
         details?.entries?.let { entries -> items(entries) { DetailRow(it.label, it.value) } }
         details?.let { value ->
+            value.place?.let { item { DetailRow(stringResource(R.string.place), it) } }
             if (value.latitude != null && value.longitude != null) {
                 item { DetailRow(stringResource(R.string.coordinates), "${value.latitude}, ${value.longitude}") }
             }
@@ -1001,8 +1019,8 @@ internal fun MediaDetailsPanel(
 @Composable
 private fun DetailRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.36f))
-        Text(value, modifier = Modifier.weight(0.64f))
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.42f).padding(end = 8.dp))
+        Text(value, modifier = Modifier.weight(0.58f))
     }
 }
 

@@ -92,6 +92,7 @@
     <string name="about">Informazioni su %1$s</string>
     <string name="about_version">Versione %1$s</string>
     <string name="about_license">Licenza</string>
+    <string name="about_places">Nomi dei luoghi</string>
     <string name="about_source">Codice sorgente</string>
     <string name="about_feedback">Feedback</string>
     <string name="about_feedback_subtitle">Problemi e idee, su GitHub</string>
@@ -166,6 +167,7 @@
         <item quantity="one">Resta %1$d giorno</item>
         <item quantity="other">Restano %1$d giorni</item>
     </plurals>
+    <string name="place">Luogo</string>
     <string name="coordinates">Coordinate</string>
     <string name="histogram">Istogramma</string>
 

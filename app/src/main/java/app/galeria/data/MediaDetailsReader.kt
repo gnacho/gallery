@@ -20,6 +20,7 @@ data class MediaDetails(
     val camera: String? = null,
     /** From the root of the storage, or none for what is not in MediaStore. */
     val path: String? = null,
+    val place: String? = null,
 )
 
 object MediaDetailsReader {
@@ -62,7 +63,9 @@ object MediaDetailsReader {
         } else {
             IntArray(256)
         }
-        return MediaDetails(item, entries, histogram, latitude, longitude, camera, path(resolver, item))
+        // The rest of the details do not depend on it either.
+        val place = latitude?.let { north -> longitude?.let { east -> runCatching { PlaceNames.get(context).nearest(north, east) }.getOrNull() } }
+        return MediaDetails(item, entries, histogram, latitude, longitude, camera, path(resolver, item), place?.name)
     }
 
     /** Most cameras already say their make in the model. */

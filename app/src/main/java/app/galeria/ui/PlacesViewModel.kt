@@ -10,6 +10,7 @@ import app.galeria.data.MediaItem
 import app.galeria.data.MediaLocation
 import app.galeria.data.MediaLocationReader
 import app.galeria.data.OriginalMedia
+import app.galeria.data.PlaceNames
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,7 +44,11 @@ internal class PlacesViewModel(application: Application) : AndroidViewModel(appl
             val locations = mutableListOf<MediaLocation>()
             latest.chunked(CHUNK).forEach { chunk ->
                 locations += withContext(Dispatchers.IO) {
-                    chunk.flatMap { item -> known.getOrPut(item.uri to item.sizeBytes) { reader.read(listOf(item)) } }
+                    val read = chunk.flatMap { item -> known.getOrPut(item.uri to item.sizeBytes) { reader.read(listOf(item)) } }
+                    // Not kept with the rest: the names change with the language.
+                    if (read.isEmpty()) return@withContext read
+                    val names = runCatching { PlaceNames.get(getApplication()) }.getOrNull()
+                    read.map { it.copy(place = names?.nearest(it.latitude, it.longitude)) }
                 }
                 if (locations.size > found.size) found = locations.toList()
             }
