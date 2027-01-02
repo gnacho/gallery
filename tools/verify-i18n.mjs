@@ -130,16 +130,22 @@ function rel(p) {
   return p.startsWith(SRC) ? p.slice(SRC.length + 1) : p;
 }
 
+// translatable="false" belongs only in values/: a locale that repeats it has an extra key.
+function isFixed(attributes) {
+  return /\btranslatable\s*=\s*"false"/.test(attributes);
+}
+
 // Completitud de locales: cada clave del locale por defecto (values/) debe
 // existir en cada locale extra (values-es/, ...) y con los mismos argumentos
 // posicionales. Evita introducir una clave EN sin su traducción.
 function localeKeys(xmlPath) {
   const txt = readFileSync(xmlPath, "utf8").replace(/<!--[\s\S]*?-->/g, "");
   const out = {};
-  const re = /<string name="([^"]+)"[^>]*>([^<]*)<\/string>/g;
+  const re = /<string name="([^"]+)"([^>]*)>([^<]*)<\/string>/g;
   let m;
   while ((m = re.exec(txt)) !== null) {
-    out[m[1]] = (m[2].match(/%[0-9]+\$[a-z.]/g) || []).sort().join(",");
+    if (isFixed(m[2])) continue;
+    out[m[1]] = (m[3].match(/%[0-9]+\$[a-z.]/g) || []).sort().join(",");
   }
   return out;
 }
@@ -155,6 +161,7 @@ function localeResources(xmlPath) {
   let m;
   while ((m = re.exec(txt)) !== null) {
     const [, kind, attributes, body] = m;
+    if (isFixed(attributes)) continue;
     const name = attributes.match(/(?:^|\s)name\s*=\s*(["'])(.*?)\1/)?.[2];
     order.push(name);
     if (kind !== "plurals") continue;

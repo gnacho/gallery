@@ -2,6 +2,7 @@ package app.galeria.ui
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import android.util.Size
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -89,14 +90,17 @@ internal fun EditorScreen(
     // Outside the key, so that changing the item does not leave a save without its report.
     val saves = remember { ViewModelProvider(context as ComponentActivity)[EditorSaves::class.java] }
     var error by rememberSaveable(item.uri) { mutableStateOf<String?>(null) }
-    val failureWithoutMessage = stringResource(R.string.save_failed)
+    val saveFailed = stringResource(R.string.save_failed)
     val finished = saves.finished
     LaunchedEffect(finished) {
         finished.forEach {
             when {
                 it.uri != item.uri || isReplaced() -> onSavedInBackground(it.failure)
                 it.failure == null -> onSaved()
-                else -> error = it.failure.message ?: failureWithoutMessage
+                else -> {
+                    Log.w("EditorScreen", "Cannot save the edited copy", it.failure)
+                    error = saveFailed
+                }
             }
         }
         saves.reported(finished)

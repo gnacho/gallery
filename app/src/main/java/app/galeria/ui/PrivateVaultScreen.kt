@@ -175,7 +175,7 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
                             if ((picture as? VaultPicture.Failed)?.failure != VaultFailure.EarlierVault) {
                                 TextButton(enabled = idle, onClick = { vault.restore(entry) }) { Text(stringResource(R.string.restore)) }
                             }
-                            TextButton(enabled = idle, onClick = { deleting = entry }) { Text(stringResource(R.string.vault_delete)) }
+                            TextButton(enabled = idle, onClick = { deleting = entry }) { Text(stringResource(R.string.delete)) }
                         }
                     }
                 }
@@ -189,7 +189,7 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
                             Text(stringResource(message), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
                         }
                         Row {
-                            TextButton(enabled = idle, onClick = { deletingOrphan = orphan.fileName }) { Text(stringResource(R.string.vault_delete)) }
+                            TextButton(enabled = idle, onClick = { deletingOrphan = orphan.fileName }) { Text(stringResource(R.string.delete)) }
                         }
                     }
                 }
@@ -205,7 +205,7 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
                 TextButton(onClick = {
                     deletingOrphan = null
                     vault.deleteOrphan(fileName)
-                }) { Text(stringResource(R.string.vault_delete)) }
+                }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = { TextButton(onClick = { deletingOrphan = null }) { Text(stringResource(R.string.cancel)) } },
         )
@@ -219,7 +219,7 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
                 TextButton(onClick = {
                     deleting = null
                     vault.delete(entry)
-                }) { Text(stringResource(R.string.vault_delete)) }
+                }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
         )

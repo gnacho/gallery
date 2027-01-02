@@ -148,7 +148,7 @@ class PickerActivity : ComponentActivity() {
                 ) { padding ->
                     when {
                         loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        denied -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.picker_need_access)) }
+                        denied -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.permission_title)) }
                         items.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.picker_no_items)) }
                         else -> LazyVerticalGrid(
                             columns = GridCells.Adaptive(140.dp),

@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.galeria.R
-import app.galeria.data.GalleryContentFilter
 import app.galeria.data.GallerySettings
 import app.galeria.data.SortOrder
 
@@ -72,7 +71,7 @@ internal fun SettingsScreen(
                 SettingDivider()
                 SettingToggle(
                     R.string.hide_small_images,
-                    stringResource(R.string.hide_small_images_subtitle, GalleryContentFilter.SMALL_SIDE),
+                    stringResource(R.string.hide_small_images_subtitle),
                     settings.hideSmallImages,
                 ) { onSettings(settings.copy(hideSmallImages = it)) }
                 SettingDivider()
@@ -97,12 +96,12 @@ internal fun SettingsScreen(
                     onSettings(settings.copy(rotateViewer = it))
                 }
                 SettingDivider()
-                SettingToggle(R.string.autoplay_videos, stringResource(R.string.autoplay_videos_subtitle), settings.autoplayVideos) {
+                SettingToggle(R.string.autoplay_videos, null, settings.autoplayVideos) {
                     onSettings(settings.copy(autoplayVideos = it))
                 }
                 SettingDivider()
                 Column(modifier = Modifier.padding(16.dp)) {
-                    val title = stringResource(R.string.slideshow_interval)
+                    val title = stringResource(R.string.slideshow)
                     val seconds = pluralStringResource(R.plurals.slideshow_seconds, settings.slideshowSeconds, settings.slideshowSeconds)
                     SettingText(title, seconds)
                     Slider(
@@ -138,7 +137,7 @@ internal fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     SettingText(
                         stringResource(R.string.hidden_albums),
-                        stringResource(if (hiddenAlbums.isEmpty()) R.string.no_hidden_albums else R.string.hidden_albums_subtitle),
+                        if (hiddenAlbums.isEmpty()) stringResource(R.string.no_hidden_albums) else null,
                     )
                     hiddenAlbums.sorted().forEach { albumId ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -170,7 +169,7 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun SettingToggle(@StringRes title: Int, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun SettingToggle(@StringRes title: Int, subtitle: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -202,15 +201,17 @@ private fun SettingLink(@StringRes title: Int, subtitle: String, onClick: () -> 
 }
 
 @Composable
-private fun SettingText(title: String, subtitle: String, modifier: Modifier = Modifier) {
+private fun SettingText(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(
-            subtitle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 2.dp),
-        )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }
 

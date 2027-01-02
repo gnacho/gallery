@@ -260,7 +260,7 @@ class EditorScreenTest {
         awaitEnabledSave()
         composeRule.runOnUiThread {
             composeRule.onNodeWithContentDescription("Borde derecho").fetchSemanticsNode()
-                .config[SemanticsActions.CustomActions].first { it.label == "Reducir el recorte" }.action()
+                .config[SemanticsActions.CustomActions].first { it.label == "Reducir recorte" }.action()
         }
         save()
         assertEquals(1f - (dragged.right - dragged.left) * 0.05f, requireNotNull(saves.last().second.crop).right, 0.001f)
@@ -351,7 +351,7 @@ class EditorScreenTest {
         assertTrue(saves.last().second.texts.single().y < text.y)
 
         awaitEnabledSave()
-        click("Eliminar")
+        click("Borrar")
         save()
         assertEquals(emptyList(), saves.last().second.texts)
     }

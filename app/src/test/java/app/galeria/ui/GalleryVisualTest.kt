@@ -76,16 +76,16 @@ class GalleryVisualTest {
         composeRule.onNodeWithContentDescription("Compartir").assertExists()
         composeRule.onNodeWithText("Favorito").assertExists()
         composeRule.onNodeWithText("Editar").assertExists()
-        composeRule.onNodeWithContentDescription("Eliminar").assertExists()
+        composeRule.onNodeWithContentDescription("Borrar").assertExists()
         composeRule.onNodeWithContentDescription("Más").assertExists()
     }
 
     @Test
     fun createCaptureContainsImplementedCreationTools() {
         render(GalleryNavigation.select(GalleryNavigation.initial(), GalleryDestination.Create), "03-create.png")
-        composeRule.onNodeWithText("Imagen a vídeo").assertExists()
+        composeRule.onNodeWithText("Fotos a vídeo").assertExists()
         composeRule.onNodeWithText("Collage").assertExists()
-        composeRule.onNodeWithText("Presentación instantánea").assertExists()
+        composeRule.onNodeWithText("Presentación").assertExists()
     }
 
     @Test

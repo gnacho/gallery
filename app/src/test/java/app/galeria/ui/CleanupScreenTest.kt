@@ -60,7 +60,7 @@ class CleanupScreenTest {
     fun withoutTheLocationPermissionFilesAreNotCompared() {
         show()
         search()
-        composeRule.onNodeWithText("Comparing files needs access to the location of your photos").assertExists()
+        composeRule.onNodeWithText("Needs access to the location of your photos").assertExists()
     }
 
     private fun search() {

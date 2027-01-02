@@ -69,7 +69,7 @@ class AlbumsScreenTest {
     @Test
     fun emptiedTrashGoesBackToTheAlbums() {
         show()
-        composeRule.onNodeWithText("Eliminados recientemente").performClick()
+        composeRule.onNodeWithText("Papelera").performClick()
         composeRule.onNodeWithText("Vaciar papelera").assertExists()
 
         composeRule.runOnIdle { trash = emptyList() }
@@ -83,7 +83,7 @@ class AlbumsScreenTest {
         trash = emptyList()
         show()
 
-        composeRule.onNodeWithText("Eliminados recientemente").performClick()
+        composeRule.onNodeWithText("Papelera").performClick()
 
         composeRule.onNodeWithText("Álbumes").assertDoesNotExist()
     }

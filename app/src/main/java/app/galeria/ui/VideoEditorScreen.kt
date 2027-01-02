@@ -2,6 +2,7 @@ package app.galeria.ui
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.util.Log
 import android.view.ViewGroup
 import android.widget.MediaController
 import android.widget.VideoView
@@ -119,12 +120,14 @@ internal fun VideoEditorScreen(item: MediaItem, onClose: () -> Unit, onSaved: ()
                                                 onSaved()
                                             }.onFailure {
                                                 trimmed.delete()
-                                                error = context.getString(R.string.trim_save_error, it.message)
+                                                Log.w("VideoEditorScreen", "Cannot trim the video", it)
+                                                error = context.getString(R.string.trim_error)
                                                 saving = false
                                             }
                                         },
                                         onFailure = {
-                                            error = context.getString(R.string.trim_error, it.message)
+                                            Log.w("VideoEditorScreen", "Cannot trim the video", it)
+                                            error = context.getString(R.string.trim_error)
                                             saving = false
                                         },
                                     )
@@ -132,7 +135,8 @@ internal fun VideoEditorScreen(item: MediaItem, onClose: () -> Unit, onSaved: ()
                             }
                         }.onFailure {
                             output.delete()
-                            error = context.getString(R.string.trim_start_error, it.message)
+                            Log.w("VideoEditorScreen", "Cannot trim the video", it)
+                            error = context.getString(R.string.trim_error)
                             saving = false
                         }
                     },

@@ -133,7 +133,7 @@ class EditorItemChangeTest {
 
         waitUntil("the message") {
             composeRule.waitForIdle()
-            composeRule.onAllNodesWithText("disk gone", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("No se pudo guardar la copia", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         // The notice of the gallery, not the error line that the new editor would show for its own save.
         composeRule.onNodeWithText("Cerrar").assertExists()
@@ -148,7 +148,7 @@ class EditorItemChangeTest {
 
         saveEndsBeforeTheNextPhotoIsComposed()
 
-        awaitText("Copia editada guardada")
+        awaitText("Copia guardada")
         assertEquals(2L, model.requestedEditor?.id)
         composeRule.onNodeWithContentDescription("Cerrar editor").assertExists()
     }
@@ -159,7 +159,7 @@ class EditorItemChangeTest {
 
         saveEndsBeforeTheNextPhotoIsComposed(FileNotFoundException("disk gone"))
 
-        awaitText("disk gone")
+        awaitText("No se pudo guardar la copia")
         assertEquals(2L, model.requestedEditor?.id)
     }
 
@@ -171,7 +171,7 @@ class EditorItemChangeTest {
 
         saveEndsBeforeTheNextPhotoIsComposed(frames = 1)
 
-        awaitText("Copia editada guardada")
+        awaitText("Copia guardada")
         assertEquals(2L, model.requestedEditor?.id)
         composeRule.onNodeWithContentDescription("Cerrar editor").assertExists()
     }
@@ -199,7 +199,7 @@ class EditorItemChangeTest {
         assertFalse(controller.get().isFinishing)
         release.countDown()
 
-        awaitText("Copia editada guardada")
+        awaitText("Copia guardada")
     }
 
     /** Starts a save that stays reading the photo until the returned latch opens. */

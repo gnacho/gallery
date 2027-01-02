@@ -31,6 +31,6 @@ class GalleryViewModelTest {
         }
 
         assertNull(model.state.viewerItem)
-        assertEquals("El elemento ya no está disponible o no se puede abrir", model.notice)
+        assertEquals("No está disponible o no se puede abrir", model.notice)
     }
 }

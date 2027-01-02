@@ -29,7 +29,7 @@ class VideoEditorScreenTest {
         library.rows = listOf(ViewerSourceTest.Row(1, video = true))
         var closed = 0
         composeRule.setContent { VideoEditorScreen(item = video, onClose = { closed++ }, onSaved = {}) }
-        composeRule.onNodeWithText("Guardar recorte como copia").performClick()
+        composeRule.onNodeWithText("Guardar copia").performClick()
         composeRule.onNodeWithContentDescription("Cerrar editor de vídeo").assertIsNotEnabled()
 
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }

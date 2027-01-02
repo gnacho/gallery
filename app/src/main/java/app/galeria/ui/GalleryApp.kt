@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.CancellationSignal
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -519,7 +520,8 @@ fun GalleryApp(
             confirm(context.getString(saved))
             onReload()
         } else {
-            message = context.getString(failed, outcome.failure.message ?: outcome.failure.javaClass.simpleName)
+            Log.w("GalleryApp", "Cannot save the creation", outcome.failure)
+            message = context.getString(failed)
         }
         work.reported()
     }
@@ -678,7 +680,8 @@ fun GalleryApp(
                                 confirm(context.getString(R.string.edit_copy_saved))
                                 onReload()
                             } else {
-                                message = error.message ?: context.getString(R.string.save_failed)
+                                Log.w("GalleryApp", "Cannot save the edited copy", error)
+                                message = context.getString(R.string.save_failed)
                             }
                         },
                     )
@@ -978,7 +981,7 @@ fun GalleryApp(
                         OutlinedTextField(
                             value = transferAlbumName,
                             onValueChange = { transferAlbumName = it },
-                            label = { Text(stringResource(R.string.destination_album_name)) },
+                            label = { Text(stringResource(R.string.album_name_label)) },
                             singleLine = true,
                         )
                     },
@@ -1004,7 +1007,7 @@ fun GalleryApp(
         if (albumDialogVisible) {
             AlertDialog(
                 onDismissRequest = { albumDialogVisible = false },
-                title = { Text(stringResource(if (renamingAlbum == null) R.string.new_album else R.string.rename_album_dialog)) },
+                title = { Text(stringResource(if (renamingAlbum == null) R.string.new_album else R.string.rename_item)) },
                 text = {
                     OutlinedTextField(
                         value = albumName,

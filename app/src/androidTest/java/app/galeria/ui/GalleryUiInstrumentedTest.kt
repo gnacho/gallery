@@ -94,7 +94,7 @@ class GalleryUiInstrumentedTest {
         compose.onNodeWithContentDescription(thumbnailDescription()).assertIsDisplayed()
 
         compose.onNodeWithTag("nav_Create").performClick()
-        compose.onNodeWithText("Imagen a vídeo").assertIsDisplayed()
+        compose.onNodeWithText("Fotos a vídeo").assertIsDisplayed()
         compose.onNodeWithText("Collage").assertIsDisplayed()
 
         compose.onNodeWithTag("nav_Albums").performClick()

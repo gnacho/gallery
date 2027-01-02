@@ -252,7 +252,7 @@ class CreateAndSearchTest {
         composeRule.onNodeWithContentDescription("Miniatura de photo-1.jpg").performTouchInput { longClick() }
         composeRule.onNodeWithContentDescription("Miniatura de photo-3.jpg").performClick()
         composeRule.onNodeWithContentDescription("Más").performClick()
-        composeRule.onNodeWithText("Editar por lotes").performClick()
+        composeRule.onNodeWithText("Editar varias").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("1 de 2").assertExists()
