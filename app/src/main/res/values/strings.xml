@@ -229,7 +229,8 @@
     <string name="search">Search</string>
     <string name="close_search">Close search</string>
     <string name="search_placeholder">Name, album, type, year or note</string>
-    <string name="search_all_placeholder">Photos, people, dates…</string>
+    <string name="search_all_placeholder">Photos, people, places…</string>
+    <string name="search_reading_places">Reading places: %1$d%%</string>
     <string name="clear_search">Clear search</string>
     <string name="recent_searches">Recent searches</string>
     <string name="cancel_selection">Cancel selection</string>

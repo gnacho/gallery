@@ -197,7 +197,8 @@
     <string name="search">Cerca</string>
     <string name="close_search">Tanca la cerca</string>
     <string name="search_placeholder">Nom, àlbum, tipus, any o nota</string>
-    <string name="search_all_placeholder">Fotos, persones, dates…</string>
+    <string name="search_all_placeholder">Fotos, persones, llocs…</string>
+    <string name="search_reading_places">S\'estan llegint els llocs: %1$d%%</string>
     <string name="clear_search">Esborra la cerca</string>
     <string name="recent_searches">Cerques recents</string>
     <string name="cancel_selection">Cancel·la la selecció</string>

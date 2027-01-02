@@ -83,6 +83,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import app.galeria.data.MediaItem
+import app.galeria.data.LocationCluster
 import app.galeria.data.MediaSearch
 import app.galeria.data.MediaSelection
 import app.galeria.data.SearchHistory
@@ -106,6 +107,10 @@ internal class SearchHeader(
     /** The uris of each name. */
     val people: Map<String, Set<String>>,
     val albums: List<String>,
+    /** The towns of the photos, those with more of them first. */
+    val places: List<LocationCluster> = emptyList(),
+    /** How much is read of where the photos were taken, in percent, while it is not known. */
+    val placesProgress: () -> Int? = { null },
 )
 
 /** What makes a grid the view of one album. */
@@ -159,7 +164,10 @@ internal fun TimelineScreen(
     val locale = LocalConfiguration.current.locales[0]
     val people = search?.people.orEmpty()
     val index = remember(items, notes, people, locale) { lazy { MediaSearch.index(items, zone, notes, people, locale) } }
-    val filtered = remember(index, activeQuery) { if (activeQuery.isBlank()) items else index.value.find(activeQuery) }
+    val towns = remember(search?.places) { MediaSearch.towns(search?.places.orEmpty()) }
+    val filtered = remember(index, towns, activeQuery) {
+        if (activeQuery.isBlank()) items else index.value.find(activeQuery, towns)
+    }
     // By name the dates are not in order, so they head nothing.
     val byName = album?.sort == SortOrder.NAME_ASC
     val sections = remember(filtered, byName) {
@@ -287,6 +295,14 @@ internal fun TimelineScreen(
                     placeholder = { Text(stringResource(R.string.search_placeholder)) },
                     leadingIcon = { Icon(GalleryIcons.Search, null) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                )
+            }
+            search?.placesProgress?.invoke()?.let { percent ->
+                Text(
+                    stringResource(R.string.search_reading_places, percent),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 )
             }
             if (search != null && activeQuery.isBlank()) {
@@ -430,6 +446,7 @@ private fun SearchSuggestions(recent: List<String>, search: SearchHeader, onQuer
         listOf(
             R.string.recent_searches to recent,
             R.string.people to search.people.keys.sorted(),
+            R.string.places to search.places.mapNotNull { it.place?.name }.distinct(),
             R.string.albums to search.albums,
         ).forEach { (title, entries) ->
             if (entries.isNotEmpty()) {
