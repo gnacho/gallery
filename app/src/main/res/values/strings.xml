@@ -518,4 +518,36 @@
     <string name="grid_large">Large grid</string>
     <string name="grid_medium">Medium grid</string>
     <string name="grid_small">Small grid</string>
+    <string name="motion_photos">Motion photos</string>
+    <string name="motion_photo_play">Motion photo</string>
+    <string name="motion_photo_stop">Show the photo</string>
+    <string name="motion_photo_failed">The video of this photo could not be played</string>
+    <string name="cleanup">Free up space</string>
+    <string name="cleanup_help">Looks for files that you may not need. Nothing is deleted until you choose what and the system asks you to confirm. What you delete goes to the trash. Hidden albums and the private vault are left out.</string>
+    <string name="cleanup_search">Search</string>
+    <string name="cleanup_search_again">Search again</string>
+    <string name="cleanup_searching">Comparing files: %1$d%%</string>
+    <string name="cleanup_nothing">Nothing to clean up</string>
+    <string name="cleanup_needs_location">Comparing files needs access to the location of your photos</string>
+    <string name="cleanup_duplicates">Duplicates</string>
+    <string name="cleanup_duplicates_help">The same file more than once. One copy always stays. Touch and hold to view.</string>
+    <string name="cleanup_large">Large files</string>
+    <string name="cleanup_large_help">50 MB or more, the largest first. Touch and hold to view.</string>
+    <string name="cleanup_screenshots">Old screenshots</string>
+    <string name="cleanup_screenshots_help">More than 30 days old, the oldest first. Favorites are left out. Touch and hold to view.</string>
+    <string name="cleanup_select_none">Clear selection</string>
+    <string name="cleanup_view">View</string>
+    <string name="cleanup_kept">Stays</string>
+    <plurals name="cleanup_files">
+        <item quantity="one">%1$d file, %2$s</item>
+        <item quantity="other">%1$d files, %2$s</item>
+    </plurals>
+    <plurals name="cleanup_copies">
+        <item quantity="one">%1$d copy of %2$s</item>
+        <item quantity="other">%1$d copies of %2$s each</item>
+    </plurals>
+    <plurals name="cleanup_marked">
+        <item quantity="one">%1$d selected, %2$s</item>
+        <item quantity="other">%1$d selected, %2$s</item>
+    </plurals>
 </resources>

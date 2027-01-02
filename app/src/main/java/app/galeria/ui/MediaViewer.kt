@@ -9,6 +9,7 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.print.PrintManager
 import android.widget.ImageView
+import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -25,10 +26,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -39,6 +42,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -101,16 +105,25 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceException
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import androidx.print.PrintHelper
 import app.galeria.R
 import app.galeria.data.MediaDetails
 import app.galeria.data.MediaDetailsReader
 import app.galeria.data.MediaItem
+import app.galeria.data.MotionPhotoReader
+import app.galeria.data.MotionVideo
 import app.galeria.data.PlaybackSpeed
 import app.galeria.data.RenamePlan
 import app.galeria.data.TrashRetention
@@ -179,10 +192,12 @@ internal fun MediaViewer(
     var noteVisible by key(item.uri) { rememberSaveable { mutableStateOf(false) } }
     var noteValue by key(item.uri) { rememberSaveable { mutableStateOf("") } }
     BackHandler(enabled = detailsVisible) { detailsVisible = false }
+    var motionPlaying by key(item.uri) { rememberSaveable { mutableStateOf(false) } }
+    BackHandler(enabled = motionPlaying) { motionPlaying = false }
     // Not resumed is behind a system dialog, such as the one that asks to delete.
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val paused by rememberUpdatedState(
-        slideshowPaused || moreVisible || detailsVisible || renameVisible || noteVisible ||
+        slideshowPaused || moreVisible || detailsVisible || renameVisible || noteVisible || motionPlaying ||
             !lifecycleState.isAtLeast(Lifecycle.State.RESUMED),
     )
     // Measured, because it follows the font scale and the labels.
@@ -204,6 +219,15 @@ internal fun MediaViewer(
     }
     val settledUri = pages.items.getOrNull(pager.settledPage)?.uri
     LaunchedEffect(settledUri) { if (zoomedUri != settledUri) zoom.value = null }
+    // Only of the photo that stays on screen, and never in the way of showing it. Read again if its file changes.
+    val settledItem = pages.items.getOrNull(pager.settledPage)
+    val settledMotion by produceState<Pair<String, MotionVideo>?>(null, settledUri, settledItem?.sizeBytes) {
+        value = settledItem?.takeIf { it.mimeType.startsWith("image/") }?.let { photo ->
+            withContext(Dispatchers.IO) { MotionPhotoReader.read(context.contentResolver, Uri.parse(photo.uri)) }
+                ?.let { photo.uri to it }
+        }
+    }
+    val motion = settledMotion?.takeIf { it.first == item.uri && !showComparison }?.second
     // The settled item, unlike the current one, does not change halfway through the transition.
     LaunchedEffect(playing, settledUri, zoomedUri) {
         while (playing && zoomedUri == null && pages.items.isNotEmpty()) {
@@ -244,16 +268,30 @@ internal fun MediaViewer(
                     key = { pages.items[it].uri },
                 ) { page ->
                     val uri = pages.items[page].uri
-                    ViewerPage(
-                        item = pages.items[page],
-                        isCurrent = page == pager.currentPage,
-                        actionBarHeight = actionBarHeight,
-                        autoplay = autoplayVideos,
-                        transform = { zoom.value?.takeIf { it.first == uri }?.second ?: ViewerTransform() },
-                        onTransform = {
-                            if (it.isZoomed) zoom.value = uri to it else if (zoom.value?.first == uri) zoom.value = null
-                        },
-                    )
+                    // In one box: the pager puts what a page has side by side.
+                    Box {
+                        ViewerPage(
+                            item = pages.items[page],
+                            isCurrent = page == pager.currentPage,
+                            actionBarHeight = actionBarHeight,
+                            autoplay = autoplayVideos,
+                            transform = { zoom.value?.takeIf { it.first == uri }?.second ?: ViewerTransform() },
+                            onTransform = {
+                                if (it.isZoomed) zoom.value = uri to it else if (zoom.value?.first == uri) zoom.value = null
+                            },
+                        )
+                        if (motion != null && motionPlaying && uri == item.uri) {
+                            MotionPlayer(
+                                uri = uri,
+                                motion = motion,
+                                onEnd = { motionPlaying = false },
+                                onError = {
+                                    motionPlaying = false
+                                    onMessage(context.getString(R.string.motion_photo_failed))
+                                },
+                            )
+                        }
+                    }
                 }
             }
             Row(
@@ -338,6 +376,24 @@ internal fun MediaViewer(
                             MenuAction(R.string.delete_permanently) { moreVisible = false; onDelete(listOf(item)) }
                         }
                     }
+                }
+            }
+            if (motion != null && !detailsVisible) {
+                // It tells a motion photo from the rest, and plays it.
+                Button(
+                    onClick = { motionPlaying = !motionPlaying },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = actionBarHeight).heightIn(min = 48.dp),
+                ) {
+                    Icon(if (motionPlaying) GalleryIcons.Photo else GalleryIcons.Video, null)
+                    Text(
+                        stringResource(if (motionPlaying) R.string.motion_photo_stop else R.string.motion_photo_play),
+                        modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
+                    )
                 }
             }
             if (!detailsVisible) {
@@ -738,7 +794,8 @@ private fun videoPlayer(
     positionMillis: Long = 0,
     playWhenReady: Boolean = false,
     speed: Float = 1f,
-): ExoPlayer = ExoPlayer.Builder(context).build().apply {
+    motion: MotionVideo? = null,
+): ExoPlayer = ExoPlayer.Builder(context).apply { if (motion != null) setMediaSourceFactory(motionSource(context, motion)) }.build().apply {
     // Before it can play, or a restored video would start at normal speed.
     setPlaybackSpeed(speed)
     setMediaItem(androidx.media3.common.MediaItem.fromUri(Uri.parse(uri)), positionMillis)
@@ -747,12 +804,68 @@ private fun videoPlayer(
 }
 
 /** Reads the player when the state is saved, because nothing reports the position while it advances. */
-private fun videoPlayerSaver(context: Context, uri: String) = listSaver<ExoPlayer, Any>(
+private fun videoPlayerSaver(context: Context, uri: String, motion: MotionVideo? = null) = listSaver<ExoPlayer, Any>(
     save = { listOf(it.currentPosition, it.playWhenReady, it.playbackParameters.speed) },
     restore = { (position, playWhenReady, speed) ->
-        videoPlayer(context, uri, position as Long, playWhenReady as Boolean, speed as Float)
+        videoPlayer(context, uri, position as Long, playWhenReady as Boolean, speed as Float, motion)
     },
 )
+
+/** Gives the player only the video of the photo, as if it were a file of its own. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun motionSource(context: Context, motion: MotionVideo) = DefaultMediaSourceFactory(
+    ResolvingDataSource.Factory(DefaultDataSource.Factory(context)) { asked ->
+        val left = motion.length - asked.position
+        if (left <= 0) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+        asked.buildUpon()
+            .setPosition(motion.offset + asked.position)
+            .setLength(if (asked.length == C.LENGTH_UNSET.toLong()) left else minOf(left, asked.length))
+            .build()
+    },
+)
+
+/** The video of a motion photo, once, over the photo. */
+@Composable
+private fun MotionPlayer(uri: String, motion: MotionVideo, onEnd: () -> Unit, onError: () -> Unit) {
+    val context = LocalContext.current
+    val player = rememberSaveable(saver = videoPlayerSaver(context, uri, motion)) {
+        videoPlayer(context, uri, playWhenReady = true, motion = motion)
+    }
+    var ratio by remember { mutableFloatStateOf(1f) }
+    // Until then the photo is seen through it.
+    var started by remember { mutableStateOf(false) }
+    val ended by rememberUpdatedState(onEnd)
+    val failed by rememberUpdatedState(onError)
+    DisposableEffect(player) {
+        player.addListener(object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.height > 0) ratio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+            }
+
+            override fun onRenderedFirstFrame() {
+                started = true
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) ended()
+            }
+
+            override fun onPlayerError(error: PlaybackException) = failed()
+        })
+        onDispose { player.release() }
+    }
+    ReleaseOnStop(player) { ended() }
+    Box(
+        modifier = Modifier.fillMaxSize().background(if (started) Color.Black else Color.Transparent),
+        contentAlignment = Alignment.Center,
+    ) {
+        AndroidView(
+            factory = { TextureView(it).apply { isOpaque = false } },
+            update = { player.setVideoTextureView(it) },
+            modifier = Modifier.aspectRatio(ratio),
+        )
+    }
+}
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -919,7 +1032,7 @@ private fun Histogram(values: IntArray) {
     }
 }
 
-private fun formatBytes(bytes: Long): String = when {
+internal fun formatBytes(bytes: Long): String = when {
     bytes >= 1024L * 1024L * 1024L -> String.format(Locale.ROOT, "%.2f GB", bytes / 1073741824.0)
     bytes >= 1024L * 1024L -> String.format(Locale.ROOT, "%.2f MB", bytes / 1048576.0)
     bytes >= 1024L -> String.format(Locale.ROOT, "%.1f KB", bytes / 1024.0)

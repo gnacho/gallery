@@ -518,4 +518,36 @@
     <string name="grid_large">Cuadrícula grande</string>
     <string name="grid_medium">Cuadrícula mediana</string>
     <string name="grid_small">Cuadrícula pequeña</string>
+    <string name="motion_photos">Fotos en movimiento</string>
+    <string name="motion_photo_play">Foto en movimiento</string>
+    <string name="motion_photo_stop">Ver la foto</string>
+    <string name="motion_photo_failed">No se ha podido reproducir el vídeo de esta foto</string>
+    <string name="cleanup">Liberar espacio</string>
+    <string name="cleanup_help">Busca archivos que quizá no necesites. No se borra nada hasta que elijas qué y el sistema te pida confirmarlo. Lo que borres va a la papelera. Los álbumes ocultos y el cofre privado quedan fuera.</string>
+    <string name="cleanup_search">Buscar</string>
+    <string name="cleanup_search_again">Buscar de nuevo</string>
+    <string name="cleanup_searching">Comparando archivos: %1$d%%</string>
+    <string name="cleanup_nothing">Nada que limpiar</string>
+    <string name="cleanup_needs_location">Para comparar archivos hace falta acceso a la ubicación de tus fotos</string>
+    <string name="cleanup_duplicates">Duplicados</string>
+    <string name="cleanup_duplicates_help">El mismo archivo más de una vez. Siempre queda una copia. Mantén pulsado para ver.</string>
+    <string name="cleanup_large">Archivos grandes</string>
+    <string name="cleanup_large_help">De 50 MB o más, los mayores primero. Mantén pulsado para ver.</string>
+    <string name="cleanup_screenshots">Capturas antiguas</string>
+    <string name="cleanup_screenshots_help">De hace más de 30 días, las más antiguas primero. Los favoritos quedan fuera. Mantén pulsado para ver.</string>
+    <string name="cleanup_select_none">Quitar selección</string>
+    <string name="cleanup_view">Ver</string>
+    <string name="cleanup_kept">Se queda</string>
+    <plurals name="cleanup_files">
+        <item quantity="one">%1$d archivo, %2$s</item>
+        <item quantity="other">%1$d archivos, %2$s</item>
+    </plurals>
+    <plurals name="cleanup_copies">
+        <item quantity="one">%1$d copia de %2$s</item>
+        <item quantity="other">%1$d copias de %2$s cada una</item>
+    </plurals>
+    <plurals name="cleanup_marked">
+        <item quantity="one">%1$d seleccionado, %2$s</item>
+        <item quantity="other">%1$d seleccionados, %2$s</item>
+    </plurals>
 </resources>
