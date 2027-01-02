@@ -31,6 +31,6 @@ class LanguageTest {
     fun englishIsEnglish() = assertLanguage("Gallery", "Settings", "2 items")
 
     @Test
-    @Config(qualifiers = "fr-rFR")
+    @Config(qualifiers = "pl")
     fun aLanguageWithoutTranslationIsEnglish() = assertLanguage("Gallery", "Settings", "2 items")
 }

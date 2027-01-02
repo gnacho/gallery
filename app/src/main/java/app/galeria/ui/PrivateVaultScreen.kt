@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -171,7 +172,8 @@ internal fun PrivateVaultScreen(vault: VaultViewModel) {
                             modifier = Modifier.fillMaxWidth().aspectRatio(1f).clickable { vault.openPreview(entry) },
                         )
                         Text(entry.item.displayName, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
-                        Row {
+                        // The two labels do not fit in one line in every language.
+                        FlowRow {
                             if ((picture as? VaultPicture.Failed)?.failure != VaultFailure.EarlierVault) {
                                 TextButton(enabled = idle, onClick = { vault.restore(entry) }) { Text(stringResource(R.string.restore)) }
                             }
