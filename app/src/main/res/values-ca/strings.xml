@@ -92,6 +92,7 @@
     <string name="about">Quant a %1$s</string>
     <string name="about_version">Versió %1$s</string>
     <string name="about_license">Llicència</string>
+    <string name="about_places">Noms de llocs</string>
     <string name="about_source">Codi font</string>
     <string name="about_feedback">Comentaris</string>
     <string name="about_feedback_subtitle">Problemes i idees, a GitHub</string>
@@ -166,6 +167,7 @@
         <item quantity="one">Queda %1$d dia</item>
         <item quantity="other">Queden %1$d dies</item>
     </plurals>
+    <string name="place">Lloc</string>
     <string name="coordinates">Coordenades</string>
     <string name="histogram">Histograma</string>
 

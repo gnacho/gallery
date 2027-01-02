@@ -1,0 +1,1913 @@
+1127	Adelàida
+1499	Port Elisabeth
+1514	Ciutat del Cap
+1579	Uitenhage
+2275	San Juan de la Frontera
+2652	Epumalanga
+4390	Pretòria
+4425	Rustemburg
+5620	Nova Iguaçú
+5752	Petròpolis
+8002	Ciutat de Goiânia
+8319	San Carlos de Puno
+8329	Guarà
+10059	Regió de Callao
+16198	Kisii town
+17377	Mogadiscio
+17748	Kelang
+18172	Malé
+18403	Bogotà
+18686	Caiena
+20720	Monròvia
+23181	Tagum
+25985	Kol·lam
+26156	Ciutat de Panamà
+26206	Addis Abeba
+27357	Valvettithurai
+27679	Província de Limón
+28384	Cartagena de Indias
+28621	Bago
+29133	Tiruchirappal·li
+29655	Dese
+30349	Vatakara
+30529	Thalassery
+30750	Pondicherry
+31180	Uagadugu
+31261	Mergui
+32425	Usulutan
+33795	Adua
+34309	Mandaluyong
+34398	Ciutat de Guatemala
+34650	Mbacké
+35543	Sanaà
+35840	Khartum
+36995	Santo Domingo de Tehuantepec
+37641	Xendi
+37774	Tuxtla Gutiérrez
+37817	Timbuctú
+37937	Districte de Bijapur
+37986	Acapulco
+38582	Saint John's
+40656	Khamis Mushayt
+41179	Poona
+41234	Taxco
+41703	Prome
+42245	Heroica Puebla de Zaragoza
+42501	Nander
+42552	Ciutat de Dongola
+42660	Ulhāsnagar
+43392	Ciutat de Mèxic
+43636	Texcoco
+43675	Xalapa
+44869	Chandrapur
+44973	Nasik
+45276	Pachuca
+47547	León
+47641	Cancun
+47786	Taïf
+48023	La Meca
+48108	Gidda
+49165	Baroda
+49710	Calcuta
+50399	Canton
+50417	LHavana
+50770	Vidisa
+50802	Masqat
+51327	Assuan
+51405	Al-Ain
+51511	Suhar
+51786	Al-Riyad
+51889	Tando Bāgo
+52088	Edfú
+52413	Xarjah
+53390	Nag Hammadi
+53519	Riffa
+53666	Al-Manama
+53673	Rae Bareli
+53754	Al-Khobar
+54272	Ras Tannura
+54758	Al-Aaiun
+55339	Katmandú
+55709	Badaun
+55767	San Sebastián de La Gomera
+55783	Les Palmes de Gran Canària
+55867	Delicias
+56171	Gurgaon
+56351	Najfargharh
+56373	Nova Delhi
+57008	Hissar
+57203	Faium
+57550	Elat
+57635	Xiraz
+58088	Hardwar
+58095	Nova Orleans
+58184	Gizeh
+58259	El Caire
+58830	Khorramxahr
+59168	Txengdu
+59347	Tantā
+59813	Al-Arix
+59975	Xangai
+60019	Beerxeba
+60079	Ràfia
+60126	Ahwaz
+60224	Kapurthala
+60282	Damieta
+60576	Gat
+60615	Marràqueix
+60768	Betxèmeix
+60857	Asdod
+61040	Rehobot
+61098	Rachidia
+61264	Holon
+61355	Nanquín
+61394	Bené-Berac
+61415	Pétah Tiqvà
+61564	Hertseliyya
+61614	Susa
+61788	Pathankot
+62698	Natzaret
+62911	Tiberíades
+63089	Trípoli
+63679	Al-Djadida
+63696	Tir
+63794	Bagdad
+64096	Damasc
+64198	Sidó
+64274	Rāwalpindi
+65894	Herat
+66024	Santa Bàrbara
+66051	Trípoli
+66306	Palmira
+67072	Tilimsen
+67173	Làrnaca
+67826	Nicòsia
+67863	Larraix
+68228	Càndia
+68246	Deir al-Zor
+68677	Càndia
+68765	Kolimbari
+68844	Tetuan
+69090	Kairuan
+69122	Tòquio
+69133	Teheran
+69146	Orà
+69335	Tingis
+69468	Sussa
+70170	Algecires
+70309	Sitifis
+70333	Alep
+70342	Antioquia
+70449	Sakkiz
+70477	Medea
+70494	Qazvín
+70566	Meixad
+70661	Mossul
+70921	Rodes
+71131	Cadis
+71633	Piranxahr
+71699	Màlaga
+71740	Alger
+71763	Talukan
+71831	Bugia
+71912	Vélez-Màlaga
+72050	Gíger
+72069	Pantel·leria
+72101	Almeria
+72254	Netum
+72325	Tars
+72429	Alhama de Almeria
+72565	Láujar de Andarax
+72772	Aintab
+73475	Bizerta
+73482	Raixt
+73597	Agrigent
+73675	San José
+74022	Míkonos
+74054	Inchon
+74163	Catània
+74211	Xaca
+74235	Heracleia Minoa
+74345	Urmia
+74387	Seül
+74449	Maraix
+74669	Agurion
+74696	Llorca
+75321	Alhama de Múrcia
+75383	la Foradada
+75389	Iconium
+75464	Còrdova
+75668	El Pireu
+75697	Aşgabat
+75809	Torrevella de la Mata
+75811	Sant Miquel de Salines
+75835	Atenes
+75853	Ciutat de Múrcia
+76022	Els Montesins
+76072	Cefalú
+76101	Bulles
+76169	Bigastre
+76170	Xacarella
+76219	Benejússer
+76220	Benijófar
+76249	Oriola
+76250	Formentera del Segura
+76262	Rojals
+76268	Guardamar de la Safor
+76295	Bailèn
+76330	Daia Vella
+76352	Reggio di Calabria
+76356	Daia Nova
+76366	Redovà
+76372	Palerm
+76434	Dolors
+76442	Coix
+76672	Favanella
+76775	Locres Epizefiris
+76794	Patres
+76809	Crevillent
+76847	Elx
+76884	Fondó dels Frares
+76980	Fondó de les Neus
+77073	L'Alguenya
+77095	Asp
+77096	Alacant
+77195	Montfort del Cid
+77243	Sant Vicent del Raspeig
+77268	El Pinós
+77404	Monòver
+77483	Calcis
+77518	Jumella
+77606	La Vila Joiosa
+77768	Orxeta
+77831	Alfas Del Pi
+77930	Iecla
+77983	Saint Louis
+78140	La Canyada
+78146	Elâzığ
+78186	Olivença
+78190	Beniardà
+78269	Alcoi
+78280	Cabdet
+78359	Lisboa
+78400	El Poble Nou de Benitatxell
+78408	Fageca
+78431	Xaló
+78498	Afyonkara Hisar
+78585	Muro
+78595	Xàbia
+78599	St. Charles
+78644	Alcosser de Planes
+78687	Vall d'Ebo
+78731	Sanet i els Negrals
+78796	Dénia
+78818	El Verger
+78826	L'Atzúvia
+78884	El Ràfol de Salem
+78950	Vilallonga
+78968	Montixelvo
+79001	Alfarrassí
+79033	Eivissa
+79049	Benissuera
+79055	Potries
+79076	Ak Hisar
+79081	Sant Pere
+79102	Guadassèquies
+79110	Palma de Gandia
+79112	Beniflà
+79124	Ròtova
+79203	Real de Gandia
+79336	Ènguera
+79368	Vallès
+79369	Santa Eulària del Riu
+79439	Rotglà i Corberà
+79603	Xella
+79664	Xahrisabz
+79665	Aiora
+79671	Bolbait
+79711	Sant Joan de l'Ènova
+79738	Castelló de la Ribera
+79752	Crotona
+79936	Bicorb
+79972	Xarafull
+79988	Massalavés
+80172	Xalans
+80282	Cofrents
+80289	Càller
+80366	Millars
+80495	Dosaigües
+80497	Alfarb
+80501	Banifaió
+80583	Esglèsies
+80668	Montroi
+80691	les Salines
+80795	Montserrat d'Alcalà
+80843	Iàtova
+80845	Alboraig
+80846	Torís
+80952	Bunyol
+81142	Setaigües
+81143	Xiva de Bunyol
+81147	Kaixgar
+81167	València
+81174	Càceres
+81201	Xest
+81264	Alboraia
+81265	S'Arenal
+81296	Santa Ponça
+81396	Ca'n Pastilla
+81397	es Camp de Mar
+81421	Riba-roja de Túria
+81422	Montcada
+81444	Albuixec
+81628	Xera
+81629	Xestalgar
+81713	Benissanó
+81743	Corfú
+81775	Sot de Xera
+81838	Xulella
+81839	Nàquera
+81887	Domenyo
+81944	Sagunt
+82008	Llosa del Bisbe
+82092	Benaixeve
+82154	Sinarques
+82155	El Villar
+82180	Erzindjan
+82228	Xelva
+82233	Algimia de la Baronia
+82295	Toixa
+82296	Alfara d'Algimia
+82299	Indianàpolis
+82304	St. Joseph
+82313	Bukharà
+82348	Xilxes
+82354	Figueroles
+82420	Les Alcubles
+82500	Pozorrubio de Santiago
+82509	Soneixa
+82578	Assuévar
+82579	Fondeguilla
+82642	Sogorb
+82643	Xovar
+82644	La Vila Vella
+82703	Titagües
+82704	Alpont
+82705	Sacanyet
+82706	Castellnou de Sogorb
+82780	La Ièsa
+82781	Navaixes
+82806	Borriana
+82871	La Vall d'Almonesir
+82894	Oristany
+82914	Pequín
+82943	Istarawshan
+82961	Xerica
+82962	Algimia d'Almonesir
+82974	Hamhung
+83036	Betxi
+83135	Filadèlfia
+83220	Pavies
+83221	Vilamalur
+83372	Aioder
+83449	Barraques
+83450	Pina
+83515	Plasència
+83529	Montant
+83531	Espadella
+83628	La Pobla de Sant Miquel
+83629	Maçanera
+83630	Vilanova de la Reina
+83632	Torre-xiva
+83634	Argeleta
+83685	Sant Joan de Moro
+83693	Ademús
+83722	Conca
+83724	La Font de la Reina
+83726	Aranyel
+83727	L'Alcora
+83796	Lludient
+83840	Orpesa
+83898	La Pobla d'Arenos
+83912	Sinuiju
+84006	Sucaina
+84008	Vilafames
+84096	Castellfabib
+84109	el Castell de Vilamalefa
+84110	Llucena
+84117	Djizak
+84182	Òtranto
+84286	Fonts de Rubiols
+84354	Erevan
+84404	Cortes d'Arenos
+84413	Rubiols
+84487	Vilafermosa
+84502	Coïmbra
+84530	Bell-lloc del Pla
+84560	Atzaneta del Maestrat
+84660	Nogueroles
+84741	Alcossebre
+84831	La Serra d'en Galceran
+84970	Vistabella del Maestrat
+85009	Alcala de Xivert
+85065	Les Coves de Vinroma
+85139	Llinars
+85284	Terol
+85307	Albocasser
+85357	Mosqueroles
+85449	Bakú
+85625	Albarrasí
+85741	Vilafranca del Maestrat
+85856	Cervera del Maestrat
+85874	Ares del Maestrat
+85913	Tàrent
+85938	Vinaros
+86162	Sant Jordi del Maestrat
+86205	Menlo Park
+86208	Xert
+86258	Oix
+86266	Kokand
+86425	l'Alguer
+86898	Olocau del Rei
+86920	Tessalònica
+86996	Amàsia
+87021	Àvila
+87145	Salern
+87190	Gandja
+87315	Estàbia
+87374	Nova York
+87440	Herbers
+87470	Sàsser
+87480	Sorita
+87542	Iscla
+87964	Gumru
+87986	Bauli
+88065	Fondespatla
+88183	Aiguaviva de Bergantes
+88391	Nàpols
+88521	la Ginebrosa
+88537	Vall-de-roures
+88691	Fórnols del Tossal
+88744	Real Sitio de San Ildefonso
+88745	la Torre de Vilella
+89065	Segòvia
+89352	Arenys de Lledó
+89448	Trebisonda
+89517	Calaceit
+89759	Forentum
+89768	Alcanyís
+90002	Serres
+90118	Càpua
+90241	Anxan
+90277	Benevent
+90562	Favara de Matarranya
+90810	el Vendrell
+90832	Canosa de Pulla
+90905	Casp
+90939	Faió
+90946	Suessa
+91091	Taixkent
+91122	Villarino dels Aires
+91409	el Prat de Llobregat
+91542	Calataiud
+91564	l'Hospitalet de Llobregat
+91624	Mequinensa
+91688	Khivà
+92056	Antium
+92210	el Masnou
+92847	Portivechju
+92918	Saidí
+93015	Vallobar
+93049	Pineda
+93070	Manfredònia
+93140	Batum
+93219	Saragossa
+93331	Adrianòpolis
+93440	Bellver de Cinca
+93555	la Fuliola
+93594	Aricia
+93606	Albalat de Cinca
+93701	Anagnia
+93791	Sòria
+93837	Alagó
+93966	Esplucs
+93988	el Torricó
+94142	Praeneste
+94240	Binèfar
+94265	Puidemoros
+94313	Tamarit de Llitera
+94427	Roma
+94481	Tarassona
+94507	Montsó
+94542	Taüst
+94550	Aiacciu
+94630	Khàskovo
+94791	Tívoli
+95044	Palència
+95045	Fonts
+95070	Blagòevgrad
+95178	Santa Maria de Corcó
+95199	Barbastre
+95250	Sulmo
+95282	Estartit
+95298	Estadella
+95331	San Vicenç de Torelló
+95444	Cornella de Terri
+95558	Aleria
+95572	Benavarri
+95682	Eixea
+95734	Osca
+95810	Plóvdiv
+95878	Ajamil de Cameros
+96001	Lasquarri
+96017	Pàzardjik
+96289	Tarquínia
+96314	Areny de Noguera
+96361	Arcos de la Llana
+96369	Kutaïsi
+96537	Calagurris
+96557	Corti
+96559	Ximkent
+96729	Azkoien
+96780	Teate
+96835	Giglio
+96840	la Seu d'Urgell
+97123	Oceja
+97215	la Guingueta
+97273	Boltanya
+97337	Gnjilane
+97357	Logronyo
+97405	Reiners
+97419	Erriberri
+97462	Morellàs
+97463	Karàkol
+97499	Bissaürri
+97511	Uxue
+97537	Font Romeu
+97540	Les Escaldes
+97542	Burgàs
+97561	Sant Joan
+97605	Saldanya
+97606	Gia
+97607	la Roca d'Albera
+97630	el Voló
+97638	Cotlliure
+97668	Sureda
+97708	Sant Genís de Fontanes
+97734	Argelers
+97745	Vernet
+97824	Banyuls dels Aspres
+97857	Zangoza
+97888	Ortafà
+97930	Vilamulaca
+97981	Lleó
+97996	Barasoain
+98003	Elna
+98007	Benasc
+98012	Bages del Rosselló
+98055	Rià
+98064	Prada
+98098	Cornellà del Bèrcol
+98107	Pontellà
+98133	Tuir
+98149	L'Isula Rossa
+98169	Tesà
+98173	Alenyà
+98192	Vinçà
+98222	Canoes
+98230	Salelles
+98282	Sant Nazari
+98301	Illa
+98302	Toluges
+98303	Lizarra
+98342	Sant Feliu d'Avall
+98343	el Soler
+98387	Millars
+98392	Vilanova
+98402	Cornellà de la Ribera
+98405	Perpinyà
+98406	Sòfia
+98411	Canet de Rosselló
+98421	Baó
+98424	Vielha e Mijaran
+98427	Elo
+98454	Sant Esteve del Monestir
+98475	Acs
+98500	Vilallonga de la Salanca
+98514	Bompàs
+98581	Baixàs
+98602	Clairà
+98633	Ribesaltes
+98642	Estagell
+98650	Sant Llorenç de la Salanca
+98684	Sant Hipòlit de la Salanca
+98699	El Barcarès
+98710	Bagnères de Luchon
+98757	Sant Pau de Fenollet
+98779	Sent Lari e Sola
+98896	Vitòria
+98967	Bixkek
+98975	Lus e Sent Sauvaire
+98994	Quilhan
+99012	Santiago de Compostel·la
+99040	Cautarés
+99124	Leucata
+99199	LAvelhanet
+99207	Esperasan
+99233	Coisan
+99352	Makhatxkalà
+99370	Eissalabra
+99382	Laruntz
+99426	Sent Líser
+99428	Argilèrs
+99479	Traç
+99487	La Novella
+99521	Sijan
+99636	Limós
+99676	Banhèras de Bigòrra
+99723	Sant Mandrier
+99735	Era Barta dArribèra
+99767	Lobier Jussan
+99768	Posac
+99769	Mont-rejau
+99793	Sieisforns de Mar
+99804	Areta
+99805	Lorda
+99806	Carqueirana
+99845	Capvèrn
+99850	La Sanha
+99855	Les Alamands
+99861	Lo Pradet
+99866	Arudi
+99872	Grussan
+99884	Perusa
+99897	Pàmies
+99912	Sant Nari
+99913	Ieras
+99931	Toló
+99933	Lanamesa
+99947	LEstela e Bètharram
+99979	Fabresan
+99987	Lo Lavandor
+99992	La Valeta
+99993	La Lònda
+99999	Oliolas
+100022	Augeu
+100035	La Crau dIeras
+100046	Bòrmas
+100078	Aigon
+100104	Sant Joan de Peu de Port
+100122	Coarrasa
+100137	Cavalaira
+100141	Baigorri
+100142	La Ciutat
+100145	Lo Revèst
+100169	Sant Ceri de Mar
+100187	Soliers
+100191	Aussun de Tarba
+100194	Narbona
+100203	Pontac
+100206	Camppendut
+100212	Armiçan
+100221	Mirapeish
+100225	Lo Pònt de Soliers
+100234	Benejac
+100242	Auloron e Senta Maria
+100248	Audòs
+100249	Barbadan Devath
+100253	Bèlpuèg
+100254	Lo Baucet
+100272	Julhan
+100273	Lesinhan de las Corbièras
+100289	Casèras
+100293	Montesquiu de Toars
+100300	Lo Bòsc dArròs
+100301	Trebes
+100314	Gueñes
+100319	Ceiresta
+100326	Carcassona
+100328	Ramatuela
+100335	Laduish
+100336	Aurinhac
+100345	Odessos
+100357	La Seuva
+100358	Buelh e Vesinc
+100370	Maule-Lextarre
+100372	Pèirafuec
+100381	Semiac
+100400	Sohüta
+100416	Tarba
+100417	Corçan
+100422	Savardun
+100431	Colobrièras
+100439	Cuer
+100468	Beujanciá
+100485	Ròcafòrt e la Bedola
+100506	Almati
+100517	Alzona
+100527	Carnós de Provença
+100537	Rius
+100571	Nostin
+100572	Somolon
+100573	Concas
+100577	Sant Tropetz
+100586	Lòura
+100599	Lespinhan
+100609	Masèras e Leson
+100611	Asilha
+100617	Serinhan
+100635	La Pena
+100637	Gelòs
+100657	Luc
+100666	Juranson
+100667	Visanòs
+100669	Niça
+100676	Lo Puget de Cuer
+100686	Aubanha
+100698	Langreo
+100708	Carbona
+100710	Marsella
+100720	Gèmas
+100734	Carnolas
+100740	Vilhèra
+100750	Portiranhas
+100774	Santa Maxima
+100784	Argelièrs
+100787	Grozni
+100789	Sant Sebastià
+100790	Sara
+100794	Senta Gabèla
+100816	La Gàrdia de Grimaud
+100822	Artigaloba
+100823	Castellnou dArri
+100824	Bisa
+100832	Monenh
+100841	Navarrencs
+100866	Caunas de Menerbés
+100867	Gareud
+100871	Capestanh
+100873	Itsasu
+100875	Saucet
+100876	Carri lo Roet
+100890	Arbús
+100892	Lo Plan de la Tor
+100901	Montadin
+100905	Alaug
+100919	Ezpeleta
+100920	Besiers
+100923	Zuraide
+100943	Azkaine
+100950	Lo Plan de Cucas
+100956	Beça
+100961	Ròcavaira
+100971	Puei de Lescar
+100978	Buròs
+100986	Ensué
+100991	Senpere
+100992	Nalhós
+101001	Hendaia
+101002	Kanbo
+101013	Beçan
+101016	Urruña
+101037	Marauçan
+101041	Puègserguièr
+101044	Flaçan
+101046	Larresoro
+101047	Morencs
+101049	Lo Ròuve
+101052	Corunya
+101053	Cucçac de Cabardés
+101055	Nanç
+101058	Auriòu
+101068	La Destroça
+101105	Hazparne
+101107	Floreçac
+101108	Castèunòu dau Martegue
+101114	Ziburu
+101115	Puegpin
+101119	Sent Julhan de Sèrras
+101129	Lo Pòrt dArle
+101132	Sant Joan Lohitzune
+101142	Pomeiròus
+101144	Lagòr
+101147	Lo Canet dau Luc
+101150	Ginhac
+101158	Lo Luc
+101167	Artics
+101168	La Vernosa e la Caça
+101170	Ca dOliva
+101178	Sauvatèrra de Biarn
+101183	Uztaritze
+101184	Usenh
+101185	Vilafranca de Lauragués
+101195	Sauvanhon
+101198	Seta
+101216	Brinhòla
+101219	Lo Pòrt de Boc
+101220	Lo Martegue
+101227	Sant Savornin
+101228	Torvas
+101235	Lei Penas
+101243	Riumas
+101244	La Gardèla de Lesa
+101250	Navalhas e Angòs
+101259	Marinhana
+101273	Sant Vitoret
+101287	Getaria
+101291	Èunas
+101299	Mesa
+101303	Mielan
+101306	Masseuva
+101312	Sumiana e Caulònga
+101318	Arbona
+101325	Murvièlh
+101326	Griasca
+101327	Frejús
+101331	Venèrca
+101342	Bidarte
+101343	Arrangoitze
+101345	Aigasvivas
+101347	Fòs
+101350	Lo Vau
+101352	Cabriés
+101354	Los Banhs de Balaruc
+101357	Ròcabruna
+101376	Basusarri
+101379	Bosiga
+101380	Frontinhan
+101381	Puegnier
+101382	Tretz
+101383	Sant Maissimin
+101390	Cecenon
+101391	Abelhan
+101392	Lopian
+101401	La Barta de Lesa
+101402	Lei Santas
+101403	Boc de Gardana
+101404	Lo Toronet
+101410	Basièja
+101411	Sant Mitre
+101412	Gardana
+101415	Fuvèu
+101416	Lo Puget de Frejús
+101423	Puèg-ericon
+101433	Beskoitze
+101435	Pesenàs
+101442	Balaruc
+101454	Artés de Biarn
+101472	Mauborguet
+101475	Mugerre
+101493	Lo Mueg
+101498	Salias
+101502	Lombèrs
+101508	Carcers
+101514	La Bastida de Sant Amanç
+101527	Lehuntze
+101531	Bidaishe
+101541	Urketa
+101552	Ortès
+101553	Ronhac
+101554	Mairuelh
+101562	Poçan
+101563	Castèunòu lo Roge
+101567	Pontpertusat
+101568	Vic de la Gardiòla
+101576	Baiona
+101579	Masamet
+101580	Lòrgas
+101583	Ahurti
+101585	Lesinhan la Ceba
+101596	Roquetas
+101608	La Crotz e Falgarda
+101619	Vilamanda
+101625	Tranç
+101631	Porrièras
+101635	Teula de Mar
+101637	Miravau
+101651	Istre
+101656	Miranda
+101657	Sent Lis
+101659	Frosins
+101671	Montbasin
+101686	Lo Tolonet
+101688	Vilanava de Tolosa
+101689	Portèth de Garona
+101699	Pueglobier
+101704	Pujòu
+101711	Lo Bocau
+101713	Sant Pargòli
+101714	Velaurs
+101715	Ais de Provença
+101718	Labeja
+101719	Cotinhac
+101723	Palavàs
+101727	Vilanòva de Magalona
+101740	Flaiòsc
+101748	Cunhaus
+101752	Draguinhan
+101755	Banhòus
+101760	La Bruguièira
+101761	Lo Grau dau Rèi
+101771	Tarnòs
+101776	Sent Martin de Senhans
+101781	Liorna
+101787	Pèirahorada
+101789	Ramonvila e Sent Anhan
+101790	Mandatluec
+101791	Sant Marc dAis
+101798	Cornon lo Sec
+101815	Fabregas
+101816	La Fara
+101817	Canes
+101822	Sent Orenç
+101841	Codoç
+101842	Barjòus
+101847	Cornon lo Terral
+101854	La Mota Granda
+101861	Cornilhon e Conforç
+101866	Salernas
+101868	Peròus
+101869	Dòbritx
+101877	Aigüesmortes
+101886	Agulha dAis
+101907	La Sauvetat de Sent Gili
+101909	Lo Canet
+101911	Sant Joan de Vedats
+101912	Valàuria
+101923	Antíbol
+101925	Sent Martin de Hins
+101926	Vilacròsa
+101933	Pinhan
+101935	Miramàs
+101938	La Veruna
+101944	Tornafuèlha
+101950	Semalens
+101955	La Vena
+101958	Lançon de Provença
+101970	Pegomaç
+101980	Venèla
+101985	Legavin
+101992	Auribèu
+101993	Mogins
+102002	Tolosa de Llenguadoc
+102007	Mervièlh de Montpelhièr
+102029	Colomièrs
+102030	Balmar
+102031	Montpeller
+102039	Juvinhac
+102044	Bedarius
+102049	Vièlhmur
+102050	Mauguòu
+102057	Montauron
+102061	Barjamon
+102069	Sant Canat
+102084	Faiença
+102093	Zaups
+102096	Pomarés
+102101	Peliçana
+102102	Vaubona
+102110	Castèlnòu de Les
+102111	Celhan
+102114	Blanhac
+102115	Mairarga
+102116	Jocas
+102127	Sant Martin de Crau
+102132	Sant Aunès
+102139	Capberton
+102141	Selon
+102150	Peiròla
+102152	Aush
+102171	Còrnabarriu
+102173	Sant Cesari de Sianha
+102188	La Torre dÒrb
+102193	Regussa
+102208	Sant Just
+102209	Grassa
+102210	Vilanòva de Mar
+102223	Sent Vincenç de Tiròssa
+102224	Jacon
+102225	Balhargues
+102228	Akhtau
+102239	Lo Pueg
+102240	Canha de Mar
+102242	Sòrts e Òssagòr
+102244	Ròcacorba
+102245	Macilhargues
+102254	Castèunòu de Grassa
+102257	Montferrièr de Les
+102272	Ginacèrvias
+102281	Sant Laurenç de Var
+102287	Lo Cailar
+102296	Arle
+102300	Castèlmauron
+102301	Lunèl
+102304	Lo Vièlh Lunèl
+102305	Bergier
+102309	Càstias
+102326	Sant Clamenç
+102331	Teiran
+102336	Nhana
+102337	Lo Vernegue
+102338	Sa Còla
+102347	Sant Joan de Cap Ferrat
+102349	Senhòssa
+102351	Montagut de Sava
+102355	Moriés
+102380	Daus
+102382	Aiguiera
+102397	Sant Ginièis de las Morgas
+102400	Pradas de Les
+102407	So Barn
+102408	Sant Pau
+102419	Barçalona
+102420	Assats
+102421	Niça
+102425	Puègbonieu
+102426	Alen
+102427	Vilafranca de Mar
+102438	Bèuluec de Mar
+102440	Aurelha
+102456	Monthòrt
+102457	Garidèit
+102458	Vilalaura
+102472	Torretas
+102475	Galargues
+102476	Lo Parador
+102500	Mauçana
+102501	La Gauda
+102506	Vença
+102511	Gratentorn
+102518	Sent Pau de Dacs
+102523	Bruguièras
+102527	Esa
+102537	Las Matèlas
+102544	Lodeva
+102548	Malamòrt
+102568	Beumont dAte
+102574	Ansoís
+102603	Senaç
+102607	La Túrbia
+102615	Làurias
+102636	Soston
+102647	Merindòu
+102656	Sent Sever
+102659	Aubòrn
+102662	Nogaròu
+102664	Grèus
+102665	Vic de Fesensac
+102668	Gatièras
+102673	Aigalieras
+102676	Gramboès
+102682	Lormarin
+102683	Ròcabruna
+102709	Sant Matiu
+102727	Sant Somplesi
+102737	Congènhas
+102740	Pelhon
+102742	Florència
+102745	Buset de Tarn
+102746	Sant Estève de Tarascon
+102751	Ondas
+102771	Someire
+102772	La Bastida dei Jordans
+102777	Santa Túllia
+102778	Sa Torreta
+102781	Cauviçon
+102787	Sant Romieg
+102800	Najas e Solòrgues
+102804	Carròç
+102831	Bolhargues
+102847	Lo Chivau Blanc
+102849	Pelha
+102862	Tarascó
+102864	Molegés
+102868	Bèucaire
+102876	Pèirevèrd
+102892	Confolèuç
+102905	Bèlmont de Rance
+102906	Riés
+102912	Manduèlh
+102929	Cavairac
+102930	Bonius
+102954	Jonquièra de Sent Vincenç
+102955	Aupeda
+102959	Manòsca
+102971	Cavalhon
+102972	Bèrra
+102975	Ilidja
+102978	Tartàs
+102979	Menèrba
+102985	Malhana
+102996	Sant Andiòu
+103002	Nimes
+103005	Lei Talhadas
+103006	Valençòla
+103038	Castelana
+103046	Florença
+103080	Verdun de Garona
+103087	Ceirèsta
+103096	Levenç
+103101	Margaridas
+103110	Gòud
+103111	Sanhon
+103129	Vilamur de Tarn
+103168	Nòvas
+103172	Vòus
+103173	Sospèl
+103178	Ralhana
+103199	Besoça
+103200	Castèu-rainard
+103206	Bèumont de Lomanha
+103208	Luceram
+103237	Lo Mont
+103247	Vilanava de Marçan
+103248	Lanhas
+103253	Caumont de Durença
+103262	Sent Bausèli de Pedoci
+103271	Barbentana
+103274	Ronhonaç
+103290	Galhac
+103291	Comtat del Rosselló
+103318	Pous
+103324	Sant Miquèu de l'Observatòri
+103341	Gòrda
+103352	Ledenon
+103372	La Bastida de Sent Pèire
+103374	L'Illa de Sòrga
+103398	Gadanha
+103411	Lo Tòr
+103413	Albí
+103418	Sant Savornin dAte
+103429	Leitora
+103437	Casaubon
+103445	Brelh
+103456	Remolins
+103457	Morieras dAvinhon
+103485	Joncairetas
+103489	Avinyó
+103518	Sant Savornin dAvinhon
+103524	Sant Africa
+103525	Lo Puget de Tenier
+103530	Montuèg
+103531	Veleron
+103539	Forncauquièr
+103553	Blausac
+103564	Anòt
+103570	Sent Ipolit
+103574	Vèrç
+103587	Breçòls
+103588	Vilanòva dAvinhon
+103606	Lantosca
+103609	Ròcafòrt de Gardon
+103615	Vedena
+103634	Sumèna
+103659	Gavarret
+103664	Ledinhan
+103682	Venasca
+103688	Pèrnas dei Fònts
+103711	Entraigas
+103713	Lei Palús
+103737	La Cavalariá
+103744	Ròcabilhiera
+103750	Usès
+103767	Montalban
+103779	Malamòrt dau Comtat
+103811	Peirueis
+103816	Blaia
+103818	Lit e Micse
+103825	Requistar
+103841	Morcens
+103853	Los Sarrasins
+103854	Bedarrida
+103877	Malameisson
+103893	Carmauç
+103909	Sant Benesech de Carmauç
+103918	Andusa
+103919	Sent Laurenç deis Aubres
+103920	Carpentràs
+103924	Castèunòu dau Papa
+103926	Mesin
+103928	Vielas dAuson
+103948	Sent Julian de Bòrn
+103954	Sent Micolau
+103957	Sent Genièis de Comolaç
+103960	Còrdas
+103967	Mormeiron
+103973	Autvilar
+103974	Sant Martin de Lantosca
+103991	Negrapelissa
+103998	LAuriòu dau Comtat
+104020	Valerauga
+104030	Sarrian
+104043	Sent Cristòu dAlèst
+104053	Corteson
+104072	Dinha
+104089	Aubinhan
+104105	Tuapsé
+104113	Sent Jan de Gardonenca
+104131	Volona
+104187	Baumas
+104191	Bedoin
+104194	Alèst
+104199	La Francesa
+104224	Nerac
+104230	Aurenja
+104304	Estilhac
+104311	Boèr
+104315	Lo Brusquet
+104317	Viaulés
+104322	Banhòus
+104327	Camaret dEgues
+104353	Cassanhas de Begonhés
+104383	Malaucena
+104386	Castèlculhèr
+104393	Senta Colomba de la Pluma
+104395	Puegoulen
+104401	Maruèis
+104406	Constanța
+104413	Las Salas de Curanh
+104438	Bonencontre
+104443	Serinhan
+104471	Viana
+104476	Naucèla
+104492	Mamisan
+104499	Mornats
+104523	La Val
+104540	La Bohèira
+104551	Uchau
+104570	Branós e las Talhadas
+104591	Cases e Montdenard
+104600	Los Mages
+104606	Lo Pont del Casso
+104655	Folaironas
+104679	Santa Celha dei Vinhas
+104718	Lausèrta
+104719	Sant Estève de Tinèa
+104721	Lo Pònt de Sent Esperit
+104723	Busèth
+104743	Sent Paulet de Caisson
+104797	Lo Bois
+104799	La Barraca de Fraisse
+104815	Lo Pont de Salars
+104816	Bolena
+104840	La Ròca de Timbaut
+104846	Tuleta
+104849	Susa de Bolena
+104861	Damasan
+104865	Capsiuts
+104866	Bessèja
+104932	La Palú
+104939	Mirabèu
+104955	Castèlgelós
+104966	LAranha e Montaiglin
+104993	Severac
+105031	Vinsòbri
+105061	LAlbenca
+105066	Montcuc
+105093	Sant Paul de Tricastin
+105107	Sèina
+105128	Parentias
+105129	Vilafranca de Roergue
+105132	Rodés
+105160	Niom
+105206	Lo Borg de Sant Andiòu
+105216	Pèiralata
+105269	Vauriàs
+105279	Barcilona de Provença
+105314	Biscarròssa
+105315	Tonens
+105322	Castèlmoron
+105323	La Garda dAimar
+105328	Senta Liurada
+105358	Sebasac
+105359	Los Vans
+105362	Gènova
+105378	Vilanuèva dAgen
+105387	Lo Mas d'Agenés
+105407	Jausièr
+105429	Grinhan
+105476	Vasats
+105480	Bucarest
+105496	Las Salas del Comtal
+105520	Donzèra
+105532	Taulinhan
+105562	Gontaut e Sent Pèir de Nogaret
+105608	Talarn
+105617	La Blachera
+105654	Boason
+105678	Lusèg
+105689	Noalhan
+105690	Montairal
+105726	Malatavèrna
+105742	Chastelnòu de Ròse
+105755	Montsempron e Libós
+105766	Bolonya
+105786	Fumèl
+105788	Belin e Beliet
+105811	Marmanda
+105893	Melhan
+105894	Espaliu
+105905	Crançac
+105909	Dieulofet
+105917	Aubinh
+105927	Senta Baselha
+105928	Montflanquin
+105955	Veinet
+105993	LArgentièira
+105994	Chastelnòu de Masenc
+106005	Lo Telh
+106027	Chaurjas
+106063	Maruèjols
+106066	Alban
+106067	Montelaimar
+106076	Vilanòva de Berg
+106089	La Sala
+106100	Castèths dAndòrta
+106130	Landiràs
+106131	La Bastia Nòva
+106183	Sent Julian dEmpara e Livinhac lo Baish
+106211	La Rèula
+106214	Senta Peironelha de la Rèula
+106233	Prenhac
+106243	Ròchamaura
+106295	Cabanac e Vilagrans
+106347	Sebastòpol
+106352	Fijac
+106416	Aubenàs
+106467	La Tèsta
+106480	Lo Teish
+106494	Gujan e Mestràs
+106502	Vila-real
+106532	Viganòs
+106539	Entraigas
+106540	Sant Frònt
+106548	Mòdena
+106571	Podençac
+106582	Castilhonés
+106597	Cruàs
+106605	Guilhèstra
+106610	Arcaishon
+106638	Aimet
+106673	Sent Seuve
+106722	Sant Bonet
+106739	Audenja
+106748	Palhet
+106775	Marchaprima
+106779	Sauvatèrra de Guiana
+106797	Portèths
+106843	Sauça
+106858	Chaumeirac
+106918	Aosta
+106935	Tavanac
+106941	Autmont dAubrac
+106965	Langònha
+106976	Leunhan
+106977	La Capèla de Marival
+107028	Privàs
+107070	Pelagrua
+107079	Cestàs
+107083	Endarnòs
+107088	LAuriòu de Liuron
+107116	Sent Caprasi de Bordèu
+107122	Lo Polzin
+107156	Eurra
+107179	Canejan
+107196	Camblanas e Meinac
+107203	Arés
+107241	Bèlmont
+107243	Belorétxensk
+107257	Gradinhan
+107271	Belvés
+107275	Liuron
+107326	La Trèna
+107369	Montbasalhac
+107393	Carinhan
+107394	Senac e Sent Julian
+107395	La Vòuta
+107422	Sent Jurvèva
+107432	Belgrad
+107440	Peçac de Bordèu
+107453	Talença
+107454	Begla
+107521	Boliac
+107542	Sant Martin de Cairiera
+107548	Fargas
+107605	Montmairan
+107619	Gardona
+107624	La Linda
+107634	Estèla
+107639	Carsac e Alhac
+107645	Bordeus
+107646	Senta Fe la Granda
+107647	Corç
+107665	Sent Avit de Tisac
+107669	Martinhàs
+107678	La Móngia e Sent Martin
+107689	Treças
+107695	Lo Boisson
+107711	Pompinhac
+107715	La Mòta de Mont-ravèl
+107723	Castilhon de Dordonha
+107725	Khizilordà
+107729	Prigond-riu
+107731	Montleidièr e Sench Ibarç
+107732	Chaldasaigas
+107739	Senon
+107741	Lo Malasiu
+107752	Artigas de Bordèu
+107756	Sant Seren
+107770	Bèumont de Valença
+107784	Lo Boscat
+107833	Halhan
+107842	Lo Vilar de Sant Pancraci
+107852	Sent Sulpici de Faleirens
+107853	Lo Flèis
+107858	Larmont
+107859	Fiançac
+107886	Montuçan
+107912	Aisinas
+107942	Sarlat e la Canedat
+107962	Sent Milion
+107972	Lo Carbon Blanc
+107976	Sent Medard de Jalas
+107988	Chabuelh
+108002	Maleissart
+108039	Autelhan
+108041	Lo Pajon dOrlhac
+108047	Lo Chailar
+108059	Praamòl
+108085	Sent Sulpici e Camairac
+108092	Liborna
+108096	Bertenons
+108104	Sent Lobés
+108122	Aubuga
+108140	Pèirafòrt
+108157	Orlhac
+108162	Targòvixte
+108166	Valença
+108170	Krimsk
+108173	Ambarés e la Grava
+108199	Lo Monestier
+108212	Montalèir
+108277	Chantaloba
+108286	Lo Borg
+108337	Sent Loís de Montferrand
+108338	Vairac
+108361	Simferòpol
+108382	Saug
+108445	Cupçac
+108462	Los Aleissans
+108469	Salanhac e Aivigas
+108474	Lo Monestièr de Briançon
+108481	Bèlluèc
+108487	La Canau
+108497	Vic de Cera
+108550	La Mastra
+108684	Montpaun e Menestairòu
+108686	Sant Agrève
+108694	Sent Jacme dAmbés
+108763	Aubia e Espessàs
+108768	Sant Joan de Roians
+108795	Lo Pison
+108812	Lo Vern de Salon
+108813	Sant Laurenç de Roians
+108843	Lo Peatge de Pisançon
+108848	Feodòssia
+108884	Moissida
+108885	Sant Julian e Chaptuèlh
+108891	Lo Mont de Lans
+108893	Finistrèlas
+108947	Lo Puèi de Velai
+108970	Sant Evòsi de Bonàs
+108985	Uçaus
+108991	Sorzac
+108992	Rofinhac e Sent Sarnin de Relhac
+108993	Rumans
+109082	Lo Chambon
+109091	Lo Pont de Santa Eulalia
+109124	Tornon
+109166	Torí
+109172	Polinhac
+109179	Lo Vilar de Lans
+109227	Carcan
+109486	Tença
+109552	Sanilhac
+109592	Blaia
+109602	Corsac
+109613	Terrasson
+109632	Lo Lardin e Sent Lazar
+109656	Montrenc
+109679	Tenon
+109725	Sinjau
+109773	Satilhau
+109799	La Ròcha Chalés
+109835	Colonhés e Champsniers
+109843	Briva
+109854	Màntua
+109875	Anessa e Beuluòc
+110042	Perigús
+110061	Quintenàs
+110067	Bassilhac
+110101	Trelhissac
+110131	Paulhac
+110132	Alègre
+110133	Modâna
+110156	Senta Eulàlia de Pueimangor
+110161	Retornac
+110169	Chancelada
+110181	Senta Fortunada
+110200	Cornilh
+110210	Antona e Trigonant
+110224	Champsavinèu
+110226	Vernòsc
+110300	Mencinhac
+110301	La Vila de Vaucança
+110313	Reifiòc
+110322	Alancha
+110408	Anonai
+110412	Andança
+110424	Santa Sigolena
+110449	Sant Paul de Mònç
+110459	Rabairac
+110495	Maciac
+110521	Sent Abre
+110530	Davesiac
+110546	Alaçac
+110552	Autafòrt
+110585	Tula
+110625	Sant Sauvador jos Rua
+110633	Bonluec
+110661	Sent-Jian-de-Môrièna
+110696	Riòm de las Montanhas
+110703	Marlhas
+110733	Sant Marcèu dAnonai
+110779	Monistròu de Velai
+110789	Briude
+110812	Lo Borg dArgentau
+110871	Bas de Bassès
+110878	LEsparra
+110879	Sòrjas
+110982	Sant Julian de Moleta
+111092	Eissiduelh
+111121	Sant Genèis de Malifaus
+111142	Bornoncle de Sant Pèire
+111158	Eidas
+111239	Kertx
+111326	Aurec de Lèir
+111336	Vergonjon
+111484	La Noalha
+111485	Uçon
+111543	Bòrt
+111564	Sant Maurise de Gorgós
+111591	Santa Florina
+111621	Pàdua
+111635	Arnac e Pompador
+111665	Braçac
+111692	Tivier
+111732	Sant Bonet dau Chastèl
+111739	Usèrcha
+111788	Chamboliva
+111815	Sant-Etiève
+111841	Venècia
+111842	Galați
+111899	Luberçac
+112044	Milà
+112248	Sent Pardol de la Ribiera
+112249	Jumilhac lu Grand
+112272	Sant Marcelin dau Pònt
+112372	Mont-real
+112385	Solac
+112386	Coçac
+112398	Sent Irièg de Glandon
+112421	Beça e Sant Anastasi
+112495	Viena del Delfinat
+112530	Nontronh
+112582	Maimac
+112589	Trenhac
+112635	Soire
+112647	Lo Verdon de Mar
+112669	Embèrt
+112695	Saussilanjas
+112721	Dinhac
+112790	Chambèri
+112865	Montdaur
+112916	Chambaret
+112971	La Borbola
+112976	Champelhs
+113050	Bujac
+113133	Caldogno
+113213	Messèis
+113262	Pueiagut de Perigòrd
+113282	Bussiera e Sent Nicolau
+113326	Cunlhac
+113422	Vic
+113488	Angulema
+113529	Chasluç
+113627	Montberol
+113659	Vèira e Monton
+113849	Chanonac
+113872	Bèrgam
+114021	Chasteunuòu
+114105	Sant Genèst de Champanèla
+114120	Au Sandre
+114133	Bilhom
+114182	Romanhac
+114206	Ceirac
+114264	Sent Proget e Sent Constanç
+114275	Aimostier
+114349	Lió
+114379	Aubèira
+114419	Solenhac
+114441	Corpèira
+114512	Roiac
+114561	Dalèt
+114574	Lende e Marmilhac
+114597	Chamalèira
+114634	Taponac e Florinhac
+114647	Clarmont dAlvèrnia
+114790	Durtòu
+114799	Aissa
+114812	Pont dau Chastèl
+114822	Aulnac
+114899	Noanent
+114918	Festiac
+114949	Pairac dAimostier
+114961	Malintrac
+114980	Chassanuelh
+115064	Saiac
+115065	Gerzac
+115072	Ledós
+115095	Blanzac
+115103	Cebasac
+115123	Conhac
+115145	Llemotges
+115169	Sent Liunard
+115180	Panasòu
+115286	Chasteugai
+115441	Menistròu
+115465	Chabanés
+115466	Cosés
+115467	Marçac de Riam
+115534	Falatin
+115544	Eissiduelh
+115552	Romasieras e Loberc
+115553	Sent Junian de Chalhac
+115561	Sant Remic dau Montelh
+115609	Mausac
+115610	Riam
+115617	Sent Claud
+115618	Estanhac
+115641	Enesac
+115650	Envalh
+115719	Charbonèiras las Novas
+115737	Chaptalac
+115835	Maringas
+115847	Chamonix
+115857	Nuèlh
+115864	Palhèiras de Noalhac
+115900	Orador de Glana
+115953	Bonac
+116042	Briguelh
+116045	Borgonnuòu
+116061	Embasac
+116083	Puèiguillaume
+116096	Manzac
+116189	Hauteville-Lompnès
+116284	Champanha de Moton
+116408	Confolents
+116669	Sant Silvestre
+116716	Sant Tiorre
+116758	Lo Maiet de Montanha
+116794	Brojac
+116859	Aün
+116922	Abrèt
+116932	Gatnac
+116998	Becinas
+117023	Spilimberc
+117032	Ebruelh
+117039	Vaissa
+117065	Avalha Lemosina
+117069	Belac
+117089	Vichèi
+117144	Chastelponçac
+117153	Cucet
+117319	Salanhac
+117339	Creusèir lo Vielh
+117342	Vindac
+117408	Garait
+117436	Evaun
+117469	Morzena
+117480	Sant Remai
+117526	Brot e lo Vernet
+117539	Lo Chambon de Sent Sarnin
+117587	Balanava
+117608	Ginebra
+117630	Bôrg
+117637	Sant German daus Fossats
+117686	Lo Daurat
+117820	La Sostrana
+117903	Frontenay Rohan-Rohan
+117929	Sant Girand
+118045	Altrei
+118101	Nerís
+118113	Comentriac
+118201	Sant Porçanh de Siula
+118212	Elistà
+118233	Varenas
+118329	Montan
+118449	Àstrakhan
+118548	Tonon
+118560	Uriac
+118760	Deutschnofen
+118864	Chalhac e Bròssa
+118924	Éguzon + Chantòma
+119102	Odessa
+119116	Sudbury
+119214	Lausana
+119442	Chastèlmelhan
+119455	Molins
+119457	Tisens
+119516	Urtijëi
+119575	Mölten
+119617	Waidbruck
+119624	Stilfs
+119648	Vöran
+119785	Villanders
+119789	Tscherms
+119835	Sarntal
+119847	Taufers im Münstertal
+119945	Feldthurns
+120042	Partschins
+120578	Percha
+120679	Ciutat de Quebec
+120696	Pfalzen
+120794	Terenten
+120807	Moos in Passeier
+120966	Ratschings
+121004	Freienfeld
+121050	Les Épesses
+121171	Sand in Taufers
+121358	Berna
+121386	Ciutat dAutun
+121399	Iujno-Sakhalinsk
+121664	Chișinău
+121811	Prettau
+121858	Lucerna
+122171	Atirau
+122537	Iași
+122831	Sant-Ervlan
+122908	Rostov del Don
+123414	Ar Baol-Skoubleg
+123904	Zuric
+125182	Basilea
+125218	Saint John's
+125759	Gwened
+125778	Constança
+126305	An Oriant
+126342	Mülhausen
+127262	Orleans
+127292	Kriví Rih
+127852	Friburg de Brisgòvia
+128908	Munic
+129386	Viena
+129943	Txernivtsí
+130014	Hòrlivka
+130325	Felger
+130451	Augusta Vindelicorum
+130629	Ploñger
+130990	Khabàrovsk
+131464	Molse
+131750	Estrasburg
+132123	Sant-Maloù
+132223	Vandoeuvre-lès-Nancy
+132409	Lokireg
+132989	Birobidjan
+133053	Versalles
+133344	París
+134180	Ratisbona
+134435	Krementxuk
+135791	Espira
+136375	Txerkassi
+137183	Ciutat de Luxemburg
+137938	Trèveris
+139188	Magúncia
+139623	Cracòvia
+139774	Praga
+139780	Kamixin
+139804	Krasnokàmensk
+139906	Frankfurt del Main
+140569	Jytómyr
+140637	Blagovésxensk
+140710	Arràs
+141024	Coblença
+141418	Semei
+141454	Fouquières-lez-Lens
+141629	Kíev
+141914	Cauchy-a-la-Tour
+142481	Bélgorod
+142668	Lilla
+142672	Lieja
+143560	Aquisgrà
+143753	Marburg
+143858	Sint-Gillis-Obbrussel
+143995	Brussel·les
+144553	Colònia
+145127	Dunkerque
+145208	Gant
+145890	Astanà
+146011	Novotroïtsk
+146043	Bruges
+146071	Oostende
+146088	Anvers
+146913	Y Barri
+147305	Halle
+147415	Txerníhiv
+147433	Londres
+147609	Saràtov
+148464	Bàbuixkin
+148704	Tsiolkovski
+148941	Ulan-Udè
+148994	Nimega
+149779	Mazir
+149901	La Haia
+150009	Hamelín
+150026	Brest-Litovsk
+150432	Kóbriny
+150515	Varsòvia
+150966	Frankfurt de l'Oder
+151272	Hòmiel
+151544	Berlín
+151657	Royal Sutton Coldfield
+151733	Lípetsk
+151812	Ielets
+152681	Mitxúrinsk
+152821	Belinski
+153058	Petropàvlovsk-Kamtxatski
+153462	Ljouwert
+153902	Dublín
+153997	Barnaül
+154463	Togliatti
+154743	Saint Albert
+154882	Mejdurétxensk
+154916	Minussinsk
+156216	Uliànovsk
+156257	Gdansk
+156716	Léninsk-Kuznetski
+156749	Vílnius
+156822	Ufà
+157024	Stúpino
+157198	Novossibirsk
+157294	Óbninsk
+157337	Txeliàbinsk
+157364	Vítsiebsk
+157477	Voskressensk
+157524	Kémerovo
+157619	Domodédovo
+157671	Pòlatsk
+157717	Navapólatsk
+157785	Múrom
+157893	Nijnekamsk
+157951	Copenhaguen
+158057	Moscou
+158075	Réutov
+158326	Mitisxi
+158331	Koroliov
+158395	Edimburg
+158507	Nazàrovo
+158671	Ixim
+158695	Txeboksari
+158713	Vladímir
+158855	Dzerjinsk
+158881	Rjev
+158889	Àtxinsk
+158959	Dmítrov
+159007	Aleksàndrov
+159166	Sèversk
+159274	Dubnà
+159359	Xúia
+159361	Ijevsk
+159377	Kimri
+159440	Jurmala
+159467	Ivànovo
+159501	Vótkinsk
+159567	Tiumén
+159719	Kíneixma
+159834	Iaroslavl
+159892	Göteborg
+159931	Kostromà
+160073	Ríbinsk
+160151	Lessossibirsk
+160329	Kírov
+160527	Txerepovets
+160571	Vólogda
+160641	Estocolm
+160711	Bereznikí
+160984	Sant Petersburg
+161108	Hèlsinki
+161461	Víborg
+161561	Khanti-Mansisk
+161776	Siktivkar
+162205	Ukhtà
+162578	Vorkutà
+162582	Apatiti
+162649	Múrmansk

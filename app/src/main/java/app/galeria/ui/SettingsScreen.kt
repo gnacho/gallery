@@ -160,6 +160,8 @@ internal fun SettingsScreen(
                 SettingDivider()
                 SettingLink(R.string.about_license, stringResource(R.string.about_license_name)) { onLink("$SOURCE_URL/blob/main/LICENSE") }
                 SettingDivider()
+                SettingLink(R.string.about_places, stringResource(R.string.about_places_name)) { onLink("https://www.geonames.org") }
+                SettingDivider()
                 SettingLink(R.string.about_source, SOURCE_URL.removePrefix("https://")) { onLink(SOURCE_URL) }
                 SettingDivider()
                 SettingLink(R.string.about_feedback, stringResource(R.string.about_feedback_subtitle)) { onLink("$SOURCE_URL/issues") }

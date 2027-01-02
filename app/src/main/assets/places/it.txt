@@ -1,0 +1,800 @@
+244	Bariloche
+369	Distretto di New Plymouth
+506	Distretto di Rotorua
+960	Distretto di Whangarei
+1499	Port Elizabeth
+1514	Città del Capo
+1579	Uitenhage
+1698	Santiago del Cile
+3525	Città di Logan
+5228	San Paolo
+5513	Botafogo quartiere
+6386	São João del-Rei
+9394	Andoany
+9483	Distretto di Montepuez
+9668	Mamoutzou
+10814	Arcidiocesi di Kasama
+13621	Giacarta
+15025	Provincia di Bandundu
+17297	San Andrés de Tumaco
+17377	Mogadiscio
+18038	Édéa
+18166	Buéa
+18172	Malé
+18504	San Pédro
+18686	Caienna
+19711	Ashiaman
+21656	Irgalem
+21710	Gallacaio
+23181	Tagum
+23662	Gimma
+23726	Wāw
+24992	Anurādhapura
+26156	Panamá
+26206	Addis Abeba
+27153	Debre Berhan
+27716	Rach Gia
+28297	Vung Tau
+28384	Cartagena de Indias
+28621	Bago
+28876	Bacólod
+29062	Ottappalam
+29148	Ho Chi Minh
+29655	Dessiè
+29930	Tay Ninh
+30340	Gibuti
+30349	Vadakara
+30529	Thalassery
+30629	Ualdia
+31261	Mergui
+31458	Gondar
+31555	En Nahud
+31870	Robertson Pet
+32113	Madavaram
+32679	Macallè
+33601	Gadaref
+33745	Axum
+33795	Adua
+34027	Ayutthaya
+34309	Mandaluyong
+34398	Città del Guatemala
+34650	Mbacké
+34822	Tapachula
+35543	Sana'a
+35840	Khartum
+36746	Kaedi
+37200	Hué
+37774	Tuxtla Gutiérrez
+37817	Timbuctù
+38373	Salalah
+38582	Saint John's
+38952	Pegu
+39153	Dong Hoi
+40158	San Juan Bautista Tuxtepec
+41179	poona
+41350	Pimpri Chinchwad
+41703	Prome
+41768	Parli
+42671	Concepción de la Vega
+43131	Delegazione Iztapalapa
+43392	Città del Messico
+43636	Texcoco
+43928	Porto Sudan
+44455	San Felipe de Puerto Plata
+44869	Chandrapur
+45048	Santiago di Cuba
+46272	Poza Rica
+47200	Victoria de Las Tunas
+47692	Bhilai Nagar
+47782	Distretto di Viet Yen
+47786	Ta'if
+48023	La Mecca
+48925	Macao
+49705	Mhow Cantonment
+49710	Calcutta
+50008	Hoshangabad
+50417	L'Avana
+50916	Dacca
+51266	Durango
+51282	Daltonganj
+51304	distretto di Wufeng
+51327	Assuan
+51405	Al-Ayn
+51609	Medina
+51786	Riyad
+52065	Distretto di Yingge
+52172	Nuova Taipei
+52194	Distretto di Neihu
+52413	Sharja
+52985	Chapra
+53491	Madinat Hamad
+53519	Riffa
+54584	Raxaul Bazar
+54758	El Aaiún
+55446	Kasganj
+55867	Delicias
+55973	Bisalpur
+56118	Rahimyar Khan
+56171	Gurgaon
+56197	San Cristóbal de La Laguna
+56337	Birendranagara
+56373	Nuova Delhi
+56430	Ghaziabad
+56582	Muradnagar
+56939	Mawana
+57117	Shigatse
+57203	Fayyum
+57293	Al-Kuwait
+57341	Kairana
+58259	Il Cairo
+58588	Città del decimo Ramadan
+58931	Bàssora
+59036	Al-Mania
+59189	Tala
+59397	Kafr El-Zayat
+59701	Nasiriya
+59813	Al-Arish
+59932	Alessandria d'Egitto
+60019	Be'er Sheva
+60047	Jhang Sadar
+60186	Marsa Matruh
+60224	Kapurthala
+60582	Kandahar
+60615	Marrakech
+60825	Gerusalemme
+61098	Al-Rashidiyya
+61355	Nanchino
+61415	Petah Tiqwa
+61418	Tobruch
+61466	Bengasi
+61614	Susa
+61669	Sichem
+61788	Pathankot
+61926	Béni Mellal
+62597	Esfahan
+62698	Nazaret
+62911	Tiberiade
+63152	Acri
+63168	Alessandria Bucefala
+63312	Nahariya
+63696	Tiro
+63749	Abu Ghraib
+63805	Falluja
+63814	Medenina
+64096	Damasco
+64099	Jeju
+64198	Sidone
+64798	Zahle
+65259	Fez
+65738	Xi'an
+66306	Palmira
+66529	Limisso
+66536	Nara
+66554	Kōbe
+66839	Kai Feng
+66937	Saida
+67103	Tartus
+67173	Larnaka
+67724	Hama
+68228	Iraklio
+68246	Deir el-Zor
+68677	Chania
+68765	Kolymvari
+69090	Qayrawan
+69133	Teheran
+69146	Orano
+69335	Tangeri
+69468	Susa
+69711	Meymaneh
+70342	Antiochia di Siria
+70363	Nishapur
+70661	Mossul
+70731	Constantina
+70921	Rodi
+71131	Cádice
+71733	Konduz
+71740	Algeri
+71831	Bijaya
+72012	Il Bardo
+72041	Tunisi
+72325	Tarso
+72754	Kamishlié
+73475	Biserta
+73821	Siviglia
+74387	Seul
+74995	Poggioreale
+75061	Troina
+75078	Fiumefreddo di Sicilia
+75138	Gibellina
+75293	Tralli
+75389	Iconio
+75464	Cordova
+75490	Mojo Alcantara
+75668	Pireo
+75693	Kallithea
+75697	Aşgabat
+75835	Atene
+76174	Bonagia
+76627	Venetico
+76794	Patrasso
+76847	Elx
+77310	Smirne
+77396	Anoia
+77483	Calcide
+77692	Dušhanbe
+77758	Limbadi
+77908	Distretto di Menemen
+77983	Saint Louis
+78099	Santa Domenica di Ricadi
+78146	Elâzığ
+78193	Soverato
+78281	San Vito sullo Ionio
+78359	Lisbona
+78393	Cesarea in Cappadocia
+78521	Stalettì
+78665	Port Arthur
+78899	Prefettura di Baoding
+79899	Pergamo
+80136	Distretto di Soma
+80200	Belvedere di Spinello
+80466	Pedace
+80521	Baltimora
+80784	San Vincenzo La Costa
+81255	San Nicolò Gerrei
+81426	Dogubayazit
+81525	Palma di Maiorca
+81743	Corfù
+81859	Samarcanda
+81892	Giannina
+82304	St. Joseph
+82310	Mezzovo
+82645	Gairo
+82914	Pechino
+82943	Istaravšan
+83053	Laino Castello
+83135	Filadelfia
+83306	Castellón de la Plana
+83480	Turkmenbashi
+83645	San Giovanni a Piro
+84327	Castrignano de' Greci
+84579	Sternatìa
+84675	Distretto di Çubuk
+84721	Moio della Civitella
+85454	Teggiano
+85458	Craco
+85619	Oniài
+85877	Sant'Angelo a Fasanella
+85940	Valona
+86258	Oš
+86266	Kokand
+86700	Romagnano al Monte
+86873	Collado Villalba
+86920	Salonicco
+87190	Gäncä
+87304	Cava de' Tirreni
+87374	New York
+87552	Porto d’Ischia
+88380	Alessandropoli
+88391	Napoli
+88444	Conza della Campania
+88634	Castellana Grotte
+88942	Morra De Sanctis
+88991	Andretta
+89045	Žalalabad
+89248	Sant'Angelo a Scala
+89448	Trebisonda
+89566	Torre Le Nocelle
+89568	Scutari
+89590	Santa Maria a Vico
+89641	Nurafshon
+89932	San Leucio del Sannio
+90025	Sant'Agata de' Goti
+90214	Apice
+90449	Ariano Irpino
+91044	Fragneto l'Abate
+91091	Taskent
+91337	Spigno Saturnia
+91383	Durazzo
+91409	el Prat de Llobregat
+91452	Vairano Patenora
+91702	Barcellona
+91946	Prata Sannita
+92133	Capriati a Volturno
+92383	Croia
+93219	Saragozza
+93331	Adrianopoli
+93593	Monte Migliore
+93769	Montorio nei Frentani
+93915	Torre Cajetani
+94427	Roma
+94624	Aranova
+94628	Lecce nei Marsi
+94673	Roccaspinalveti
+95364	Scutari
+95485	Magliano de' Marsi
+95578	Massa d'Albe
+95809	Casalbordino
+95810	Filippopoli
+96123	Calcata
+96234	Roccamontepiano
+96297	Pescosansonesco
+96559	Şımkent
+96972	Torrevecchia Teatina
+97835	West Bloomfield
+98227	Avigliano
+98250	Torricella Sicura
+98405	Perpignano
+98424	Vielha e Mijaran
+98758	Roselle
+98884	Nachodka
+98896	Vitoria
+98967	Biškek
+99012	Santiago di Compostela
+99352	Machačkala
+99562	Fiastra
+99742	Veliko Tărnovo
+99931	Tolone
+100194	Narbona
+100710	Marsiglia
+100721	Provincia di Macerata
+100789	San Sebastián
+101133	Rosignano
+101148	Montecatini di Val di Cecina
+101206	Scheggia e Pascelupo
+101638	Spalato
+101681	Cavriglia
+101936	Greve
+101987	Perignano
+102002	Tolosa
+102103	Fratterosa
+102228	Aqtau
+102285	Montopoli in Val d'Arno
+102317	Krasnaja Poljana
+102421	Nizza
+102478	Belforte all'Isauro
+102742	Firenze
+102886	Poggio a Caiano
+103154	Maiolo
+103161	Buggiano
+103201	Montecatini Terme
+103320	Massa e Cozzile
+103404	Castelvittorio
+103489	Avignone
+103951	Santarcangelo di Romagna
+104050	Cisano sul Neva
+104140	Gatteo
+104147	Nasino
+104157	Zara
+104295	Riccò del Golfo di Spezia
+104328	Follo
+104402	Fiumalbo
+104406	Costanza
+104435	Piazza al Serchio
+104531	Mineral'nye Vody
+104793	Castiglione Chiavarese
+104927	Lama Mocogno
+105268	Cengio
+105362	Genova
+105380	Castelmagno
+105480	Bucarest
+105498	Castelnovo ne' Monti
+105649	San Lazzaro di Savena
+105687	Medicina
+105977	Fiorano Modenese
+105980	Elva
+106162	Monchiero
+106180	Cerretto Langhe
+106203	Gelendžik
+106347	Sebastopoli
+106531	Lesignano de' Bagni
+106756	Varano de' Melegari
+106873	Neive
+106996	Novorossijsk
+107120	Brallo di Pregola
+107243	Belorečensk
+107372	Masi Torello
+107432	Belgrado
+107445	Luserna San Giovanni
+107488	Tresigallo
+107530	Montegrosso d'Asti
+107816	Pola
+107978	Godiasco
+108087	Rocca Susella
+108185	Rivanazzano Terme
+108281	Ariano nel Polesine
+108361	Sinferopoli
+108377	Dignano
+108390	Cherso (città)
+108514	Riva presso Chieri
+108621	Montebello della Battaglia
+108674	Casei Gerola
+108712	Pragelato
+108716	Borgonovo Val Tidone
+108731	Taldıqorğan
+108837	Rivarolo del Re ed Uniti
+108848	Teodosia
+108985	Usseauso
+109060	San Nicolò
+109166	Torino
+109220	Bressana Bottarone
+109533	Virgilio
+109540	Almese
+109596	Zinasco
+109757	Mappano Torinese
+109854	Mantova
+109988	Leinì
+110090	Pescarolo ed Uniti
+110153	Jevpatorija
+110238	San Maurizio Canavese
+110377	Cirié
+110506	Casalbuttano ed Uniti
+110805	Piove di Sacco
+110823	Mazzè
+111021	Fiume
+111034	Vo'
+111059	Ripalta Cremasca
+111087	Ronco all'Adige
+111239	Kerč'
+111621	Padova
+111641	Lido di Venezia
+111716	Pont-Canavese
+111829	Mira
+111841	Venezia
+111842	Galați
+111857	Castelnuovo di Garda
+112026	Lonato del Garda
+112044	Milano
+112062	Boffalora sopra Ticino
+112121	Rodano
+112171	Marcallo con Casone
+112232	Spinea
+112269	Arcugnano
+112339	Montecchio Maggiore
+112355	Lido di Iesolo
+112513	Robecchetto con Induno
+112526	Negrar di Valpolicella
+112562	Jesolo
+112580	Borgoricco
+112615	Cavaion Veronese
+112697	Quartiere Campo dei Fiori
+112704	Cusano Milanino
+112776	Marcon
+112826	Rhêmes-Notre-Dame
+112938	Cazzago San Martino
+112982	Gavardo
+113083	San Dorligo della Valle
+113093	Crosa
+113096	Vaprio d'Agogna
+113133	Caldogno
+113157	Andorno Micca
+113194	Bioglio
+113399	Toscolano-Maderno
+113424	Fontaneto d'Agogna
+113465	Usmate Velate
+113570	Trivero
+113628	Verrès
+113666	Fagnano Olona
+113827	Tezze sul Brenta
+113842	Cavaria con Premezzo
+113987	Prosecco
+114052	Ponzano Veneto
+114067	Col
+114109	Castelletto sopra Ticino
+114125	Breda di Piave
+114148	Emarèse
+114149	Vertemate con Minoprio
+114155	Brissogne
+114186	Loria
+114334	Tavernole sul Mella
+114349	Lione
+114351	Caprino Bergamasco
+114361	Châtillon
+114366	Duino-Aurisina
+114503	Pré-Saint-Didier
+114580	Sistiana
+114585	San Maurizio d'Opaglio
+114699	Roisan
+114743	Endine Gaiano
+114849	Gironico
+114886	Antey-Saint-André
+114952	Varallo Sesia
+114958	Zagabria
+115130	Costa Serina
+115225	Valmadrera
+115303	Tichoreck
+115347	Morsano al Tagliamento
+115367	Cocquio-Trevisago
+115391	Fogliano Redipuglia
+115398	Cerete
+115424	Torbole
+115540	Rima San Giuseppe
+115571	Oltre il Colle
+115732	Laveno-Mombello
+115820	Piancogno
+115838	San Fior
+115869	Godega di Sant'Urbano
+115876	Oliveto Lario
+115981	Dizzasco
+115997	Trivignano
+116078	Cadegliano Viconago
+116137	Campione d'Italia
+116355	Bosentino
+116655	Lubiana
+116815	Beura-Cardezza
+116816	Saviore dell'Adamello
+116901	Berzo Demo
+116960	Albaredo per San Marco
+117105	Caderzone
+117119	Colico
+117222	Gravedona
+117322	Piateda
+117440	Poggiridenti
+117477	Pinzano
+117541	San Michele all'Adige
+117608	Ginevra
+117623	Villa di Tirano
+117760	Sion
+117907	Seghedino
+118212	Ėlista
+118259	Briga-Glis
+118297	Trodena nel parco naturale
+118449	Astrachan'
+118466	Falcade
+118565	Resia
+118577	Bodio TI
+118628	Cibiana di Cadore
+118665	Soraga Di Fassa
+118735	Enemonzo
+118796	Vodo di Cadore
+118876	Borca di Cadore
+118978	San Vito di Cadore
+118986	Sauris
+119102	Odessa
+119150	Sankt Moritz
+119182	Malborghetto Valbruna
+119214	Losanna
+119217	Sault Sainte Marie
+119220	Fiè allo Sciliar
+119340	Siusi allo Sciliar
+119365	Ultimo
+119367	Épalinges
+119404	Martello
+119405	Selva di Val Gardena
+119431	Auronzo di Cadore
+119526	Ponte Campovasto
+119584	Comelico Superiore
+119678	Villaco
+119728	Prato allo Stelvio
+119757	Klagenfurt
+119820	Cherson
+119945	Velturno - Feldthurns
+119992	Matten bei Interlaken
+120081	Ejsk
+120337	Luson
+120395	Berdjans'k
+120403	Monguelfo-Tesido
+120412	Valdaora
+120463	Naz-Sciaves
+120504	Rasun Anterselva
+120632	Friburgo
+120878	Melitopol'
+120887	Coira
+121045	Stanga
+121259	Morat
+121274	Muri bei Bern
+121358	Berna
+121399	Južno-Sachalinsk
+121497	Mykolaïv
+121664	Chişinău
+121730	Svitto
+121814	Glarona
+121858	Lucerna
+122352	Bienne
+122411	Leubringen/Magglingen
+122537	Iași
+122561	Zugo
+122671	Albareale
+122814	Soletta
+122908	Rostov sul Don
+123090	Besanzone
+123543	Digione
+123904	Zurigo
+124298	Novočerkassk
+124312	San Gallo
+125182	Basilea
+125218	Saint John's
+125249	Nikopol'
+125778	Costanza
+125992	Sciaffusa
+126134	Šachty
+126456	Rîbnița
+126613	Salisburgo
+126964	Zaporižžja
+127292	Kryvyj Rih
+127852	Friburgo in Brisgovia
+128063	Donec'k
+128258	Makiïvka
+128753	Antracyt
+128908	Monaco di Baviera
+129943	Černivci
+130233	Doneck
+130245	Lahr/Schwarzwald
+130451	Augusta
+130559	Nuova Ulma
+130590	Ulma
+130878	Mukačeve
+130990	Habarovsk
+131325	Kam''jans'ke
+131359	Tubinga
+131445	Bilozers'ke
+131630	Passavia
+131651	Luhans'k
+131750	Strasburgo
+132000	Užhorod
+132338	Kamjanec'-Podil's'kyj
+132736	Uman'
+132918	Stoccarda
+132989	Birobidžan
+133344	Parigi
+133708	Ivano-Frankivs'k
+134180	Ratisbona
+134435	Kremenčuk
+135309	Vinnycja
+135791	Spira
+136256	Chmel'nyc'kyj
+136375	Čerkasy
+136409	Norimberga
+136535	Ludwigshafen sul Reno
+136914	Ternopil'
+137183	Lussemburgo
+137938	Treviri
+138153	Bila Cerkva
+138276	Bielsko-Biała
+138379	Leopoli
+138676	Berdyčiv
+138699	Bamberga
+139188	Magonza
+139201	Charkiv
+139623	Cracovia
+139632	Michajlovka
+139774	Praga
+139780	Kamyšin
+139906	Francoforte sul Meno
+140405	Bad Homburg
+140569	Žytomyr
+141024	Coblenza
+141418	Semej
+142027	Irpin'
+142668	Lilla
+142672	Liegi
+143452	Luc'k
+143560	Aquisgrana
+143856	Courtrai
+143995	Bruxelles
+144205	Lovanio
+144553	Colonia
+144678	Korosten'
+145080	Malines
+145127	Dunkerque
+145208	Gand
+145217	Dresda
+145478	Breslavia
+146011	Novotroick
+146043	Bruges
+146069	Kovel'
+146071	Ostenda
+146088	Anversa
+146230	Lublino
+146636	Lipsia
+147291	Bochum-Wattenscheid
+147305	Halle sul Saale
+147415	Černihiv
+147433	Londra
+147462	Rubcovsk
+147581	Gottinga
+147676	Balašov
+148408	Boscoducale
+148464	Babuškin
+148506	Ekibastūz
+148704	Ciolkovskij
+148994	Nimega
+149901	L'Aia
+150009	Hamelin
+150026	Brėst
+150106	Magdeburgo
+150225	Leida
+150515	Varsavia
+150966	Francoforte sull'Oder
+151217	Brandeburgo sulla Havel
+151272	Homel'
+151544	Berlino
+151657	Royal Sutton Coldfield
+151733	Lipeck
+151812	Elec
+152303	Klincy
+152681	Mičurinsk
+152821	Belinskij
+152856	Čapaevsk
+152951	Sluck
+153058	Petropavlovsk-Kamčatskij
+153086	Brema
+153152	Novokujbyševsk
+153211	Kuzneck
+153504	Qostanay
+153514	Groninga
+153624	Luneburgo
+153694	Brjansk
+153753	Kökşetaw
+153902	Dublino
+154197	Stettino
+154463	Togliattigrad
+154531	Amburgo
+154743	Saint Albert
+154882	Meždurečensk
+155085	Novokuzneck
+155247	Elk
+155346	Lubecca
+155428	Mahilëŭ
+155549	Beloreck
+155588	Uzlovaja
+155801	Troick
+155830	Belebej
+156216	Ul'janovsk
+156257	Danzica
+156504	Orsza
+156716	Leninsk-Kuzneckij
+156886	Flensburgo
+157164	Derry / Londonderry
+157324	Čechov
+157364	Vicebsk
+157638	Beloozërskij
+157671	Polack
+157717	Navapolack
+157893	Nižnekamsk
+157944	Odincovo
+157951	Copenaghen
+157953	Ljubercy
+158057	Mosca
+158117	Kazan'
+158126	Balašicha
+158154	Orechovo-Zuevo
+158206	Zelenodol'sk
+158304	Chimki
+158326	Mytišči
+158331	Korolëv
+158395	Edimburgo
+158482	Puškino
+158550	Elsinore
+158621	Snežinsk
+158630	Šadrinsk
+158671	Išim
+158695	Čeboksary
+158769	Solnečnogorsk
+158855	Dzeržinsk
+158881	Ržev
+158889	Ačinsk
+159359	Šuja
+159361	Iževsk
+159363	Ekaterinburg
+159364	Tver'
+159444	Verchnjaja Pyšma
+159567	Tjumen'
+159719	Kinešma
+159834	Jaroslavl'
+159892	Göteborg
+160058	Perm'
+160176	Čusovoj
+160239	Boroviči
+160304	Novgorod
+160312	Kirovo-Čepeck
+160527	Čerepovec
+160641	Stoccolma
+160751	Kiriši
+160807	Gatčina
+160843	Tichvin
+160984	San Pietroburgo
+161542	Nižnevartovsk
+161561	Chanty-Mansijsk
+162205	Uchta
+162503	Húsavík
+162671	Noril'sk
