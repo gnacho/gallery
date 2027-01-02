@@ -67,6 +67,7 @@ private val AlbumDetailSaver = listSaver<AlbumDetail?, Any>(
             is ViewerSource.Album -> from.id
             ViewerSource.Trash -> "trash"
             ViewerSource.Creations -> "creations"
+            ViewerSource.MotionPhotos -> "motion"
             else -> "favorites"
         }
         listOf(detail.name, source, detail.hadItems)
@@ -76,6 +77,7 @@ private val AlbumDetailSaver = listSaver<AlbumDetail?, Any>(
             is Long -> ViewerSource.Album(from)
             "trash" -> ViewerSource.Trash
             "creations" -> ViewerSource.Creations
+            "motion" -> ViewerSource.MotionPhotos
             else -> ViewerSource.Favorites
         }
         AlbumDetail(saved[0] as String, source, saved[2] as Boolean)
@@ -125,11 +127,13 @@ internal fun AlbumsScreen(
     grid: AlbumGrid = AlbumGrid.LARGE,
     onGrid: (AlbumGrid) -> Unit = {},
     onCustomize: () -> Unit = {},
+    onCleanup: () -> Unit = {},
 ) {
     val unnamedAlbumName = stringResource(R.string.unnamed_album)
     val favoritesName = stringResource(R.string.album_favorites)
     val trashName = stringResource(R.string.album_trash)
     val creationsName = stringResource(R.string.creations)
+    val motionName = stringResource(R.string.motion_photos)
     val albums = remember(items) { AlbumGrouper.group(items, unnamedAlbumName) }
     var opened by rememberSaveable(stateSaver = AlbumDetailSaver) { mutableStateOf<AlbumDetail?>(null) }
     // Picked in the side panel.
@@ -143,6 +147,7 @@ internal fun AlbumsScreen(
         ViewerSource.Favorites -> favoriteItems
         ViewerSource.Trash -> trashItems
         ViewerSource.Creations -> sections.creations
+        ViewerSource.MotionPhotos -> sections.motionPhotos
         is ViewerSource.Album -> albums.firstOrNull { it.id == source.id }?.items.orEmpty()
         else -> emptyList()
     }
@@ -316,6 +321,9 @@ internal fun AlbumsScreen(
         section(R.string.creations, sections.creations, { opened = AlbumDetail(creationsName, ViewerSource.Creations) }) { item ->
             SectionCard(item, null, { onOpen(ViewerRequest(item, ViewerSource.Creations)) })
         }
+        section(R.string.motion_photos, sections.motionPhotos, { opened = AlbumDetail(motionName, ViewerSource.MotionPhotos) }) { item ->
+            SectionCard(item, null, { onOpen(ViewerRequest(item, ViewerSource.MotionPhotos)) })
+        }
         section(R.string.albums_other, rest, { othersOpen = true }) { album ->
             Box(Modifier.width(SECTION_CARD_WIDTH)) { cover(album, big = false) }
         }
@@ -330,6 +338,7 @@ internal fun AlbumsScreen(
                     ListRow(GalleryIcons.Delete, trashName, trashItems.size) {
                         opened = AlbumDetail(trashName, ViewerSource.Trash, trashItems.isNotEmpty())
                     }
+                    ListRow(GalleryIcons.Storage, stringResource(R.string.cleanup), onClick = onCleanup)
                     if (onOpenPrivate != null) {
                         ListRow(GalleryIcons.Private, stringResource(R.string.album_private), onClick = onOpenPrivate)
                     }

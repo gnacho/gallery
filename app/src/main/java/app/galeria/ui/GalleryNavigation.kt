@@ -32,6 +32,7 @@ sealed interface ViewerSource {
     data object Trash : ViewerSource
     data object External : ViewerSource
     data object Creations : ViewerSource
+    data object MotionPhotos : ViewerSource
     data class Album(val id: Long) : ViewerSource
 }
 

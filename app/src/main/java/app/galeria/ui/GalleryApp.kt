@@ -185,6 +185,7 @@ fun GalleryApp(
     var mapVisible by rememberSaveable { mutableStateOf(false) }
     var peopleVisible by rememberSaveable { mutableStateOf(false) }
     var customizing by rememberSaveable { mutableStateOf(false) }
+    var cleaning by rememberSaveable { mutableStateOf(false) }
     // Whether a grid on screen is in selection mode, which takes the place of the bottom bar.
     var selecting by remember { mutableStateOf(false) }
     // By uri and saved, so that it survives folding the phone.
@@ -443,10 +444,14 @@ fun GalleryApp(
         }
     }
     val places = remember { ViewModelProvider(context as ComponentActivity)[PlacesViewModel::class.java] }
+    val motionPhotos = remember { ViewModelProvider(context as ComponentActivity)[MotionPhotosViewModel::class.java] }
+    val cleanup = remember { ViewModelProvider(context as ComponentActivity)[CleanupViewModel::class.java] }
     // Read again on the way back from the screen that names them.
     val people = remember(peopleVisible, vault.extrasVersion) { PeopleStore(context).assignments() }
-    val sections = remember(items, rawItems, people, places.found, settings.memories) {
-        AlbumSections.of(items, rawItems, people, places.found, withMemories = settings.memories)
+    val sections = remember(items, rawItems, people, places.found, motionPhotos.found, settings.memories) {
+        AlbumSections.of(
+            items, rawItems, people, places.found, withMemories = settings.memories, motionPhotos = motionPhotos.found,
+        )
     }
     // A new album starts empty: its name is asked first, and then its photos in the picker of the app.
     var newAlbumFromPicker by rememberSaveable { mutableStateOf(false) }
@@ -725,6 +730,7 @@ fun GalleryApp(
                     ViewerSource.Trash -> trashItems
                     ViewerSource.External -> state.externalItems
                     ViewerSource.Creations -> sections.creations
+                    ViewerSource.MotionPhotos -> sections.motionPhotos
                     is ViewerSource.Album -> remember(items, source) {
                         AlbumGrouper.group(items).firstOrNull { it.id == source.id }?.items.orEmpty()
                     }
@@ -732,7 +738,8 @@ fun GalleryApp(
                 // An album is paged in the order its grid shows.
                 val order = albumSort
                 val viewerItems = when (state.viewerSource) {
-                    is ViewerSource.Album, ViewerSource.Favorites, ViewerSource.Trash, ViewerSource.Creations ->
+                    is ViewerSource.Album, ViewerSource.Favorites, ViewerSource.Trash, ViewerSource.Creations,
+                    ViewerSource.MotionPhotos ->
                         remember(sourceItems, order) { order?.let { sortMediaItems(sourceItems, it) } ?: sourceItems }
                     else -> sourceItems
                 }
@@ -787,6 +794,19 @@ fun GalleryApp(
                         )
                     }
                 }
+            }
+            // Under the viewer, which comes back to it.
+            cleaning -> browsing.SaveableStateProvider(CLEANUP_STATE) {
+                CleanupScreen(
+                    cleanup = cleanup,
+                    items = items,
+                    onTrash = trash,
+                    onOpen = { onOpen(libraryRequest(it, views)) },
+                    onClose = {
+                        cleaning = false
+                        browsing.removeState(CLEANUP_STATE)
+                    },
+                )
             }
             searching -> browsing.SaveableStateProvider(SEARCH_STATE) {
                 BackHandler(onBack = closeSearch)
@@ -903,10 +923,14 @@ fun GalleryApp(
                                 defaultSort = settings.sortOrder,
                                 onAlbumSort = { albumSort = it },
                                 sections = sections,
-                                onFindPlaces = { places.find(items) },
+                                onFindSections = {
+                                    places.find(items)
+                                    motionPhotos.find()
+                                },
                                 grid = settings.albumGrid,
                                 onGrid = { onSettings(settings.copy(albumGrid = it)) },
                                 onCustomize = { customizing = true },
+                                onCleanup = { cleaning = true },
                                 requestedAlbum = requestedAlbum,
                                 onAlbumRequestHandled = { requestedAlbum = null },
                             )
@@ -1085,6 +1109,7 @@ private const val MESSAGE_MILLIS = 4_000L
 
 private const val ALBUMS_STATE = "albums"
 private const val SEARCH_STATE = "search"
+private const val CLEANUP_STATE = "cleanup"
 
 /** What came back from the picker of the app, as the library has it. */
 private fun List<MediaItem>.pickedIn(data: Intent): List<MediaItem> {
@@ -1189,10 +1214,11 @@ private fun GalleryContent(
     defaultSort: SortOrder,
     onAlbumSort: (SortOrder) -> Unit,
     sections: AlbumSections,
-    onFindPlaces: () -> Unit,
+    onFindSections: () -> Unit,
     grid: AlbumGrid,
     onGrid: (AlbumGrid) -> Unit,
     onCustomize: () -> Unit,
+    onCleanup: () -> Unit,
 ) {
     // Keeps the open album while its selection is taken to Create, so that going back finds it.
     val albumsState = rememberSaveableStateHolder()
@@ -1228,7 +1254,7 @@ private fun GalleryContent(
             selectionActions = selectionActions,
         )
         GalleryDestination.Albums -> albumsState.SaveableStateProvider(ALBUMS_STATE) {
-            LaunchedEffect(items) { onFindPlaces() }
+            LaunchedEffect(items) { onFindSections() }
             AlbumsScreen(
                 items = items,
                 favoriteItems = favoriteItems,
@@ -1268,6 +1294,7 @@ private fun GalleryContent(
                 grid = grid,
                 onGrid = onGrid,
                 onCustomize = onCustomize,
+                onCleanup = onCleanup,
             )
         }
         GalleryDestination.Memories -> MemoriesScreen(items, { onOpen(libraryRequest(it, views)) }, slideshowSeconds)

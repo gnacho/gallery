@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.Wallpaper
@@ -131,6 +132,7 @@ object GalleryIcons {
     val Person = Icons.Outlined.Person
     val Private = Icons.Outlined.Lock
     val Restore = Icons.Outlined.Restore
+    val Storage = Icons.Outlined.Storage
     val Settings = Icons.Outlined.Settings
     val Flip = Icons.Outlined.Flip
     val Crop = Icons.Outlined.Crop

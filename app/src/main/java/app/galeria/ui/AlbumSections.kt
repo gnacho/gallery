@@ -51,6 +51,7 @@ internal data class AlbumSections(
     val people: List<PersonGroup> = emptyList(),
     val places: List<LocationCluster> = emptyList(),
     val creations: List<MediaItem> = emptyList(),
+    val motionPhotos: List<MediaItem> = emptyList(),
 ) {
     companion object {
         /** About 11 km: a town, not a corner of it. */
@@ -65,6 +66,7 @@ internal data class AlbumSections(
             today: LocalDate = LocalDate.now(),
             zone: ZoneId = ZoneId.systemDefault(),
             withMemories: Boolean = true,
+            motionPhotos: Set<String> = emptySet(),
         ): AlbumSections {
             val shown = items.associateBy { it.uri }
             return AlbumSections(
@@ -75,6 +77,7 @@ internal data class AlbumSections(
                     PLACES_PER_DEGREE,
                 ),
                 creations = Creations.of(rawItems).mapNotNull { shown[it.uri] },
+                motionPhotos = items.filter { it.uri in motionPhotos },
             )
         }
     }
