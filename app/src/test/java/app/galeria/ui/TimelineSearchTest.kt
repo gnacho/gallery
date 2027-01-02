@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTouchInput
 import app.galeria.data.MediaItem
 import app.galeria.data.MediaSelection
 import app.galeria.data.SearchHistory
+import app.galeria.data.SortOrder
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -60,9 +61,9 @@ class TimelineSearchTest {
     private var selection by mutableStateOf(MediaSelection())
     private var history by mutableStateOf(SearchHistory())
     private val opened = mutableListOf<String>()
+    private var batches = 0
 
-    // Either description, so that only the test about the description depends on it.
-    private val searchButton = hasContentDescription("Buscar") or hasContentDescription("Cerrar búsqueda")
+    private val closeButton = hasContentDescription("Cerrar búsqueda")
     private val field = SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
 
     @Test
@@ -71,30 +72,55 @@ class TimelineSearchTest {
         search("alpha")
         assertShown("alpha-1.jpg", "alpha-2.jpg")
 
-        composeRule.onNode(searchButton).performClick()
+        composeRule.onNode(closeButton).performClick()
 
         composeRule.onNode(field).assertDoesNotExist()
         assertShown(*names.toTypedArray())
     }
 
     @Test
-    fun reopeningStartsEmptyAndOffersTheHistory() {
-        composeRule.setContent(timeline)
-        search("alpha")
+    fun theSearchScreenOffersWhatWasSearchedPeopleAndAlbumsAndFindsThem() {
+        composeRule.setContent(searchScreen)
+        assertShown()
+        composeRule.onNodeWithText("Fotos, personas, fechas").assertExists()
+        composeRule.onNodeWithText("Camera").assertExists()
+
+        composeRule.onNodeWithText("Lucía").performClick()
+        assertEquals("Lucía", fieldText())
+        assertShown("beta-3.jpg")
+
+        composeRule.onNodeWithContentDescription("Borrar búsqueda").performClick()
+        composeRule.onNode(field).performTextInput("alpha")
         composeRule.onNode(field).performImeAction()
-        composeRule.onNode(searchButton).performClick()
-
-        composeRule.onNode(searchButton).performClick()
-
-        assertEquals("", fieldText())
-        assertEquals(listOf("alpha"), history.entries)
-        // A tap on the history would filter too, so it is not offered while items are selected.
-        thumbnail("beta-3.jpg").performTouchInput { longClick() }
-        composeRule.onNodeWithText("alpha").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Cancelar selección").performClick()
-        composeRule.onNodeWithText("alpha").performClick()
-        assertEquals("alpha", fieldText())
         assertShown("alpha-1.jpg", "alpha-2.jpg")
+        assertEquals(listOf("alpha"), history.entries)
+
+        composeRule.onNodeWithContentDescription("Borrar búsqueda").performClick()
+        composeRule.onNodeWithText("alpha").performClick()
+        assertShown("alpha-1.jpg", "alpha-2.jpg")
+    }
+
+    @Test
+    fun openingAResultKeepsTheQueryInTheHistory() {
+        composeRule.setContent(searchScreen)
+        composeRule.onNode(field).performTextInput("beta")
+
+        thumbnail("beta-3.jpg").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(listOf("beta-3.jpg"), opened)
+            assertEquals(listOf("beta"), history.entries)
+        }
+    }
+
+    @Test
+    fun theSearchScreenSaysWhenNothingIsFound() {
+        composeRule.setContent(searchScreen)
+
+        composeRule.onNode(field).performTextInput("nada")
+
+        composeRule.onNodeWithText("Sin resultados").assertExists()
+        assertShown()
     }
 
     @Test
@@ -127,7 +153,7 @@ class TimelineSearchTest {
 
         assertEquals("alpha", fieldText())
         assertShown("alpha-1.jpg", "alpha-2.jpg")
-        composeRule.onNode(searchButton).performClick()
+        composeRule.onNode(closeButton).performClick()
         assertShown(*names.toTypedArray())
     }
 
@@ -142,7 +168,7 @@ class TimelineSearchTest {
         assertEquals(1, closed)
         composeRule.onNode(field).assertDoesNotExist()
         assertShown(*names.toTypedArray())
-        composeRule.onNode(searchButton).performClick()
+        openField()
         assertEquals("", fieldText())
         assertShown(*names.toTypedArray())
     }
@@ -169,12 +195,18 @@ class TimelineSearchTest {
     }
 
     @Test
-    fun theButtonSaysWhatItDoes() {
+    fun editingInBatchIsOfferedForSeveralPhotos() {
         composeRule.setContent(timeline)
-        composeRule.onNodeWithContentDescription("Buscar").performClick()
-        composeRule.onNodeWithContentDescription("Buscar").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Cerrar búsqueda").performClick()
-        composeRule.onNodeWithContentDescription("Buscar").assertExists()
+        thumbnail("alpha-1.jpg").performTouchInput { longClick() }
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Editar por lotes").assertDoesNotExist()
+        composeRule.onNodeWithText("Mover a álbum").performClick()
+
+        thumbnail("alpha-2.jpg").performClick()
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Editar por lotes").performClick()
+
+        composeRule.runOnIdle { assertEquals(1, batches) }
     }
 
     @Test
@@ -197,7 +229,7 @@ class TimelineSearchTest {
         composeRule.onNode(field).performTextInput("alpha")
         assertShown("alpha-1.jpg", "alpha-2.jpg")
 
-        composeRule.onNode(searchButton).performClick()
+        composeRule.onNode(closeButton).performClick()
 
         assertShown(*names.toTypedArray())
     }
@@ -206,16 +238,36 @@ class TimelineSearchTest {
     private val timeline: @Composable () -> Unit = {
         GalleryTheme(dynamicColor = false, darkTheme = true) {
             TimelineScreen(
-                title = "Fotos", items = items, expanded = true, selection = selection, history = history,
-                onHistory = { history = it }, onSelection = { selection = it }, onOpen = { opened += it.displayName }, onRetry = {},
+                title = "Camera", items = items, expanded = true, selection = selection,
+                onSelection = { selection = it }, onOpen = { opened += it.displayName }, onRetry = {},
                 onShare = {}, onTrash = {}, onFavorite = {}, onDelete = {}, onCreateAlbum = {},
                 onMoveToAlbum = {}, onCopyToAlbum = {}, onPrivate = {}, onMap = {}, onPeople = {}, onSettings = {},
+                selectionActions = SelectionActions(onBatch = { batches++ }),
+                album = AlbumHeader(onBack = {}, sort = SortOrder.DATE_DESC, onSort = {}),
             )
         }
     }
 
+    private val searchScreen: @Composable () -> Unit = {
+        GalleryTheme(dynamicColor = false, darkTheme = true) {
+            TimelineScreen(
+                title = "Buscar", items = items, expanded = true, selection = selection,
+                onSelection = { selection = it }, onOpen = { opened += it.displayName }, onRetry = {},
+                onShare = {}, onTrash = {}, onFavorite = {}, onDelete = {}, onCreateAlbum = {},
+                onMoveToAlbum = {}, onCopyToAlbum = {}, onPrivate = {}, onMap = {}, onPeople = {}, onSettings = {},
+                search = SearchHeader(onBack = {}, people = mapOf("Lucía" to setOf(items[2].uri)), albums = listOf("Camera")),
+                history = history, onHistory = { history = it },
+            )
+        }
+    }
+
+    private fun openField() {
+        composeRule.onNodeWithContentDescription("Más").performClick()
+        composeRule.onNodeWithText("Buscar").performClick()
+    }
+
     private fun search(text: String) {
-        composeRule.onNode(searchButton).performClick()
+        openField()
         composeRule.onNode(field).performTextInput(text)
     }
 

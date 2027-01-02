@@ -8,6 +8,7 @@ class CreationsTest {
     fun onlyWhatTheAppMadeIsACreation() {
         val made = listOf(
             "Collage_1790000000000.jpg", "Edicion_1790000000000.jpg", "Pelicula_1790000000000.mp4",
+            "Instantanea_20270102_101500.jpg",
             "clip-recorte.mp4", "clip-recorte (1).mp4", "IMG_1-hdr.jpg",
         )
         // Copies, restored and received files go to the same folder.
