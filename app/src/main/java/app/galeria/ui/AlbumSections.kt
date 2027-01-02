@@ -64,10 +64,11 @@ internal data class AlbumSections(
             locations: List<MediaLocation>,
             today: LocalDate = LocalDate.now(),
             zone: ZoneId = ZoneId.systemDefault(),
+            withMemories: Boolean = true,
         ): AlbumSections {
             val shown = items.associateBy { it.uri }
             return AlbumSections(
-                memories = MemoryGrouper.group(items, today, zone),
+                memories = if (withMemories) MemoryGrouper.group(items, today, zone) else emptyList(),
                 people = PeopleOrganizer.groups(items, people).filter { it.items.isNotEmpty() },
                 places = LocationGrouper.group(
                     locations.mapNotNull { location -> shown[location.item.uri]?.let { location.copy(item = it) } },

@@ -46,6 +46,7 @@ class MediaStoreRepositoryTest {
         assertEquals(123_000L, items.single().dateTakenMillis)
         assertEquals(640, items.single().width)
         assertEquals("Camera", items.single().bucketName)
+        assertEquals("Camera/", items.single().relativePath)
     }
 
     @Test

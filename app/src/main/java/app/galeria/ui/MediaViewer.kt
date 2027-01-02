@@ -149,6 +149,7 @@ internal fun MediaViewer(
     onMove: (MediaItem) -> Unit = {},
     onCopy: (MediaItem) -> Unit = {},
     slideshowSeconds: Int = 4,
+    autoplayVideos: Boolean = false,
     /** Something that asks about an item is drawn over the viewer. */
     slideshowPaused: Boolean = false,
     /** Where it is false, the actions that change, move or delete the item are not offered. */
@@ -247,6 +248,7 @@ internal fun MediaViewer(
                         item = pages.items[page],
                         isCurrent = page == pager.currentPage,
                         actionBarHeight = actionBarHeight,
+                        autoplay = autoplayVideos,
                         transform = { zoom.value?.takeIf { it.first == uri }?.second ?: ViewerTransform() },
                         onTransform = {
                             if (it.isZoomed) zoom.value = uri to it else if (zoom.value?.first == uri) zoom.value = null
@@ -590,6 +592,7 @@ private fun ComparePane(item: MediaItem, actionBarHeight: Dp) {
         item = item,
         isCurrent = true,
         actionBarHeight = actionBarHeight,
+        autoplay = false,
         transform = { transform.value },
         onTransform = { transform.value = it },
     )
@@ -600,11 +603,12 @@ private fun ViewerPage(
     item: MediaItem,
     isCurrent: Boolean,
     actionBarHeight: Dp,
+    autoplay: Boolean,
     transform: () -> ViewerTransform,
     onTransform: (ViewerTransform) -> Unit,
 ) {
     if (item.mimeType.startsWith("video/")) {
-        VideoPlayer(item, isCurrent, actionBarHeight)
+        VideoPlayer(item, isCurrent, actionBarHeight, autoplay)
     } else {
         ZoomableBox(item, transform, onTransform) { onDecoded ->
             if (item.mimeType == "image/gif" || item.mimeType == "image/webp") {
@@ -752,7 +756,7 @@ private fun videoPlayerSaver(context: Context, uri: String) = listSaver<ExoPlaye
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun VideoPlayer(item: MediaItem, isCurrent: Boolean, actionBarHeight: Dp) {
+private fun VideoPlayer(item: MediaItem, isCurrent: Boolean, actionBarHeight: Dp, autoplay: Boolean) {
     val context = LocalContext.current
     // key() and not an input of rememberSaveable: a restored value is not checked against inputs, and the pager
     // saves page state by index, so another video at this index would inherit the playback.
@@ -770,7 +774,12 @@ private fun VideoPlayer(item: MediaItem, isCurrent: Boolean, actionBarHeight: Dp
         onDispose { player.release() }
     }
     ReleaseOnStop(player) { player.pause() }
-    LaunchedEffect(player, isCurrent) { if (!isCurrent) player.pause() }
+    // Saved, so that a video paused by hand does not start again when the phone is folded.
+    var started by key(item.uri) { rememberSaveable { mutableStateOf(false) } }
+    LaunchedEffect(player, isCurrent) {
+        if (!isCurrent) player.pause() else if (autoplay && !started) player.play()
+        started = isCurrent
+    }
     // Unlike a photo, a video has controls at the bottom, and the action bar would cover them.
     Column(modifier = Modifier.fillMaxSize().padding(bottom = actionBarHeight)) {
         AndroidView(

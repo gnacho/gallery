@@ -86,9 +86,29 @@
 
     <!-- Settings -->
     <string name="dynamic_color">Dynamic color</string>
-    <string name="dynamic_color_subtitle">Use system colors while keeping the dark theme.</string>
+    <string name="dynamic_color_subtitle">Use the system colors instead of the ones of Gallery.</string>
     <string name="show_videos">Show videos in Photos</string>
     <string name="show_videos_subtitle">Videos stay available in their albums even when hidden here.</string>
+    <string name="sort_order_subtitle">Applies to Photos and to the albums.</string>
+    <string name="hide_small_images">Smart filter</string>
+    <string name="hide_small_images_subtitle">Keeps out of Photos the images from other apps that are at most %1$d pixels wide and high, such as icons and stickers. They stay in their albums and in Search. Camera photos and screenshots are never left out.</string>
+    <string name="rotate_viewer">Always rotate in the viewer</string>
+    <string name="rotate_viewer_subtitle">Open photos and videos turn with the phone even while rotation is locked. When off, the system setting is followed.</string>
+    <string name="autoplay_videos">Play videos automatically</string>
+    <string name="autoplay_videos_subtitle">Videos play as soon as they appear in the viewer.</string>
+    <string name="side_panel">Show in columns</string>
+    <string name="side_panel_subtitle">On wide screens, sections and albums go in a side panel. When off, the bottom bar is used.</string>
+    <string name="memories_subtitle">Finds photos of this day in other years and prepares the annual summary. Turning it off deletes nothing.</string>
+    <string name="private_entry">Show Private in Albums</string>
+    <string name="private_entry_subtitle">When off, its content stays stored and protected. To get in again, turn it on here.</string>
+    <string name="hidden_albums_subtitle">They do not appear in the gallery. You can show them again from here.</string>
+    <string name="about">About %1$s</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_license">License</string>
+    <string name="about_license_name">GNU AGPL 3.0, free software</string>
+    <string name="about_source">Source code</string>
+    <string name="about_feedback">Feedback</string>
+    <string name="about_feedback_subtitle">Report a problem or suggest an improvement on GitHub.</string>
     <string name="slideshow_interval">Slideshow interval</string>
     <plurals name="slideshow_seconds">
         <item quantity="one">%1$d second per image</item>
@@ -260,7 +280,6 @@
     <string name="video_saved">Video saved to Movies/Galeria</string>
     <string name="video_export_error">Could not export the video: %1$s</string>
     <string name="instant_slideshow">Instant slideshow</string>
-    <string name="ai_notice">AI video generation and the photo community depend on private MagicOS services and are not simulated as local features.</string>
 
     <!-- Image editor -->
     <string name="close_editor">Close editor</string>

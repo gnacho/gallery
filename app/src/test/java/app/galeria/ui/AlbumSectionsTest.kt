@@ -37,6 +37,14 @@ class AlbumSectionsTest {
     }
 
     @Test
+    fun memoriesAreNotWorkedOutWhenTheyAreOff() {
+        val sections = AlbumSections.of(raw, raw, emptyMap(), emptyList(), today, ZoneOffset.UTC, withMemories = false)
+
+        assertEquals(emptyList(), sections.memories)
+        assertEquals(listOf(collage), sections.creations)
+    }
+
+    @Test
     fun placesAreTownsAndNotCorners() {
         val locations = listOf(
             MediaLocation(old, 40.41, -3.70), MediaLocation(collage, 40.43, -3.69), MediaLocation(hidden, 41.38, 2.17),

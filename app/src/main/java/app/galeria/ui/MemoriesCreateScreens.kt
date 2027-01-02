@@ -184,14 +184,6 @@ internal fun CreateScreen(
                 }
             }
         }
-        item(span = wide) {
-            Text(
-                stringResource(R.string.ai_notice),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-        }
     }
 }
 

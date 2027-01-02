@@ -86,9 +86,29 @@
 
     <!-- Ajustes -->
     <string name="dynamic_color">Color dinámico</string>
-    <string name="dynamic_color_subtitle">Usa los colores del sistema manteniendo el tema oscuro.</string>
+    <string name="dynamic_color_subtitle">Usa los colores del sistema en lugar de los de Galería.</string>
     <string name="show_videos">Mostrar vídeos en Fotos</string>
     <string name="show_videos_subtitle">Los vídeos seguirán disponibles en sus álbumes aunque se oculten aquí.</string>
+    <string name="sort_order_subtitle">Se aplica a Fotos y a los álbumes.</string>
+    <string name="hide_small_images">Filtro inteligente</string>
+    <string name="hide_small_images_subtitle">Quita de Fotos las imágenes de otras aplicaciones que no pasan de %1$d píxeles de ancho ni de alto, como iconos y pegatinas. Siguen en sus álbumes y en Buscar. Las de la cámara y las capturas de pantalla no se quitan nunca.</string>
+    <string name="rotate_viewer">Girar siempre en el visor</string>
+    <string name="rotate_viewer_subtitle">Las fotos y los vídeos abiertos giran con el teléfono aunque el giro esté bloqueado. Si lo apagas, se sigue el ajuste del sistema.</string>
+    <string name="autoplay_videos">Reproducción automática de vídeo</string>
+    <string name="autoplay_videos_subtitle">Reproduce los vídeos en cuanto aparecen en el visor.</string>
+    <string name="side_panel">Mostrar en columna</string>
+    <string name="side_panel_subtitle">En pantallas anchas, las secciones y los álbumes van en un panel lateral. Si lo apagas, se usa la barra inferior.</string>
+    <string name="memories_subtitle">Busca fotos de este día en otros años y prepara el resumen anual. Si lo apagas, no se borra nada.</string>
+    <string name="private_entry">Mostrar Privado en Álbumes</string>
+    <string name="private_entry_subtitle">Si lo apagas, su contenido sigue guardado y protegido. Para volver a entrar, enciéndelo aquí.</string>
+    <string name="hidden_albums_subtitle">No aparecen en la galería. Desde aquí puedes volver a mostrarlos.</string>
+    <string name="about">Acerca de %1$s</string>
+    <string name="about_version">Versión %1$s</string>
+    <string name="about_license">Licencia</string>
+    <string name="about_license_name">GNU AGPL 3.0, software libre</string>
+    <string name="about_source">Código fuente</string>
+    <string name="about_feedback">Comentarios</string>
+    <string name="about_feedback_subtitle">Cuenta un problema o propón una mejora en GitHub.</string>
     <string name="slideshow_interval">Intervalo de presentación</string>
     <plurals name="slideshow_seconds">
         <item quantity="one">%1$d segundo por imagen</item>
@@ -260,7 +280,6 @@
     <string name="video_saved">Vídeo guardado en Movies/Galeria</string>
     <string name="video_export_error">No se pudo exportar el vídeo: %1$s</string>
     <string name="instant_slideshow">Presentación instantánea</string>
-    <string name="ai_notice">La generación de vídeo con IA y la comunidad de fotos dependen de servicios privados de MagicOS y no se simulan como funciones locales.</string>
 
     <!-- Editor de imagen -->
     <string name="close_editor">Cerrar editor</string>
