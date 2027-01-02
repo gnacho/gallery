@@ -613,6 +613,7 @@ fun GalleryApp(
                 BackHandler { mapVisible = false }
                 MapScreen(
                     items = items,
+                    places = places,
                     onClose = { mapVisible = false },
                     onOpen = {
                         mapVisible = false

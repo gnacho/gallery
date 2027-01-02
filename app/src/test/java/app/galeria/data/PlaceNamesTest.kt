@@ -1,5 +1,13 @@
 package app.galeria.data
 
+import java.nio.ByteBuffer
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.Test
@@ -51,6 +59,37 @@ class PlaceNamesTest {
         assertNull(at(-90.0, 180.0))
         assertNull(at(Double.NaN, 0.0))
         assertNull(at(120.0, 0.0))
+    }
+
+    @Test
+    fun isTheSameAsMeasuringAllTheTowns() {
+        val application = RuntimeEnvironment.getApplication()
+        val names = PlaceNames.get(application)
+        val buffer = ByteBuffer.wrap(application.assets.open("places/cities.bin").use { it.readBytes() })
+        val count = buffer.int
+        val latitudes = DoubleArray(count) { buffer.int / 1000.0 }
+        val longitudes = DoubleArray(count) { buffer.int / 1000.0 }
+        val reaches = DoubleArray(count) { (buffer.get().toInt() and 0xFF) / 10.0 }
+        fun closest(latitude: Double, longitude: Double): Int? = (0 until count)
+            .minBy { kilometers(latitude, longitude, latitudes[it], longitudes[it]) - reaches[it] }
+            .takeIf { kilometers(latitude, longitude, latitudes[it], longitudes[it]) - reaches[it] < 20 }
+
+        val random = Random(7)
+        // Around towns of all the world, with the ones closest to the poles and to the 180.
+        val towns = List(150) { random.nextInt(count) } + (0..4) + (count - 20 until count) +
+            (0 until count).sortedByDescending { abs(longitudes[it]) }.take(40)
+        towns.forEach { town ->
+            val latitude = latitudes[town] + random.nextDouble(-0.3, 0.3)
+            val longitude = (longitudes[town] + random.nextDouble(-0.6, 0.6)).let { if (it > 180) it - 360 else if (it < -180) it + 360 else it }
+            assertEquals(closest(latitude, longitude), names.nearest(latitude, longitude)?.id, "$latitude, $longitude")
+        }
+    }
+
+    private fun kilometers(latitude: Double, longitude: Double, otherLatitude: Double, otherLongitude: Double): Double {
+        val chord = sin(Math.toRadians(latitude - otherLatitude) / 2).pow(2) +
+            cos(Math.toRadians(latitude)) * cos(Math.toRadians(otherLatitude)) *
+            sin(Math.toRadians(longitude - otherLongitude) / 2).pow(2)
+        return 2 * 6371.0 * asin(sqrt(chord))
     }
 
     @Test
