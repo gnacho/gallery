@@ -45,7 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import app.galeria.R
@@ -67,6 +69,9 @@ import kotlinx.coroutines.withContext
 private const val MAX_TEXT = 200
 
 private enum class EditorDialog { NONE, TEXT, EDIT_TEXT, WATERMARK, DISCARD }
+
+/** What a narrow top bar holds besides the name of the save button: three icons, the back button and the margins. */
+private val BesideSave = 250.dp
 
 /** A rendered edit. The crop tool gets it [uncropped] and turns it by itself. */
 private class EditorPreview(val bitmap: Bitmap, val uncropped: Boolean)
@@ -252,46 +257,53 @@ private fun ItemEditor(
         val sideways = maxHeight < 480.dp && maxWidth > maxHeight
         val narrow = sideways || maxWidth < 420.dp
         val topBar: @Composable () -> Unit = {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RoundButton(GalleryIcons.Back, stringResource(R.string.close_editor)) { if (!saving) close() }
-                // Scrolls rather than pushing out the button to save, when the letters are large.
+            BoxWithConstraints {
+                val saveLabel = stringResource(if (saving) R.string.saving else R.string.save)
+                val saveWidth = rememberTextMeasurer().measure(saveLabel, MaterialTheme.typography.labelLarge, maxLines = 1).size.width
+                val saveFits = !narrow || saveWidth <= with(LocalDensity.current) { (maxWidth - BesideSave).roundToPx() }
                 Row(
-                    Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true),
-                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { goTo(history.undo()) }, enabled = history.canUndo && !saving) {
-                        Icon(GalleryIcons.Undo, stringResource(R.string.undo))
-                    }
-                    IconButton(onClick = { goTo(history.redo()) }, enabled = history.canRedo && !saving) {
-                        Icon(GalleryIcons.Redo, stringResource(R.string.redo))
-                    }
-                    val reset = { goTo(history.change(ImageEditState())) }
-                    val canReset = state.hasChanges && !saving
-                    if (narrow) {
-                        IconButton(onClick = reset, enabled = canReset) {
-                            Icon(GalleryIcons.Restore, stringResource(R.string.reset))
+                    RoundButton(GalleryIcons.Back, stringResource(R.string.close_editor)) { if (!saving) close() }
+                    // Scrolls rather than pushing out the button to save, when the letters are large.
+                    Row(
+                        Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = { goTo(history.undo()) }, enabled = history.canUndo && !saving) {
+                            Icon(GalleryIcons.Undo, stringResource(R.string.undo))
                         }
-                    } else {
-                        TextButton(
-                            onClick = reset,
-                            enabled = canReset,
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                        ) {
-                            Text(stringResource(R.string.reset))
+                        IconButton(onClick = { goTo(history.redo()) }, enabled = history.canRedo && !saving) {
+                            Icon(GalleryIcons.Redo, stringResource(R.string.redo))
                         }
+                        val reset = { goTo(history.change(ImageEditState())) }
+                        val canReset = state.hasChanges && !saving
+                        if (narrow) {
+                            IconButton(onClick = reset, enabled = canReset) {
+                                Icon(GalleryIcons.Restore, stringResource(R.string.reset))
+                            }
+                        } else {
+                            TextButton(
+                                onClick = reset,
+                                enabled = canReset,
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                            ) {
+                                Text(stringResource(R.string.reset))
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = { onSave(state) },
+                        enabled = source != null && !saving,
+                        colors = ButtonDefaults.buttonColors(containerColor = EditorAccent, contentColor = Color.Black),
+                        contentPadding = if (narrow) PaddingValues(horizontal = 16.dp) else ButtonDefaults.ContentPadding,
+                        modifier = Modifier.padding(start = 8.dp),
+                    ) {
+                        if (saveFits) Text(saveLabel, maxLines = 1) else Icon(GalleryIcons.Check, saveLabel)
                     }
                 }
-                Button(
-                    onClick = { onSave(state) },
-                    enabled = source != null && !saving,
-                    colors = ButtonDefaults.buttonColors(containerColor = EditorAccent, contentColor = Color.Black),
-                    contentPadding = if (narrow) PaddingValues(horizontal = 16.dp) else ButtonDefaults.ContentPadding,
-                    modifier = Modifier.padding(start = 8.dp),
-                ) { Text(stringResource(if (saving) R.string.saving else R.string.save), maxLines = 1) }
             }
         }
         EditorPanes(sideways, topBar, photo, controls)

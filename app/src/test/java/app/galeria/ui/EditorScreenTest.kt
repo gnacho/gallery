@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import app.galeria.data.CropSpec
 import app.galeria.data.FrameStyle
 import app.galeria.data.ImageEditState
@@ -44,6 +46,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
@@ -80,6 +83,31 @@ class EditorScreenTest {
 
     @After
     fun endSave() = release.countDown()
+
+    @Test
+    @Config(qualifiers = "es-w320dp-h718dp-xxhdpi")
+    fun aSaveButtonWithoutRoomForItsNameLeavesUndoAlone() {
+        RuntimeEnvironment.setFontScale(1.6f)
+        show()
+        composeRule.onNodeWithContentDescription("Guardar").assertIsEnabled()
+        assertUndoBeside("Cerrar editor", "Deshacer")
+    }
+
+    @Test
+    @Config(qualifiers = "es-w320dp-h718dp-xxhdpi")
+    fun aSaveButtonWithRoomHasItsName() {
+        RuntimeEnvironment.setFontScale(1.15f)
+        show()
+        composeRule.onNodeWithText("Guardar").assertIsEnabled()
+        assertUndoBeside("Cerrar editor", "Deshacer")
+    }
+
+    /** Only the empty margin of the icon may go under the back button. */
+    private fun assertUndoBeside(back: String, undo: String) {
+        val end = composeRule.onNodeWithContentDescription(back).getUnclippedBoundsInRoot().right
+        val start = composeRule.onNodeWithContentDescription(undo).getUnclippedBoundsInRoot().left
+        assertTrue(start + 12.dp >= end, "Undo starts at $start and the back button ends at $end")
+    }
 
     @Test
     fun strokesDoNotReachTheNextPhoto() {

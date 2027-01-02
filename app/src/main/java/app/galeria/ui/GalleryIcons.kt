@@ -3,6 +3,7 @@ package app.galeria.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -122,6 +123,7 @@ object GalleryIcons {
     val More = Icons.Outlined.MoreVert
     val Sort = Icons.Outlined.SwapVert
     val Enlarge = Icons.Outlined.OpenInFull
+    val Check = Icons.Filled.Check
     val Checked = Icons.Filled.CheckCircle
     val Details = Icons.Outlined.Info
     val Edit = Icons.Outlined.Edit
