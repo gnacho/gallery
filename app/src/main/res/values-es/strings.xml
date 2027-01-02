@@ -208,7 +208,8 @@
     <string name="search">Buscar</string>
     <string name="close_search">Cerrar búsqueda</string>
     <string name="search_placeholder">Nombre, álbum, tipo, año o nota</string>
-    <string name="search_all_placeholder">Fotos, personas, fechas…</string>
+    <string name="search_all_placeholder">Fotos, personas, lugares…</string>
+    <string name="search_reading_places">Leyendo lugares: %1$d%%</string>
     <string name="clear_search">Borrar búsqueda</string>
     <string name="recent_searches">Búsquedas recientes</string>
     <string name="cancel_selection">Cancelar selección</string>

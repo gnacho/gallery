@@ -816,6 +816,7 @@ fun GalleryApp(
             }
             searching -> browsing.SaveableStateProvider(SEARCH_STATE) {
                 BackHandler(onBack = closeSearch)
+                LaunchedEffect(items) { places.find(items) }
                 TimelineScreen(
                     title = stringResource(R.string.search),
                     items = views.searchable,
@@ -849,6 +850,8 @@ fun GalleryApp(
                             people.filterValues { assigned -> assigned.any { it in uris } }
                         },
                         albums = remember(views.searchable) { AlbumGrouper.group(views.searchable).map { it.name }.filter { it.isNotBlank() }.distinct() },
+                        places = sections.places,
+                        placesProgress = { places.progress },
                     ),
                     history = history,
                     onHistory = { history = it },

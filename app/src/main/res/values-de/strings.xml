@@ -197,7 +197,8 @@
     <string name="search">Suchen</string>
     <string name="close_search">Suche schließen</string>
     <string name="search_placeholder">Name, Album, Typ, Jahr oder Notiz</string>
-    <string name="search_all_placeholder">Fotos, Personen, Datum…</string>
+    <string name="search_all_placeholder">Fotos, Personen, Orte…</string>
+    <string name="search_reading_places">Orte werden gelesen: %1$d%%</string>
     <string name="clear_search">Suche leeren</string>
     <string name="recent_searches">Letzte Suchen</string>
     <string name="cancel_selection">Auswahl abbrechen</string>

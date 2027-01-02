@@ -10,8 +10,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** A town. Two of them can have the same [name]. */
-data class Place(val id: Int, val name: String)
+/** A town. Two of them can have the same [name]. [localName] is the one it has without translating. */
+data class Place(val id: Int, val name: String, val localName: String = name)
 
 /**
  * The town where a photo was taken, without a connection. The list is made by tools/build-places.py, which also
@@ -61,7 +61,9 @@ class PlaceNames internal constructor(
             }
             index++
         }
-        return if (best < 0) null else Place(best, translated[best] ?: name(best))
+        if (best < 0) return null
+        val local = name(best)
+        return Place(best, translated[best] ?: local, local)
     }
 
     private fun name(index: Int) =

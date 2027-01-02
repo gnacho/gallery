@@ -46,6 +46,24 @@ class MediaSearchTest {
     }
 
     @Test
+    fun findsTownsInTheLanguageOfTheAppAndInTheirOwn() {
+        val towns = MediaSearch.towns(
+            listOf(
+                LocationCluster(51.5, -0.1, listOf(items[0]), Place(1, "Londres", "London")),
+                LocationCluster(37.9, -4.8, listOf(items[2]), Place(2, "Córdoba")),
+                LocationCluster(0.0, 0.0, listOf(items[1])),
+            ),
+        )
+        val index = MediaSearch.index(items, ZoneOffset.UTC)
+
+        assertEquals(listOf(1L), index.find("londres", towns).map { it.id })
+        assertEquals(listOf(1L), index.find("london 2024", towns).map { it.id })
+        assertEquals(listOf(3L), index.find("cordoba", towns).map { it.id })
+        assertEquals(emptyList<Long>(), index.find("londres playa", towns).map { it.id })
+        assertEquals(emptyList<Long>(), index.find("londres").map { it.id })
+    }
+
+    @Test
     fun findsDatesAsTheyAreWritten() {
         // January 1st, 2024.
         val spanish = MediaSearch.index(items, ZoneOffset.UTC, locale = Locale.forLanguageTag("es-ES"))

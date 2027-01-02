@@ -104,7 +104,7 @@ class CreateAndSearchTest {
         composeRule.onNodeWithTag("nav_Create").assertExists()
         // The next one starts again.
         composeRule.onNodeWithContentDescription("Buscar").performClick()
-        composeRule.onNodeWithText("Fotos, personas, fechas…").assertExists()
+        composeRule.onNodeWithText("Fotos, personas, lugares…").assertExists()
     }
 
     @Test

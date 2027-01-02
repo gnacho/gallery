@@ -13,10 +13,24 @@ import java.util.Locale
 object MediaSearch {
     /** What can be found in each item, worked out once: a query is then only looked up. */
     class Index internal constructor(private val entries: List<Pair<MediaItem, String>>) {
-        /** The items with every word of [query], in any place and order. */
-        fun find(query: String): List<MediaItem> {
+        /**
+         * The items with every word of [query], in any place and order. [towns] is apart because it grows while the
+         * photos are read, and it comes from [MediaSearch.towns].
+         */
+        fun find(query: String, towns: Map<String, String> = emptyMap()): List<MediaItem> {
             val terms = normalize(query).split(spaces).filter { it.isNotBlank() }
-            return entries.filter { (_, text) -> terms.all(text::contains) }.map { it.first }
+            return entries.filter { (item, text) ->
+                val town = towns[item.uri].orEmpty()
+                terms.all { it in text || it in town }
+            }.map { it.first }
+        }
+    }
+
+    /** What can be written to find the town of each photo, by uri: its name in the language of the app, and its own. */
+    fun towns(places: List<LocationCluster>): Map<String, String> = buildMap {
+        places.forEach { cluster ->
+            val names = cluster.place?.let { normalize("${it.name}\n${it.localName}") } ?: return@forEach
+            cluster.items.forEach { put(it.uri, names) }
         }
     }
 

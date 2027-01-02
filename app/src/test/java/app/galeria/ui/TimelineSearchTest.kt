@@ -23,7 +23,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import app.galeria.data.LocationCluster
 import app.galeria.data.MediaItem
+import app.galeria.data.Place
 import app.galeria.data.MediaSelection
 import app.galeria.data.SearchHistory
 import app.galeria.data.SortOrder
@@ -62,6 +64,8 @@ class TimelineSearchTest {
     private var history by mutableStateOf(SearchHistory())
     private val opened = mutableListOf<String>()
     private var batches = 0
+    private val seville = LocationCluster(37.4, -6.0, listOf(items[1]), Place(1, "Sevilla"))
+    private var progress by mutableStateOf<Int?>(null)
 
     private val closeButton = hasContentDescription("Cerrar búsqueda")
     private val field = SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
@@ -82,7 +86,7 @@ class TimelineSearchTest {
     fun theSearchScreenOffersWhatWasSearchedPeopleAndAlbumsAndFindsThem() {
         composeRule.setContent(searchScreen)
         assertShown()
-        composeRule.onNodeWithText("Fotos, personas, fechas…").assertExists()
+        composeRule.onNodeWithText("Fotos, personas, lugares…").assertExists()
         composeRule.onNodeWithText("Camera").assertExists()
 
         composeRule.onNodeWithText("Lucía").performClick()
@@ -98,6 +102,19 @@ class TimelineSearchTest {
         composeRule.onNodeWithContentDescription("Borrar búsqueda").performClick()
         composeRule.onNodeWithText("alpha").performClick()
         assertShown("alpha-1.jpg", "alpha-2.jpg")
+    }
+
+    @Test
+    fun theSearchScreenFindsTownsAndSaysWhileTheyAreRead() {
+        progress = 40
+        composeRule.setContent(searchScreen)
+        composeRule.onNodeWithText("Leyendo lugares: 40%").assertExists()
+
+        composeRule.onNodeWithText("Sevilla").performClick()
+        assertShown("alpha-2.jpg")
+
+        progress = null
+        composeRule.onNodeWithText("Leyendo lugares", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -255,7 +272,7 @@ class TimelineSearchTest {
                 onSelection = { selection = it }, onOpen = { opened += it.displayName }, onRetry = {},
                 onShare = {}, onTrash = {}, onFavorite = {}, onDelete = {}, onCreateAlbum = {},
                 onMoveToAlbum = {}, onCopyToAlbum = {}, onPrivate = {}, onMap = {}, onPeople = {}, onSettings = {},
-                search = SearchHeader(onBack = {}, people = mapOf("Lucía" to setOf(items[2].uri)), albums = listOf("Camera")),
+                search = SearchHeader(onBack = {}, people = mapOf("Lucía" to setOf(items[2].uri)), albums = listOf("Camera"), places = listOf(seville), placesProgress = { progress }),
                 history = history, onHistory = { history = it },
             )
         }
