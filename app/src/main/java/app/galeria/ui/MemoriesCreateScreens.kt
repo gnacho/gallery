@@ -1,8 +1,8 @@
 package app.galeria.ui
 
-import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,16 +15,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -33,31 +38,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.galeria.R
-import app.galeria.data.CollageRenderer
 import app.galeria.data.MediaItem
 import app.galeria.data.MemoryGrouper
-import app.galeria.data.MediaStoreOperations
-import app.galeria.data.SlideshowPlan
-import app.galeria.data.SlideshowVideoExporter
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
-import java.io.File
-import java.util.UUID
 
 @Composable
 internal fun MemoriesScreen(items: List<MediaItem>, onOpen: (MediaItem) -> Unit, slideshowSeconds: Int = 4) {
@@ -147,122 +145,46 @@ internal fun Slideshow(items: List<MediaItem>, title: String, slideshowSeconds: 
     }
 }
 
-@SuppressLint("LocalContextGetResourceValueCall")
 @Composable
 internal fun CreateScreen(
     selectedItems: List<MediaItem>,
-    onEdit: (MediaItem) -> Unit,
-    onEditVideo: (MediaItem) -> Unit,
-    onReload: () -> Unit,
-    onMessage: (String) -> Unit,
+    running: Creation?,
+    onCreate: (Creation) -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var creating by remember { mutableStateOf(false) }
-    var slideshow by remember { mutableStateOf(false) }
-    val images = selectedItems.filter { it.mimeType.startsWith("image/") }
-    if (slideshow && selectedItems.isNotEmpty()) {
-        OnDark {
-            Slideshow(selectedItems, stringResource(R.string.instant_movie)) { slideshow = false }
-        }
-        return
-    }
-    LazyColumn(
+    val wide: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+    LazyVerticalGrid(
+        // The names need more room with a larger font.
+        columns = GridCells.Adaptive((84 * LocalDensity.current.fontScale).dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { DestinationTitle(stringResource(R.string.create)) }
-        item {
+        item(span = wide) { DestinationTitle(stringResource(R.string.create)) }
+        item(span = wide) {
             Text(
-                stringResource(R.string.create_help),
+                stringResource(if (selectedItems.isEmpty()) R.string.create_help else R.string.create_help_selected),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp),
             )
         }
         if (selectedItems.isNotEmpty()) {
-            item {
+            item(span = wide) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(selectedItems, key = { it.uri }) { item ->
-                        Box(modifier = Modifier.size(110.dp)) { MediaGridCell(item, onClick = {}) }
+                        Box(modifier = Modifier.size(72.dp)) { MediaGridCell(item, onClick = {}) }
                     }
                 }
             }
         }
-        item {
-            CreationCard(
-                title = stringResource(R.string.collage),
-                description = stringResource(R.string.collage_desc),
-                action = if (creating) stringResource(R.string.saving) else stringResource(R.string.create_collage),
-                enabled = images.size in 2..9 && !creating,
-            ) {
-                scope.launch {
-                    creating = true
-                    runCatching {
-                        withContext(Dispatchers.IO) { CollageRenderer.create(context.contentResolver, images) }
-                    }.onSuccess {
-                        onMessage(context.getString(R.string.collage_saved))
-                        onReload()
-                    }.onFailure { onMessage(context.getString(R.string.collage_error, it.message)) }
-                    creating = false
+        items(Creation.entries) { creation -> CreationTile(creation, enabled = running == null) { onCreate(creation) } }
+        if (running != null) {
+            item(span = wide) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(if (running == Creation.VIDEO) R.string.exporting else R.string.saving))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
         }
-        item {
-            CreationCard(
-                title = stringResource(R.string.image_edit),
-                description = stringResource(R.string.image_edit_desc),
-                action = stringResource(R.string.edit_image),
-                enabled = images.size == 1,
-            ) { onEdit(images.first()) }
-        }
-        item {
-            CreationCard(
-                title = stringResource(R.string.image_to_video),
-                description = stringResource(R.string.image_to_video_desc),
-                action = if (creating) stringResource(R.string.exporting) else stringResource(R.string.export_mp4),
-                enabled = images.size in 1..30 && !creating,
-            ) {
-                creating = true
-                val output = File(File(context.cacheDir, "exports"), "Pelicula_${UUID.randomUUID()}.mp4")
-                SlideshowVideoExporter(context).export(SlideshowPlan(images), output) { result ->
-                    scope.launch {
-                        result.onSuccess { file ->
-                            runCatching {
-                                withContext(Dispatchers.IO) {
-                                    MediaStoreOperations.importFile(context.contentResolver, file, "Pelicula_${System.currentTimeMillis()}.mp4", "video/mp4")
-                                }
-                            }.onSuccess {
-                                onMessage(context.getString(R.string.video_saved))
-                                onReload()
-                            }.onFailure { onMessage(context.getString(R.string.video_import_error, it.message)) }
-                            file.delete()
-                        }.onFailure {
-                            onMessage(context.getString(R.string.video_export_error, it.message))
-                        }
-                        creating = false
-                    }
-                }
-            }
-        }
-        item {
-            CreationCard(
-                title = stringResource(R.string.instant_slideshow),
-                description = stringResource(R.string.instant_slideshow_desc),
-                action = stringResource(R.string.play),
-                enabled = selectedItems.isNotEmpty(),
-            ) { slideshow = true }
-        }
-        item {
-            CreationCard(
-                title = stringResource(R.string.video_editor),
-                description = stringResource(R.string.video_editor_desc),
-                action = stringResource(R.string.trim_video),
-                enabled = selectedItems.count { it.mimeType.startsWith("video/") } == 1,
-            ) {
-                onEditVideo(selectedItems.first { it.mimeType.startsWith("video/") })
-            }
-        }
-        item {
+        item(span = wide) {
             Text(
                 stringResource(R.string.ai_notice),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -274,22 +196,24 @@ internal fun CreateScreen(
 }
 
 @Composable
-private fun CreationCard(
-    title: String,
-    description: String,
-    action: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
+private fun CreationTile(creation: Creation, enabled: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.38f)
+            .padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
-            Button(onClick = onClick, enabled = enabled) { Text(action) }
+        Box(Modifier.size(56.dp).background(creation.color, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(creation.icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
         }
+        Text(
+            stringResource(creation.labelRes),
+            color = MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }

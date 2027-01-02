@@ -12,10 +12,32 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 @OptIn(UnstableApi::class)
 class SlideshowVideoExporter(context: Context) {
     private val appContext = context.applicationContext
+
+    /** Exports and keeps it in the library. On the main thread, as Media3 asks. */
+    suspend fun save(plan: SlideshowPlan): Uri {
+        val output = File(File(appContext.cacheDir, "exports"), "Pelicula_${UUID.randomUUID()}.mp4")
+        try {
+            suspendCancellableCoroutine { export ->
+                val transformer = export(plan, output) { export.resumeWith(it) }
+                export.invokeOnCancellation { transformer.cancel() }
+            }
+            return withContext(Dispatchers.IO) {
+                MediaStoreOperations.importFile(
+                    appContext.contentResolver, output, "Pelicula_${System.currentTimeMillis()}.mp4", "video/mp4",
+                )
+            }
+        } finally {
+            output.delete()
+        }
+    }
 
     fun export(
         plan: SlideshowPlan,

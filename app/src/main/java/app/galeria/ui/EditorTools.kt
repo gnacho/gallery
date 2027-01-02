@@ -11,11 +11,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -24,6 +27,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -108,7 +112,12 @@ internal enum class Adjustment(
 }
 
 @Composable
-internal fun EditorToolbar(selected: EditorTool, onTool: (EditorTool) -> Unit, modifier: Modifier = Modifier) {
+internal fun EditorToolbar(
+    selected: EditorTool,
+    onTool: (EditorTool) -> Unit,
+    modifier: Modifier = Modifier,
+    tools: List<EditorTool> = EditorTool.entries,
+) {
     // Also after folding, which leaves room for fewer tools.
     val shown = remember { BringIntoViewRequester() }
     LaunchedEffect(selected) { shown.bringIntoView() }
@@ -121,7 +130,7 @@ internal fun EditorToolbar(selected: EditorTool, onTool: (EditorTool) -> Unit, m
                 .selectableGroup()
                 .padding(horizontal = 8.dp),
         ) {
-            EditorTool.entries.forEach { tool ->
+            tools.forEach { tool ->
                 val color = if (tool == selected) EditorAccent else MaterialTheme.colorScheme.onSurface
                 Column(
                     Modifier
@@ -138,6 +147,31 @@ internal fun EditorToolbar(selected: EditorTool, onTool: (EditorTool) -> Unit, m
                     Text(stringResource(tool.labelRes), color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+/** A phone on its side, [sideways], has no height for the photo and the controls. */
+@Composable
+internal fun EditorPanes(
+    sideways: Boolean,
+    topBar: @Composable () -> Unit,
+    photo: @Composable (Modifier) -> Unit,
+    controls: @Composable () -> Unit,
+) {
+    if (sideways) {
+        Row(Modifier.fillMaxSize()) {
+            photo(Modifier.weight(1f).fillMaxHeight())
+            Column(Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                topBar()
+                controls()
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            topBar()
+            photo(Modifier.weight(1f).fillMaxWidth())
+            controls()
         }
     }
 }
