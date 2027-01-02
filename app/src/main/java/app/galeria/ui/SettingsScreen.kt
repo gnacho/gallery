@@ -104,10 +104,7 @@ internal fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     val title = stringResource(R.string.slideshow_interval)
                     val seconds = pluralStringResource(R.plurals.slideshow_seconds, settings.slideshowSeconds, settings.slideshowSeconds)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SettingText(title, stringResource(R.string.slideshow_interval_subtitle), Modifier.weight(1f))
-                        Text(seconds, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
-                    }
+                    SettingText(title, seconds)
                     Slider(
                         value = settings.slideshowSeconds.toFloat(),
                         onValueChange = { onSettings(settings.copy(slideshowSeconds = it.toInt().coerceIn(2, 15))) },

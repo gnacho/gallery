@@ -101,7 +101,6 @@
     <string name="memories_subtitle">Busca fotos de este día en otros años y prepara el resumen anual. Si lo apagas, no se borra nada.</string>
     <string name="private_entry">Mostrar Privado en Álbumes</string>
     <string name="private_entry_subtitle">Si lo apagas, su contenido sigue guardado y protegido. Para volver a entrar, enciéndelo aquí.</string>
-    <string name="slideshow_interval_subtitle">Tiempo que se ve cada foto.</string>
     <string name="hidden_albums_subtitle">No aparecen en la galería. Desde aquí puedes volver a mostrarlos.</string>
     <string name="about">Acerca de %1$s</string>
     <string name="about_version">Versión %1$s</string>

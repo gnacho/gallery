@@ -101,7 +101,6 @@
     <string name="memories_subtitle">Finds photos of this day in other years and prepares the annual summary. Turning it off deletes nothing.</string>
     <string name="private_entry">Show Private in Albums</string>
     <string name="private_entry_subtitle">When off, its content stays stored and protected. To get in again, turn it on here.</string>
-    <string name="slideshow_interval_subtitle">How long each photo is shown.</string>
     <string name="hidden_albums_subtitle">They do not appear in the gallery. You can show them again from here.</string>
     <string name="about">About %1$s</string>
     <string name="about_version">Version %1$s</string>
