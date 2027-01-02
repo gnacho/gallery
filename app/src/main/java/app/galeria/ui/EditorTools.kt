@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -263,7 +264,7 @@ internal fun RoundOption(
                 if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick)
                 else Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick),
             )
-            .widthIn(min = 68.dp, max = 92.dp)
+            .widthIn(min = 68.dp, max = 92.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
             .padding(vertical = 4.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

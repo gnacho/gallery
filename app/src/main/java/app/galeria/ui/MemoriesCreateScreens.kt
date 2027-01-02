@@ -2,7 +2,6 @@ package app.galeria.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,21 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -42,13 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.galeria.R
 import app.galeria.data.MediaItem
@@ -142,70 +129,5 @@ internal fun Slideshow(items: List<MediaItem>, title: String, slideshowSeconds: 
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             Text("${pager.currentPage + 1}/${items.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-@Composable
-internal fun CreateScreen(
-    selectedItems: List<MediaItem>,
-    running: Creation?,
-    onCreate: (Creation) -> Unit,
-) {
-    val wide: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-    LazyVerticalGrid(
-        // The names need more room with a larger font.
-        columns = GridCells.Adaptive((84 * LocalDensity.current.fontScale).dp),
-        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item(span = wide) { DestinationTitle(stringResource(R.string.create)) }
-        item(span = wide) {
-            Text(
-                stringResource(if (selectedItems.isEmpty()) R.string.create_help else R.string.create_help_selected),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (selectedItems.isNotEmpty()) {
-            item(span = wide) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(selectedItems, key = { it.uri }) { item ->
-                        Box(modifier = Modifier.size(72.dp)) { MediaGridCell(item, onClick = {}) }
-                    }
-                }
-            }
-        }
-        items(Creation.entries) { creation -> CreationTile(creation, enabled = running == null) { onCreate(creation) } }
-        if (running != null) {
-            item(span = wide) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(if (running == Creation.VIDEO) R.string.exporting else R.string.saving))
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CreationTile(creation: Creation, enabled: Boolean, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.38f)
-            .padding(vertical = 8.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(56.dp).background(creation.color, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(creation.icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
-        }
-        Text(
-            stringResource(creation.labelRes),
-            color = MaterialTheme.colorScheme.onBackground,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 }

@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flip
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Grid4x4
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
@@ -90,6 +89,10 @@ import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.FilterNone
 import androidx.compose.material.icons.outlined.Portrait
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.PathData
+import androidx.compose.ui.graphics.vector.group
 
 object GalleryIcons {
     val Back = Icons.AutoMirrored.Outlined.ArrowBack
@@ -102,10 +105,8 @@ object GalleryIcons {
     val GridSmall = Icons.Outlined.Grid4x4
     val Pin = Icons.Outlined.PushPin
     val Panel = Icons.Outlined.Menu
-    val Photos = Icons.Outlined.Photo
     val Memories = Icons.Outlined.History
     val Create = Icons.Outlined.Add
-    val Albums = Icons.Outlined.Folder
     val Photo = Icons.Outlined.Photo
     val Video = Icons.Outlined.PlayArrow
     val Album = Icons.Outlined.Collections
@@ -200,4 +201,181 @@ object GalleryIcons {
             close()
         }
     }
+
+    /** A picture: hills below the sun. */
+    val Photos = drawn("Photos") {
+        materialPath(pathFillType = PathFillType.EvenOdd) {
+            card(2.5f, 3.5f, 21.5f, 20.5f, 3.6f)
+            circle(7.6f, 8.4f, 1.7f)
+            hills()
+        }
+    }
+
+    /** A pile seen from the front. */
+    val Albums = drawn("Albums") {
+        materialPath { card(2.5f, 7.5f, 21.5f, 21f, 3.6f) }
+        materialPath { card(4.5f, 3.5f, 19.5f, 5.5f, 1f) }
+    }
+
+    /** A new picture over the ones there are. */
+    val Creations = drawn("Creations") {
+        behind { materialPath { card(2.5f, 4f, 17f, 17f, 3f) } }
+        materialPath(pathFillType = PathFillType.EvenOdd) {
+            card(7f, 8f, 22f, 21f, 3.4f)
+            plus(14.5f, 14.5f, 3.4f, 0.95f)
+        }
+    }
+
+    val CreateEdit = drawn("CreateEdit") {
+        materialPath(fillAlpha = SOFT) { card(3f, 5f, 19f, 21f, 3.4f) }
+        materialPath {
+            // A pencil over the corner of the picture.
+            moveTo(8f, 16f)
+            lineTo(8.9f, 11.9f)
+            lineTo(17.6f, 3.2f)
+            arcToRelative(1.5f, 1.5f, 0f, false, true, 2.1f, 0f)
+            lineToRelative(1.1f, 1.1f)
+            arcToRelative(1.5f, 1.5f, 0f, false, true, 0f, 2.1f)
+            lineTo(12.1f, 15.1f)
+            close()
+        }
+    }
+
+    val CreateBatch = drawn("CreateBatch") {
+        materialPath(fillAlpha = SOFT) {
+            card(7f, 2.5f, 17f, 4.3f, 0.9f)
+            card(5f, 5.3f, 19f, 7.1f, 0.9f)
+        }
+        materialPath(pathFillType = PathFillType.EvenOdd) {
+            card(3f, 8.2f, 21f, 21.5f, 3.4f)
+            card(6.5f, 11.6f, 17.5f, 12.8f, 0.6f)
+            card(6.5f, 16.8f, 17.5f, 18f, 0.6f)
+        }
+        materialPath {
+            circle(14.5f, 12.2f, 1.9f)
+            circle(9.5f, 17.4f, 1.9f)
+        }
+    }
+
+    val CreateCollage = drawn("CreateCollage") {
+        materialPath {
+            card(3f, 3f, 10.5f, 13.5f, 2f)
+            card(12f, 10.5f, 21f, 21f, 2f)
+        }
+        materialPath(fillAlpha = SOFT) {
+            card(12f, 3f, 21f, 9f, 2f)
+            card(3f, 15f, 10.5f, 21f, 2f)
+        }
+    }
+
+    val CreateInstant = drawn("CreateInstant") {
+        behind { materialPath(fillAlpha = SOFT) { card(2.5f, 3.5f, 16f, 18f, 2f) } }
+        materialPath(pathFillType = PathFillType.EvenOdd) {
+            card(7f, 8f, 21f, 22f, 2f)
+            card(9f, 10f, 19f, 17.6f, 0.8f)
+        }
+        materialPath(fillAlpha = SOFT) {
+            moveTo(9f, 17.6f)
+            lineTo(12.4f, 13f)
+            lineTo(14.6f, 15.8f)
+            lineTo(16.2f, 14.2f)
+            lineTo(19f, 17.6f)
+            close()
+        }
+    }
+
+    val CreateVideo = drawn("CreateVideo") {
+        materialPath(fillAlpha = SOFT) {
+            card(2.5f, 5f, 6f, 19f, 1.4f)
+            card(18f, 5f, 21.5f, 19f, 1.4f)
+        }
+        materialPath(pathFillType = PathFillType.EvenOdd) {
+            card(5f, 4f, 19f, 20f, 3f)
+            play(12.3f, 12f, 3.2f)
+        }
+    }
+
+    val CreateSlideshow = drawn("CreateSlideshow") {
+        materialPath(pathFillType = PathFillType.EvenOdd) {
+            card(2.5f, 3.5f, 21.5f, 16.5f, 3f)
+            play(12.3f, 10f, 3f)
+        }
+        materialPath { card(4f, 19f, 11f, 21f, 1f) }
+        materialPath(fillAlpha = SOFT) {
+            card(12.2f, 19f, 15.4f, 21f, 1f)
+            card(16.6f, 19f, 19.8f, 21f, 1f)
+        }
+    }
+
+    val CreateTrim = drawn("CreateTrim") {
+        materialPath(fillAlpha = SOFT) { card(7.5f, 6f, 16.5f, 18f, 0.4f) }
+        materialPath(pathFillType = PathFillType.EvenOdd) {
+            card(2.5f, 4f, 7f, 20f, 2f)
+            card(4.3f, 9.5f, 5.3f, 14.5f, 0.5f)
+            card(17f, 4f, 21.5f, 20f, 2f)
+            card(18.7f, 9.5f, 19.7f, 14.5f, 0.5f)
+        }
+        materialPath { card(11.3f, 3f, 12.7f, 21f, 0.7f) }
+    }
+}
+
+/** For the parts of an icon that go behind in a lighter tone. */
+private const val SOFT = 0.5f
+
+private fun drawn(name: String, content: ImageVector.Builder.() -> ImageVector.Builder) =
+    materialIcon("Galeria.$name") { content() }
+
+/** What shows of a tilted card behind another one, with a gap between both. */
+private fun ImageVector.Builder.behind(content: ImageVector.Builder.() -> ImageVector.Builder) =
+    group(clipPathData = PathData { moveTo(0f, 0f); lineTo(24f, 0f); lineTo(24f, 6.6f); lineTo(5.6f, 6.6f); lineTo(5.6f, 24f); lineTo(0f, 24f); close() }) {
+        group(rotate = -9f, pivotX = 9.5f, pivotY = 10.5f) { content() }
+    }
+
+private fun PathBuilder.card(left: Float, top: Float, right: Float, bottom: Float, radius: Float) {
+    moveTo(left + radius, top)
+    lineTo(right - radius, top)
+    arcToRelative(radius, radius, 0f, false, true, radius, radius)
+    lineTo(right, bottom - radius)
+    arcToRelative(radius, radius, 0f, false, true, -radius, radius)
+    lineTo(left + radius, bottom)
+    arcToRelative(radius, radius, 0f, false, true, -radius, -radius)
+    lineTo(left, top + radius)
+    arcToRelative(radius, radius, 0f, false, true, radius, -radius)
+    close()
+}
+
+private fun PathBuilder.circle(x: Float, y: Float, radius: Float) =
+    card(x - radius, y - radius, x + radius, y + radius, radius)
+
+private fun PathBuilder.plus(x: Float, y: Float, arm: Float, half: Float) {
+    moveTo(x - half, y - arm)
+    lineTo(x + half, y - arm)
+    lineTo(x + half, y - half)
+    lineTo(x + arm, y - half)
+    lineTo(x + arm, y + half)
+    lineTo(x + half, y + half)
+    lineTo(x + half, y + arm)
+    lineTo(x - half, y + arm)
+    lineTo(x - half, y + half)
+    lineTo(x - arm, y + half)
+    lineTo(x - arm, y - half)
+    lineTo(x - half, y - half)
+    close()
+}
+
+private fun PathBuilder.play(x: Float, y: Float, size: Float) {
+    moveTo(x - size * 0.8f, y - size)
+    lineTo(x + size, y)
+    lineTo(x - size * 0.8f, y + size)
+    close()
+}
+
+private fun PathBuilder.hills() {
+    moveTo(5f, 17.6f)
+    lineTo(9.6f, 12.2f)
+    lineTo(12.4f, 15.2f)
+    lineTo(15.6f, 11f)
+    lineTo(19f, 15.4f)
+    lineTo(19f, 17.6f)
+    close()
 }

@@ -20,17 +20,19 @@ import kotlinx.coroutines.launch
 internal enum class Creation(
     @param:StringRes val labelRes: Int,
     val icon: ImageVector,
+    /** The circle, light in any theme, and the icon on it. */
     val color: Color,
+    val tint: Color,
     val mimeType: String,
     val count: IntRange,
 ) {
-    EDIT(R.string.edit_image, GalleryIcons.Edit, Color(0xFF1E66F5), "image/*", 1..1),
-    BATCH(R.string.batch_edit, GalleryIcons.Adjust, Color(0xFF8A3FE0), "image/*", 2..BatchEditor.MAX_PHOTOS),
-    COLLAGE(R.string.collage, GalleryIcons.GridLarge, Color(0xFFD9480F), "image/*", 2..9),
-    INSTANT(R.string.instant_templates, GalleryIcons.FrameInstant, Color(0xFF0B7F73), "image/*", 1..9),
-    VIDEO(R.string.image_to_video, GalleryIcons.Video, Color(0xFFC2255C), "image/*", 1..30),
-    SLIDESHOW(R.string.instant_slideshow, GalleryIcons.Slideshow, Color(0xFF2B7A3D), "*/*", 1..Int.MAX_VALUE),
-    TRIM(R.string.trim_video, GalleryIcons.Trim, Color(0xFF9A6200), "video/*", 1..1);
+    EDIT(R.string.edit_image, GalleryIcons.CreateEdit, Color(0xFFC0DCFC), Color(0xFF1F62D0), "image/*", 1..1),
+    BATCH(R.string.batch_edit, GalleryIcons.CreateBatch, Color(0xFFD5C9F6), Color(0xFF5B34D6), "image/*", 2..BatchEditor.MAX_PHOTOS),
+    COLLAGE(R.string.collage, GalleryIcons.CreateCollage, Color(0xFFF7D0CC), Color(0xFFC8362B), "image/*", 2..9),
+    INSTANT(R.string.instant_templates, GalleryIcons.CreateInstant, Color(0xFFBFE9E4), Color(0xFF0A756A), "image/*", 1..9),
+    VIDEO(R.string.image_to_video, GalleryIcons.CreateVideo, Color(0xFFCBEBCB), Color(0xFF2C7D33), "image/*", 1..30),
+    SLIDESHOW(R.string.instant_slideshow, GalleryIcons.CreateSlideshow, Color(0xFFF8D0E2), Color(0xFFB8296B), "*/*", 1..Int.MAX_VALUE),
+    TRIM(R.string.trim_video, GalleryIcons.CreateTrim, Color(0xFFFAE0B0), Color(0xFF9A5B00), "video/*", 1..1);
 
     fun of(items: List<MediaItem>): List<MediaItem> =
         items.filter { mimeType == "*/*" || it.mimeType.startsWith(mimeType.dropLast(1)) }

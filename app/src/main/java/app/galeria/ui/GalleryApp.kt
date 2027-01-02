@@ -77,6 +77,7 @@ import app.galeria.data.GalleryContentFilter
 import app.galeria.data.GallerySettings
 import app.galeria.data.ImageEditorRenderer
 import app.galeria.data.InstantFilm
+import app.galeria.data.InstantTemplate
 import app.galeria.data.LibraryOrganizer
 import app.galeria.data.LibraryOrganizerStore
 import app.galeria.data.LibraryViews
@@ -200,6 +201,8 @@ fun GalleryApp(
     val creationItems = remember(items, creationSelection) { items.filter { creationSelection.contains(it.id) } }
     // What the open picker is for.
     var pickingFor by rememberSaveable { mutableStateOf<Creation?>(null) }
+    // The one that an instant photo was asked with.
+    var instantTemplate by rememberSaveable { mutableStateOf<InstantTemplate?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val work = remember { ViewModelProvider(context as ComponentActivity)[CreationWork::class.java] }
     var albumSort by rememberSaveable { mutableStateOf<SortOrder?>(null) }
@@ -490,17 +493,19 @@ fun GalleryApp(
         val chosen = result.data?.let { items.pickedIn(it) }.orEmpty()
         if (picked != null && picked.takes(chosen)) startCreation(picked, picked.of(chosen))
     }
-    val create: (Creation, List<MediaItem>) -> Unit = { started, selected ->
-        if (started.takes(selected)) {
+    val create: (Creation, InstantTemplate?, List<MediaItem>) -> Unit = { started, template, selected ->
+        val count = template?.photos ?: started.count
+        instantTemplate = template
+        if (started.of(selected).size in count) {
             startCreation(started, started.of(selected))
         } else {
             pickingFor = started
             creationPicker.launch(
                 Intent(context, PickerActivity::class.java)
                     .setType(started.mimeType)
-                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, started.count.last > 1)
-                    .putExtra(PickerActivity.EXTRA_FEWEST, started.count.first)
-                    .putExtra(PickerActivity.EXTRA_MOST, started.count.last)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, count.last > 1)
+                    .putExtra(PickerActivity.EXTRA_FEWEST, count.first)
+                    .putExtra(PickerActivity.EXTRA_MOST, count.last)
                     .putExtra(PickerActivity.EXTRA_ONLY_SHOWN, true),
             )
         }
@@ -566,7 +571,7 @@ fun GalleryApp(
                 createdFrom = state.destination
                 onDestination(GalleryDestination.Create)
             },
-            onBatch = { create(Creation.BATCH, selectedItems) },
+            onBatch = { create(Creation.BATCH, null, selectedItems) },
             onPrint = { item ->
                 printImage(context, item)
                     .onFailure { message = context.getString(R.string.print_failed) }
@@ -717,6 +722,7 @@ fun GalleryApp(
                             }
                         },
                         onClose = { creation = null },
+                        chosen = instantTemplate,
                     )
                     else -> Slideshow(creationItems, stringResource(R.string.instant_slideshow), settings.slideshowSeconds) {
                         creation = null
@@ -905,7 +911,7 @@ fun GalleryApp(
                                 onMoveToAlbum = { askTransfer(null, true) },
                                 onCopyToAlbum = { askTransfer(null, false) },
                                 creating = work.running,
-                                onCreate = { create(it, selectedItems) },
+                                onCreate = { started, template -> create(started, template, selectedItems) },
                                 slideshowSeconds = settings.slideshowSeconds,
                                 onHideAlbum = { updateOrganizer(organizer.toggleHidden(it)) },
                                 customAlbumNames = organizer.customAlbums.values.toSet(),
@@ -1195,7 +1201,7 @@ private fun GalleryContent(
     onMoveToAlbum: () -> Unit,
     onCopyToAlbum: () -> Unit,
     creating: Creation?,
-    onCreate: (Creation) -> Unit,
+    onCreate: (Creation, InstantTemplate?) -> Unit,
     slideshowSeconds: Int,
     onHideAlbum: (Long) -> Unit,
     customAlbumNames: Set<String>,
@@ -1305,6 +1311,9 @@ private fun GalleryContent(
             selectedItems = selectedItems,
             running = creating,
             onCreate = onCreate,
+            onMap = onMap,
+            onPeople = onPeople,
+            onSettings = onSettings,
         )
     }
 }
