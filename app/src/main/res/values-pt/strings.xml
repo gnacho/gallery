@@ -29,7 +29,7 @@
     <string name="name">Nome</string>
     <string name="more">Mais</string>
     <string name="close">Fechar</string>
-    <string name="share">Enviar</string>
+    <string name="share">Compartilhar</string>
     <string name="edit">Editar</string>
     <string name="settings">Configurações</string>
     <string name="item_selected">Selecionado</string>
@@ -142,8 +142,8 @@
     <string name="remove_favorite">Remover dos favoritos</string>
     <string name="trim">Cortar</string>
     <string name="restore">Restaurar</string>
-    <string name="stop_slideshow">Parar slides</string>
-    <string name="slideshow">Slides</string>
+    <string name="stop_slideshow">Parar apresentação</string>
+    <string name="slideshow">Apresentação</string>
     <string name="compare_next">Comparar com a próxima</string>
     <string name="set_wallpaper">Usar como papel de parede</string>
     <string name="wallpaper_failed">Não foi possível definir o papel de parede</string>
@@ -213,7 +213,7 @@
     <string name="no_memories_message">Fotos e vídeos deste dia em outros anos.</string>
     <string name="on_this_day">Neste dia</string>
     <string name="play_memory">Reproduzir memória</string>
-    <string name="close_slideshow">Fechar slides</string>
+    <string name="close_slideshow">Fechar apresentação</string>
     <string name="create_help_selected">Sua seleção será usada. Se ela não servir, você poderá escolher outra.</string>
     <string name="batch_edit">Editar várias</string>
     <string name="batch_position">%1$d de %2$d</string>
@@ -253,7 +253,7 @@
     <string name="image_to_video">Vídeo de fotos</string>
     <string name="video_saved">Vídeo salvo em Movies/Galeria</string>
     <string name="video_export_error">Não foi possível criar o vídeo. Tente de novo</string>
-    <string name="instant_slideshow">Slides</string>
+    <string name="instant_slideshow">Apresentação</string>
 
     <string name="close_editor">Fechar editor</string>
     <string name="reset">Redefinir</string>
