@@ -48,13 +48,13 @@ class VaultInstrumentedTest {
             assertEquals(clear.size + 456, encrypted.size)
             assertFalse(encrypted.copyOfRange(440, 440 + clear.size).contentEquals(clear))
             assertContentEquals(clear, vault.openStream(imported, testVault.session).use { it.readBytes() })
-            assertEquals(imported.fileName, vault.entries().single().fileName)
+            assertEquals(imported.fileName, vault.entries(testVault.session).single().fileName)
 
             val restored = vault.restore(imported, testVault.session)
             created += restored
             entry = null
             assertContentEquals(clear, resolver.openInputStream(restored)!!.use { it.readBytes() })
-            assertTrue(vault.entries().isEmpty())
+            assertTrue(vault.entries(testVault.session).isEmpty())
             assertFalse(encryptedFile.exists())
         } finally {
             entry?.let(vault::rollback)
@@ -103,10 +103,10 @@ class VaultInstrumentedTest {
 
             assertTrue(result.finished)
             assertEquals(0, result.kept)
-            assertTrue(vault.entries().all { it.format == VaultFormat.Sealed })
+            assertTrue(vault.entries(testVault.session).all { it.format == VaultFormat.Sealed })
             assertTrue(folder.list()!!.isEmpty())
             assertNull(android.oldKey())
-            for (entry in vault.entries()) {
+            for (entry in vault.entries(testVault.session)) {
                 assertContentEquals(clear, vault.openStream(entry, testVault.session).use { it.readBytes() })
             }
         } finally {

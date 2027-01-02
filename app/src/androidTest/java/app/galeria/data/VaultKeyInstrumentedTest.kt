@@ -248,7 +248,7 @@ class VaultKeyInstrumentedTest {
                 val file = assertIs<VaultStatus.Ready>(later.status()).file
                 Log.i(TAG, "E2E_PROMPT 2 of 2, to open")
                 val session = later.keys.open(authenticate(later.keys.cipher(file)))
-                assertContentEquals(clear, later.openStream(later.entries().single(), session).use { it.readBytes() })
+                assertContentEquals(clear, later.openStream(later.entries(session).single(), session).use { it.readBytes() })
                 Log.i(TAG, "E2E_READ_BACK_OK")
             } finally {
                 isolated.delete()
