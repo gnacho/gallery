@@ -49,7 +49,7 @@ object MediaStoreSaver {
         try {
             file.outputStream().use { compress(bitmap, it) }
             try {
-                writeExif(file)
+                MultiPictureFormat.keepingIndex(file) { writeExif(file) }
             } catch (error: Exception) {
                 Log.w("MediaStoreSaver", "Saving the image without its EXIF", error)
                 // The failed write may have left a damaged file.

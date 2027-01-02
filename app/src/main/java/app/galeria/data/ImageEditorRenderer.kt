@@ -1,6 +1,8 @@
 package app.galeria.data
 
+import android.app.ActivityManager
 import android.content.ContentResolver
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -13,6 +15,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
+import android.util.Log
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -21,10 +24,16 @@ import kotlin.math.roundToInt
 
 object ImageEditorRenderer {
     /**
-     * Bounds the memory of an export: 32 MP is about 128 MB per ARGB_8888 bitmap.
-     * The sample size is an integer, so a 48-50 MP photo is halved on each side and exports at about 12 MP.
+     * What any phone can export: 32 MP is about 128 MB per ARGB_8888 bitmap.
+     * The sample size is an integer, so with this limit a 48-50 MP photo is halved on each side and exports at about 12 MP.
      */
     internal const val MAX_DECODED_PIXELS = 32_000_000L
+
+    /** The largest sensors have 200 MP. */
+    private const val LARGEST_PHOTO = 210_000_000L
+
+    /** The photo and the edited one are in memory together. */
+    private const val BYTES_PER_PIXEL = 8L
 
     /** The longest side of the preview, which is what the photo is edited on. */
     const val PREVIEW_SIZE = 2048
@@ -124,8 +133,17 @@ object ImageEditorRenderer {
         }
     }
 
-    fun save(resolver: ContentResolver, item: MediaItem, state: ImageEditState, withLocation: Boolean = false): Uri =
-        save(resolver, item, state, withLocation, ImageDecoder.createSource(resolver, Uri.parse(item.uri)))
+    /** At the size of the original if the memory that is free now allows it. */
+    fun save(context: Context, item: MediaItem, state: ImageEditState): Uri {
+        val memory = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        val resolver = context.contentResolver
+        val original = ImageDecoder.createSource(resolver, Uri.parse(item.uri))
+        return save(resolver, item, state, OriginalMedia.canReadLocation(context), original, maxPixelsFor(memory.availMem - memory.threshold))
+    }
+
+    /** Half of the [free] memory stays for the rest of the phone. */
+    internal fun maxPixelsFor(free: Long): Long = (free / 2 / BYTES_PER_PIXEL).coerceIn(MAX_DECODED_PIXELS, LARGEST_PHOTO)
 
     /** Takes the pixel source apart because JVM tests cannot decode through a content URI. */
     internal fun save(
@@ -137,11 +155,12 @@ object ImageEditorRenderer {
         maxDecodedPixels: Long = MAX_DECODED_PIXELS,
     ): Uri {
         require(item.mimeType.startsWith("image/")) { "Only still images can be edited" }
-        val source = decode(original, maxDecodedPixels)
         val edited = try {
-            render(source, state)
-        } finally {
-            source.recycle()
+            edit(original, state, maxDecodedPixels)
+        } catch (error: OutOfMemoryError) {
+            if (maxDecodedPixels <= MAX_DECODED_PIXELS) throw error
+            Log.w("ImageEditorRenderer", "Saving a smaller photo", error)
+            edit(original, state, MAX_DECODED_PIXELS)
         }
         try {
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
@@ -150,6 +169,22 @@ object ImageEditorRenderer {
             }
         } finally {
             edited.recycle()
+        }
+    }
+
+    private fun edit(original: ImageDecoder.Source, state: ImageEditState, maxPixels: Long): Bitmap {
+        val source = decode(original, maxPixels)
+        try {
+            val edited = render(source, state)
+            try {
+                // The JPEG of a bitmap with a gain map is Ultra HDR.
+                source.gainmap?.let { edited.gainmap = EditedGainmap.of(it, state) }
+            } catch (error: Exception) {
+                Log.w("ImageEditorRenderer", "Saving the photo without HDR", error)
+            }
+            return edited
+        } finally {
+            source.recycle()
         }
     }
 
