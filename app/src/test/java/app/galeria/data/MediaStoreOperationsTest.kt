@@ -45,6 +45,25 @@ class MediaStoreOperationsTest {
     }
 
     @Test
+    fun copiesAndRestoredItemsKeepTheDateOfTheItem() {
+        val media = FakeMediaProvider.install(File.createTempFile("copy", ".jpg"))
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val source = File.createTempFile("source", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        shadowOf(resolver).registerInputStreamSupplier(Uri.fromFile(source)) { source.inputStream() }
+        val item = MediaItem(7, Uri.fromFile(source).toString(), "old.jpg", "image/jpeg", 1_583_319_600_000)
+
+        listOf<() -> Unit>(
+            { MediaStoreOperations.duplicate(resolver, item) },
+            { MediaStoreOperations.copyToAlbum(resolver, item, AlbumTransferPlan("Album")) },
+            { MediaStoreOperations.importBytes(resolver, item, byteArrayOf(4, 5)) },
+        ).forEach { operation ->
+            media.target.setLastModified(1_700_000_000_000)
+            operation()
+            assertEquals(1_583_319_600_000, media.target.lastModified())
+        }
+    }
+
+    @Test
     fun restoresRawBytesWithTheOriginalName() {
         val resolver = RuntimeEnvironment.getApplication().contentResolver
         val item = MediaItem(7, "content://old/7", "restored.jpg", "image/jpeg", 123L)

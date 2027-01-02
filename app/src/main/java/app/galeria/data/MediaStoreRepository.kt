@@ -72,6 +72,7 @@ class MediaStoreRepository(private val contentResolver: ContentResolver) {
                                 mimeType = mimeType,
                                 dateTakenMillis = it.positiveLongOrNull("datetaken"),
                                 dateAddedSeconds = it.positiveLongOrNull("date_added"),
+                                dateModifiedSeconds = it.positiveLongOrNull("date_modified"),
                                 width = it.longOrNull("width")?.toInt() ?: 0,
                                 height = it.longOrNull("height")?.toInt() ?: 0,
                                 sizeBytes = it.longOrNull("_size") ?: 0,

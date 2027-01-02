@@ -38,7 +38,7 @@ internal object OriginalExif {
     }
 
     /**
-     * Read here and not from [MediaItem.dateTakenMillis], which falls back to the date the file was added.
+     * Read here and not from [MediaItem.dateTakenMillis], which falls back to the dates of the file.
      * Only MediaStore is sure to have this column, so any other provider may reject the query.
      */
     private fun captureInstant(resolver: ContentResolver, source: Uri): Long? = try {

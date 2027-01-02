@@ -27,6 +27,7 @@ object MediaStoreOperations {
             val input = requireNotNull(resolver.openInputStream(Uri.parse(item.uri)))
             val output = requireNotNull(resolver.openOutputStream(target, "w"))
             input.use { source -> output.use { destination -> source.copyTo(destination) } }
+            keepDate(resolver, target, item)
             resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             return target
         } catch (error: Exception) {
@@ -64,7 +65,8 @@ object MediaStoreOperations {
                 // The caller may delete its own copy next, so this one must already be on disk.
                 output.fd.sync()
             }
-            // For the same reason it must not stay pending.
+            keepDate(resolver, target, item)
+            // For the same reason as the sync, it must not stay pending.
             val published = resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             check(published == 1) { "MediaStore did not publish the restored item" }
         } catch (error: Throwable) {
@@ -141,6 +143,7 @@ object MediaStoreOperations {
             resolver.openInputStream(Uri.parse(item.uri))!!.use { input ->
                 resolver.openOutputStream(uri, "w")!!.use { output -> input.copyTo(output) }
             }
+            keepDate(resolver, uri, item)
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             return uri
         } catch (error: Throwable) {
@@ -165,6 +168,22 @@ object MediaStoreOperations {
             null,
             null,
         )
+    }
+
+    /**
+     * Gives the file of [target] the date of [item]. It is the only date of a file without capture metadata, and
+     * MediaStore also needs it to accept a capture date that has no time zone. Call it before publishing, which
+     * is when MediaStore reads the file. Without it the copy is still good, so a failure is not an error.
+     */
+    private fun keepDate(resolver: ContentResolver, target: Uri, item: MediaItem) {
+        val date = item.dateTakenMillis?.takeIf { it > 0 } ?: return
+        runCatching {
+            @Suppress("DEPRECATION")
+            val path = resolver.query(target, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+            if (path != null) File(path).setLastModified(date)
+        }
     }
 
     internal fun copyName(name: String): String {

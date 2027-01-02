@@ -53,6 +53,7 @@ private fun row(resolver: ContentResolver, source: Uri, mimeTypeHint: String?): 
                 mimeType = mimeType,
                 dateTakenMillis = cursor.positiveLongOrNull("datetaken"),
                 dateAddedSeconds = cursor.positiveLongOrNull("date_added"),
+                dateModifiedSeconds = cursor.positiveLongOrNull("date_modified"),
                 width = cursor.longOrNull("width")?.toInt() ?: 0,
                 height = cursor.longOrNull("height")?.toInt() ?: 0,
                 sizeBytes = cursor.longOrNull("_size") ?: 0,
